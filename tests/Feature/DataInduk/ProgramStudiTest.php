@@ -198,4 +198,25 @@ class ProgramStudiTest extends TestCase
             'fakultas_id' => $fakultasAsalId,
         ]);
     }
+
+    public function test_nama_dan_kode_program_studi_duplikat_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $programStudi = ProgramStudi::firstOrFail();
+        $fakultas = Fakultas::firstOrFail();
+
+        $this->post('/admin/data-induk/program-studi', [
+            'fakultas_id' => $fakultas->id,
+            'nama' => $programStudi->nama,
+            'kode' => 'PSBARU',
+            'aktif' => true,
+        ])->assertSessionHasErrors('nama');
+
+        $this->post('/admin/data-induk/program-studi', [
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Program Studi Baru',
+            'kode' => $programStudi->kode,
+            'aktif' => true,
+        ])->assertSessionHasErrors('kode');
+    }
 }

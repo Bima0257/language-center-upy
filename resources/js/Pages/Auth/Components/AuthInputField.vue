@@ -45,16 +45,16 @@ const emit = defineEmits(['update:modelValue', 'toggle-password']);
                 ]"
                 @input="emit('update:modelValue', $event.target.value)"
             />
-            <button
+            <BaseIconButton
                 v-if="passwordToggle"
-                type="button"
-                class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors font-semibold"
+                :size="28"
+                class="absolute right-3 top-1/2 -translate-y-1/2"
                 :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
                 @click="emit('toggle-password')"
             >
                 <IconEye v-if="!showPassword" :size="20" />
                 <IconEyeOff v-else :size="20" />
-            </button>
+            </BaseIconButton>
         </div>
 
         <slot name="after-input" />

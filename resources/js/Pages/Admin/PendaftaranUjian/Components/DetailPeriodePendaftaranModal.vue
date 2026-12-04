@@ -1,11 +1,10 @@
 <script setup>
 import { computed } from 'vue';
-import { IconX } from '@tabler/icons-vue';
+import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
-import BaseInfoField from '@/Components/Base/BaseInfoField.vue';
-import BaseModal from '@/Components/Base/BaseModal.vue';
-import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
-import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
+import DetailField from '@/Components/Ui/DetailField.vue';
+import DetailFieldRow from '@/Components/Ui/DetailFieldRow.vue';
+import DetailModalShell from '@/Components/Ui/DetailModalShell.vue';
 import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
 
 const props = defineProps({
@@ -27,16 +26,16 @@ const catatanTampilan = computed(() => {
 
 const adaCatatan = computed(() => catatanTampilan.value.replace(/<[^>]*>/g, '').trim() !== '');
 
-function formatDateTime(value) {
-    return value
-        ? new Date(value).toLocaleString('id-ID', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        })
-        : '-';
+function formatDateTime(tanggal, jam) {
+    if (!tanggal) return '-';
+
+    const tanggalTampil = new Date(tanggal).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+
+    return `${tanggalTampil} · ${jam ? String(jam).substring(0, 5) : '-'}`;
 }
 
 function formatDate(value) {
@@ -59,95 +58,69 @@ function statusLabel(value) {
     }[value] || value;
 }
 
-function statusClass(value) {
+function statusVariant(value) {
     return {
-        upcoming: 'bg-info-container text-on-info-container',
-        open: 'bg-success-container text-on-success-container',
-        closed: 'bg-warning-container text-on-warning-container',
-        inactive: 'bg-neutral-container text-on-neutral-container',
-    }[value] || 'bg-neutral-container text-on-neutral-container';
+        upcoming: 'pastel-blue',
+        open: 'success',
+        closed: 'warning',
+        inactive: 'neutral',
+    }[value] || 'neutral';
 }
 </script>
 
 <template>
-    <BaseModal
+    <DetailModalShell
         :show="props.show"
-        max-width="2xl"
-        aria-labelledby="detail-periode-pendaftaran-title"
+        title="Detail Periode Pendaftaran"
+        :subtitle="props.periode?.nama || ''"
         @close="emit('close')"
     >
-        <template #header>
-            <BaseModalHeader>
-                <div class="flex items-center justify-between gap-4 px-6 py-4">
-                    <h2 id="detail-periode-pendaftaran-title" class="text-title-lg font-semibold text-text-heading">
-                        Detail Periode Pendaftaran
-                    </h2>
-                    <button
-                        type="button"
-                        class="p-2 text-text-muted transition-colors hover:text-primary font-semibold"
-                        aria-label="Tutup modal detail"
-                        @click="emit('close')"
-                    >
-                        <IconX :size="20" />
-                    </button>
-                </div>
-            </BaseModalHeader>
-        </template>
-
-        <template #default>
-            <div v-if="props.periode" class="space-y-5 px-6 pb-6 pt-5">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="min-w-0">
-                        <p class="text-label-md font-semibold uppercase tracking-wide text-secondary">
-                            {{ props.periode.periode_ujian?.ujian?.program_tes?.nama || 'Ujian' }}
-                        </p>
-                        <h3 class="mt-1 text-title-md font-semibold text-text-heading">
-                            {{ props.periode.nama }}
-                        </h3>
-                        <p class="mt-1 text-label-md text-text-muted">
-                            {{ props.periode.periode_ujian?.ujian?.judul || '-' }}
-                            <span class="mx-1">•</span>
-                            {{ props.periode.periode_ujian?.judul || '-' }}
-                        </p>
-                    </div>
-                    <span
-                        class="inline-flex h-fit shrink-0 rounded-full px-3 py-1 text-label-md font-medium"
-                        :class="statusClass(statusPeriode)"
-                    >
+        <div v-if="props.periode">
+            <DetailFieldRow>
+                <DetailField
+                    label="Program Tes"
+                    :value="props.periode.periode_ujian?.ujian?.program_tes?.nama || '-'"
+                />
+                <DetailField label="Ujian" :value="props.periode.periode_ujian?.ujian?.judul || '-'" />
+            </DetailFieldRow>
+            <DetailFieldRow>
+                <DetailField
+                    label="Dibuka pada"
+                    :value="formatDateTime(props.periode.tanggal_dibuka, props.periode.jam_dibuka)"
+                />
+                <DetailField
+                    label="Ditutup pada"
+                    :value="formatDateTime(props.periode.tanggal_ditutup, props.periode.jam_ditutup)"
+                />
+            </DetailFieldRow>
+            <DetailFieldRow>
+                <DetailField
+                    label="Pelaksanaan Ujian"
+                    :value="`${formatDate(props.periode.periode_ujian?.tanggal_mulai)} - ${formatDate(props.periode.periode_ujian?.tanggal_selesai)}`"
+                />
+                <DetailField label="Jumlah Jadwal" :value="props.periode.slot_ujian_count ?? 0" />
+            </DetailFieldRow>
+            <DetailFieldRow>
+                <DetailField label="Status Pendaftaran">
+                    <BaseBadge :variant="statusVariant(statusPeriode)">
                         {{ statusLabel(statusPeriode) }}
-                    </span>
-                </div>
+                    </BaseBadge>
+                </DetailField>
+            </DetailFieldRow>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <BaseInfoField label="Dibuka pada" :value="formatDateTime(props.periode.dibuka_pada)" />
-                    <BaseInfoField label="Ditutup pada" :value="formatDateTime(props.periode.ditutup_pada)" />
-                    <BaseInfoField
-                        label="Pelaksanaan ujian"
-                        :value="`${formatDate(props.periode.periode_ujian?.tanggal_mulai)} - ${formatDate(props.periode.periode_ujian?.tanggal_selesai)}`"
-                    />
-                    <BaseInfoField label="Jumlah slot" :value="props.periode.slot_ujian_count ?? 0" />
-                </div>
-
-                <div v-if="adaCatatan">
-                    <p class="text-label-md font-medium text-text-heading">Catatan</p>
-                    <div class="mt-1.5 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3">
-                        <RichTextViewer :content="catatanTampilan" />
-                    </div>
-                </div>
-            </div>
-        </template>
+            <section v-if="adaCatatan" class="pt-3">
+                <p class="text-xs text-text-muted">Catatan</p>
+                <RichTextViewer :content="catatanTampilan" class="mt-1 text-sm text-text-body" />
+            </section>
+        </div>
 
         <template #footer>
-            <BaseModalFooter>
-                <div class="flex flex-wrap items-center justify-end gap-2 px-6 py-3">
-                    <BaseButton variant="secondary" size="sm" @click="emit('close')">
-                        Tutup
-                    </BaseButton>
-                    <BaseButton variant="primary" size="sm" @click="emit('edit')">
-                        Edit
-                    </BaseButton>
-                </div>
-            </BaseModalFooter>
+            <BaseButton variant="secondary" size="sm" @click="emit('close')">
+                Tutup
+            </BaseButton>
+            <BaseButton variant="primary" size="sm" @click="emit('edit')">
+                Edit
+            </BaseButton>
         </template>
-    </BaseModal>
+    </DetailModalShell>
 </template>

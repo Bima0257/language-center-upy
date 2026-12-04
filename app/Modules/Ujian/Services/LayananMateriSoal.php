@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Mews\Purifier\Facades\Purifier;
 
 class LayananMateriSoal
@@ -38,7 +39,7 @@ class LayananMateriSoal
 
                 $materi = $this->materiSoalRepo->create([
                     'bank_soal_id' => $validated['bank_soal_id'],
-                    'judul' => $validated['judul'],
+                    'judul' => $this->bersihkanJudul($validated['judul']),
                     'isi_teks' => $this->bersihkanIsi($validated['isi_teks'] ?? null),
                 ]);
 
@@ -71,7 +72,7 @@ class LayananMateriSoal
                 $this->pastikanBankBelumDikunci($materi->bank_soal_id, 'diubah');
 
                 $this->materiSoalRepo->update($materi, [
-                    'judul' => $validated['judul'],
+                    'judul' => $this->bersihkanJudul($validated['judul']),
                     'isi_teks' => $this->bersihkanIsi($validated['isi_teks'] ?? null),
                 ]);
 
@@ -256,5 +257,25 @@ class LayananMateriSoal
         }
 
         return Purifier::clean($isi);
+    }
+
+    private function bersihkanJudul(string $judul): string
+    {
+        $bersih = Purifier::clean($judul);
+
+        if ($this->teksKosong($bersih)) {
+            throw ValidationException::withMessages([
+                'judul' => 'Judul materi soal wajib diisi.',
+            ]);
+        }
+
+        return $bersih;
+    }
+
+    private function teksKosong(string $html): bool
+    {
+        $teks = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(str_replace("\u{00A0}", ' ', $teks)) === '';
     }
 }

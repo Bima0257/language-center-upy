@@ -26,9 +26,9 @@ const emit = defineEmits(['close', 'submit']);
                 <div class="px-8 py-4">
                     <div class="flex items-center justify-between">
                          <h2 id="slot-ujian-modal-title" class="text-headline-md font-bold text-text-heading">{{ props.creating ? 'Tambah Sesi' : 'Ubah Sesi' }}</h2>
-                         <button type="button" aria-label="Tutup sesi ujian" @click="emit('close')" class="p-2 text-text-muted hover:text-primary transition-colors font-semibold">
+                         <BaseIconButton :size="36" aria-label="Tutup sesi ujian" @click="emit('close')">
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>
@@ -51,15 +51,27 @@ const emit = defineEmits(['close', 'submit']);
                 </div>
                 <BaseFormGrid>
                     <div>
-                    <label class="text-label-md font-medium text-text-heading block mb-2">Jam Mulai</label>
-                        <input type="time" v-model="props.form.waktu_mulai" required
-                               class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <label for="slot-jam-mulai" class="text-label-md font-medium text-text-heading block mb-2">Jam Mulai</label>
+                        <BaseTimeInput
+                            v-model="props.form.waktu_mulai"
+                            input-id="slot-jam-mulai"
+                            aria-label="Jam mulai sesi"
+                            placeholder="HH:mm"
+                            required
+                            :error="Boolean(props.form.errors.waktu_mulai)"
+                        />
                         <p v-if="props.form.errors.waktu_mulai" class="text-error-red text-xs mt-1">{{ props.form.errors.waktu_mulai }}</p>
                     </div>
                     <div>
-                    <label class="text-label-md font-medium text-text-heading block mb-2">Jam Selesai</label>
-                        <input type="time" v-model="props.form.waktu_selesai" required
-                               class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <label for="slot-jam-selesai" class="text-label-md font-medium text-text-heading block mb-2">Jam Selesai</label>
+                        <BaseTimeInput
+                            v-model="props.form.waktu_selesai"
+                            input-id="slot-jam-selesai"
+                            aria-label="Jam selesai sesi"
+                            placeholder="HH:mm"
+                            required
+                            :error="Boolean(props.form.errors.waktu_selesai)"
+                        />
                         <p v-if="props.form.errors.waktu_selesai" class="text-error-red text-xs mt-1">{{ props.form.errors.waktu_selesai }}</p>
                     </div>
                 </BaseFormGrid>

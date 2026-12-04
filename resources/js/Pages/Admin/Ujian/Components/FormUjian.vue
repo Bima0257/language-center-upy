@@ -87,6 +87,7 @@ const modeOptions = [
         <div v-if="!props.creating">
             <BaseToggle v-model="props.form.aktif" label="Ujian aktif" />
             <p v-if="props.form.errors.aktif" class="text-error-red text-xs mt-1">{{ props.form.errors.aktif }}</p>
+            <p v-if="props.form.errors.ujian" class="text-error-red text-xs mt-1">{{ props.form.errors.ujian }}</p>
         </div>
 
         <BaseButton

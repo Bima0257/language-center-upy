@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Admin\AnalitikController;
 use App\Http\Controllers\Admin\CatatanAktivitasController;
 use App\Http\Controllers\Admin\DataIndukController;
 use App\Http\Controllers\Admin\InterpretasiSkorController;
@@ -12,29 +11,26 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrientasiController;
 use App\Http\Controllers\PratinjauController;
 use App\Http\Controllers\ProfilController;
-use Illuminate\Foundation\Application;
+use App\Http\Controllers\VerifikasiSertifikatController;
+use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::middleware('auth')->get('/media/{path}', [MediaController::class, 'serve'])
     ->where('path', '.*')
     ->name('media.serve');
 
-Route::get('/', function () {
-    if (auth()->check()) {
-        return redirect()->route('dasbor');
-    }
+Route::middleware('auth')->get('/media-privat/{path}', [MediaController::class, 'servePrivate'])
+    ->where('path', '.*')
+    ->name('media.privat');
 
-    return Inertia::render('Welcome/index', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
-});
+Route::get('/', WelcomeController::class);
 
 Route::middleware('auth')->get('/preview/exam-take', [PratinjauController::class, 'pratinjauPengerjaan'])
     ->name('preview.exam-take');
+
+Route::get('/verifikasi-sertifikat/{token}', [VerifikasiSertifikatController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('sertifikat.verifikasi');
 
 Route::middleware('auth')->prefix('onboarding')->name('onboarding.')->group(function () {
     Route::get('/verify-identity', [OrientasiController::class, 'verifikasiIdentitas'])->name('verify-identity');
@@ -85,8 +81,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
         Route::middleware('route.permission')->get('/sertifikat', [SertifikatController::class, 'index'])->name('sertifikat.daftar');
+        Route::middleware('route.permission')->get('/sertifikat/{sertifikat}/cetak', [SertifikatController::class, 'cetak'])->name('sertifikat.cetak');
         Route::middleware('route.permission')->post('/sertifikat', [SertifikatController::class, 'store'])->name('sertifikat.simpan');
-        Route::middleware('route.permission')->delete('/sertifikat/{sertifikat}', [SertifikatController::class, 'destroy'])->name('sertifikat.hapus');
+        Route::middleware('route.permission')->post('/sertifikat/{sertifikat}/cabut', [SertifikatController::class, 'cabut'])->name('sertifikat.cabut');
 
         Route::middleware('route.permission')->get('/catatan-aktivitas', [CatatanAktivitasController::class, 'index'])->name('catatan-aktivitas.daftar');
 
@@ -95,13 +92,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.perbarui');
         });
 
-        Route::middleware('route.permission')->get('/analitik', [AnalitikController::class, 'index'])->name('analitik.daftar');
         Route::middleware('route.permission')->get('/komponen', [PratinjauKomponenController::class, 'index'])->name('komponen.daftar');
     });
 
     Route::get('/profil', [ProfilController::class, 'edit'])->name('profile.edit');
     Route::patch('/profil', [ProfilController::class, 'update'])->name('profile.update');
-    Route::delete('/profil', [ProfilController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profil/foto', [ProfilController::class, 'updatePhoto'])->name('profile.photo.update');
 
     // Load module routes
     foreach (glob(app_path('Modules/*/routes.php')) as $moduleRoute) {

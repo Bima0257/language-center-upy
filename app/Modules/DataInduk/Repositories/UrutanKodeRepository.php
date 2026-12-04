@@ -17,6 +17,11 @@ class UrutanKodeRepository implements UrutanKodeRepositoryInterface
 
     public function nilaiBerikutnya(string $ruang): int
     {
+        return $this->nilaiBerikutnyaDenganBatas($ruang, 999);
+    }
+
+    public function nilaiBerikutnyaDenganBatas(string $ruang, int $batas): int
+    {
         $urutan = UrutanKode::where('ruang', $ruang)
             ->lockForUpdate()
             ->first();
@@ -30,8 +35,8 @@ class UrutanKodeRepository implements UrutanKodeRepositoryInterface
 
         $nilaiBerikutnya = $urutan->nilai_terakhir + 1;
 
-        if ($nilaiBerikutnya > 999) {
-            throw new \RuntimeException('Kapasitas kode 3 digit sudah habis.');
+        if ($nilaiBerikutnya > $batas) {
+            throw new \RuntimeException("Kapasitas kode {$batas} sudah habis.");
         }
 
         $urutan->update(['nilai_terakhir' => $nilaiBerikutnya]);

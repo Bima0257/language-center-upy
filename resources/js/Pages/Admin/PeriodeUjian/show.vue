@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { computed, ref } from 'vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { toDateInput } from '@/utils/tanggal';
 import DaftarSlotUjian from '@/Pages/Admin/PeriodeUjian/Components/DaftarSlotUjian.vue';
 import FormSlotUjianModal from '@/Pages/Admin/PeriodeUjian/Components/FormSlotUjianModal.vue';
 
@@ -36,9 +37,8 @@ const editForm = useForm({
 
 const modalForm = computed(() => (creating.value ? form : editForm));
 
-// BaseDatePicker butuh format yyyy-mm-dd — Inertia men-serialize Carbon sebagai ISO datetime penuh
-const slotDateMin = computed(() => props.periodeUjian.tanggal_mulai?.substring(0, 10) || '');
-const slotDateMax = computed(() => props.periodeUjian.tanggal_selesai?.substring(0, 10) || '');
+const slotDateMin = computed(() => toDateInput(props.periodeUjian.tanggal_mulai));
+const slotDateMax = computed(() => toDateInput(props.periodeUjian.tanggal_selesai));
 
 function openCreate() {
     creating.value = true;
@@ -54,7 +54,7 @@ function openEdit(slotUjian) {
     editingSlot.value = slotUjian;
     editForm.clearErrors();
     editForm.reset();
-    editForm.tanggal = slotUjian.tanggal?.substring(0, 10) || '';
+    editForm.tanggal = toDateInput(slotUjian.tanggal);
     editForm.waktu_mulai = slotUjian.waktu_mulai?.substring(0, 5);
     editForm.waktu_selesai = slotUjian.waktu_selesai?.substring(0, 5);
     editForm.toleransi_keterlambatan_menit = slotUjian.toleransi_keterlambatan_menit ?? 15;
@@ -82,7 +82,7 @@ function closeModal() {
 
 async function destroy(slotUjian) {
     if (slotUjian.sesi_ujian_count > 0 || slotUjian.pendaftaran_ujian_count > 0) return
-    if (!await confirm.confirm(`Hapus sesi ${slotUjian.tanggal} ${slotUjian.waktu_mulai?.substring(0, 5)}-${slotUjian.waktu_selesai?.substring(0, 5)}?`)) return
+    if (!await confirm.confirm(`Hapus sesi ${formatDate(slotUjian.tanggal)} ${slotUjian.waktu_mulai?.substring(0, 5)}-${slotUjian.waktu_selesai?.substring(0, 5)}?`)) return
     router.delete(route('admin.periode-ujian.slot.hapus', slotUjian.id), { preserveScroll: true })
 }
 

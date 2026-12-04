@@ -182,6 +182,26 @@ class WaktuSectionTest extends TestCase
         );
     }
 
+    public function test_command_menyelesaikan_sesi_yang_melewati_durasi(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        Carbon::setTestNow(now()->addMinutes(121));
+
+        $this->artisan('ujian:selesaikan-kedaluwarsa')
+            ->assertExitCode(0);
+
+        $sesi->refresh();
+
+        $this->assertSame(StatusSesi::SUBMITTED, $sesi->status);
+        $this->assertNotNull($sesi->diserahkan_pada);
+        $this->assertNotNull($sesi->skor_total);
+        $this->assertSame(
+            0,
+            SesiPartUjian::where('sesi_ujian_id', $sesi->id)->whereNull('selesai_pada')->count(),
+        );
+    }
+
     public function test_jawaban_dari_section_lain_ditolak(): void
     {
         [$sesi, $data] = $this->mulaiSesi();

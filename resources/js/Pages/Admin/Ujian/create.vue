@@ -39,7 +39,12 @@ function submit() {
 
 <template>
     <Head title="Buat Soal Ujian" />
-    <TataLetakDasbor title="Buat Soal Ujian" subtitle="Buat ujian baru dari bank soal yang tersedia">
+    <TataLetakDasbor
+        title="Buat Soal Ujian"
+        subtitle="Buat ujian baru dari bank soal yang tersedia"
+        :back-href="route('admin.ujian.daftar')"
+        back-label="Daftar Ujian"
+    >
         <div class="max-w-2xl mx-auto">
             <BaseCard padding="p-8">
                 <FormUjian

@@ -27,9 +27,9 @@ const emit = defineEmits(['close', 'submit']);
                 <div class="px-8 py-4">
                     <div class="flex items-center justify-between">
                          <h2 id="section-modal-title" class="text-headline-md font-bold text-text-heading">{{ creating ? 'Tambah Section' : 'Ubah Section' }}</h2>
-                         <button type="button" aria-label="Tutup form section" @click="emit('close')" class="p-2 text-text-muted hover:text-primary transition-colors font-semibold">
+                         <BaseIconButton :size="36" aria-label="Tutup form section" @click="emit('close')">
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>
@@ -75,6 +75,7 @@ const emit = defineEmits(['close', 'submit']);
                 </div>
                 <KebijakanMateriSoalFields :form="form" />
                 <BaseToggle v-model="form.aktif" label="Section aktif" />
+                <p v-if="form.errors.aktif" class="text-error-red text-xs mt-1">{{ form.errors.aktif }}</p>
             </form>
         </template>
         <template #footer>

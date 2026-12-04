@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, onMounted, onUnmounted } from "vue";
 import { IconArrowLeft, IconArrowRight, IconMap } from "@tabler/icons-vue";
 
 const props = defineProps({
@@ -11,9 +11,45 @@ const props = defineProps({
     lastNumber: { type: Number, default: 0 },
     canGoPrev: { type: Boolean, default: false },
     isLastStep: { type: Boolean, default: false },
+    keyboardDisabled: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["previous", "select-number", "next", "show-grid"]);
+
+function handleKeydown(event) {
+    if (props.keyboardDisabled) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    const target = event.target;
+
+    if (
+        target instanceof HTMLElement
+        && (
+            target.isContentEditable
+            || target.closest('input, textarea, select, audio, [contenteditable="true"]')
+        )
+    ) {
+        return;
+    }
+
+    if (event.key === "ArrowLeft") {
+        if (!props.canGoPrev) return;
+
+        event.preventDefault();
+        emit("previous");
+        return;
+    }
+
+    if (event.key === "ArrowRight") {
+        if (props.isLastStep) return;
+
+        event.preventDefault();
+        emit("next");
+    }
+}
+
+onMounted(() => window.addEventListener("keydown", handleKeydown));
+onUnmounted(() => window.removeEventListener("keydown", handleKeydown));
 
 const navigationItems = computed(() => {
     const visible = [...props.visibleNumbers];
@@ -53,9 +89,11 @@ function onBeforeLeaveStrip(el) {
                 <button
                     type="button"
                     aria-label="Soal sebelumnya"
+                    aria-keyshortcuts="ArrowLeft"
+                    title="Soal sebelumnya (←)"
                     @click="emit('previous')"
                     :disabled="!canGoPrev"
-                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-accent px-0 text-xs font-semibold text-on-accent transition-all hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto sm:min-w-[88px] sm:px-1.5 sm:text-xs"
+                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto sm:min-w-[88px] sm:px-1.5 sm:text-xs"
                 >
                     <IconArrowLeft :size="13" />
                     <span class="hidden sm:inline">Prev</span>
@@ -77,7 +115,7 @@ function onBeforeLeaveStrip(el) {
                             class="exam-number-button flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-all duration-150 motion-reduce:transition-none sm:h-9 sm:w-9"
                             :class="[
                                 item === currentNumber
-                                    ? 'bg-primary text-on-primary border-2 border-primary shadow-xs'
+                                    ? 'exam-number-button-active bg-primary text-on-primary border-2 shadow-xs'
                                     : answeredNumbers.includes(item)
                                         ? 'bg-secondary/10 text-secondary hover:bg-secondary/20'
                                         : 'bg-surface-container-lowest text-text-muted hover:bg-surface-container-highest'
@@ -99,8 +137,10 @@ function onBeforeLeaveStrip(el) {
                     v-if="!isLastStep"
                     type="button"
                     aria-label="Soal berikutnya"
+                    aria-keyshortcuts="ArrowRight"
+                    title="Soal berikutnya (→)"
                     @click="emit('next')"
-                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-accent px-0 text-xs font-semibold text-on-accent transition-all hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[80px] sm:px-1.5 sm:text-xs"
+                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[80px] sm:px-1.5 sm:text-xs"
                 >
                     <span class="hidden sm:inline">Next</span>
                     <IconArrowRight :size="13" />
@@ -110,7 +150,7 @@ function onBeforeLeaveStrip(el) {
                     type="button"
                     aria-label="Selesaikan preview ujian"
                     @click="emit('next')"
-                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-accent px-0 text-xs font-semibold text-on-accent transition-all hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[88px] sm:px-1.5 sm:text-xs"
+                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[88px] sm:px-1.5 sm:text-xs"
                 >
                     <span class="hidden sm:inline">Selesai</span>
                     <IconArrowRight :size="13" />
@@ -121,7 +161,7 @@ function onBeforeLeaveStrip(el) {
                 aria-label="Buka Peta Soal"
                 title="Peta Soal"
                 @click="emit('show-grid')"
-                class="exam-map-button col-start-3 row-start-1 flex h-10 w-10 shrink-0 items-center justify-self-end gap-2 rounded-full border text-text-heading transition-all hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 sm:w-auto sm:min-w-[108px] sm:px-3 font-semibold"
+                class="col-start-3 row-start-1 flex h-10 w-10 shrink-0 items-center justify-self-end gap-2 rounded-full border border-primary bg-primary text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 sm:w-auto sm:min-w-[108px] sm:px-3 font-semibold"
             >
                 <IconMap :size="16" />
                 <span class="hidden sm:inline">Peta Soal</span>
@@ -157,17 +197,12 @@ function onBeforeLeaveStrip(el) {
     );
 }
 
-.exam-footer-action {
-    background-color: var(--color-surface-container-low);
+.exam-number-button-active {
+    border-color: var(--color-accent);
 }
 
-.exam-map-button {
-    border-color: color-mix(
-        in srgb,
-        var(--color-outline-variant) 84%,
-        transparent
-    );
-    background-color: var(--color-surface-white);
+.exam-footer-action {
+    background-color: var(--color-surface-container-low);
 }
 
 .exam-ellipsis {

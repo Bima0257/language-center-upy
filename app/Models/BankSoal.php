@@ -18,9 +18,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $aktif
  * @property-read int $soal_count
  * @property-read int $part_ujian_count
+ * @property-read int $part_soal_count
+ * @property-read int $materi_soal_count
  * @property-read ProgramTes $programTes
  * @property-read Collection<int, Soal> $soal
  * @property-read Collection<int, PartSoal> $partSoal
+ * @property-read Collection<int, MateriSoal> $materiSoal
  * @property-read Collection<int, PartUjian> $partUjian
  */
 class BankSoal extends Model
@@ -56,6 +59,11 @@ class BankSoal extends Model
     public function partSoal(): HasMany
     {
         return $this->hasMany(PartSoal::class, 'bank_soal_id', 'id');
+    }
+
+    public function materiSoal(): HasMany
+    {
+        return $this->hasMany(MateriSoal::class, 'bank_soal_id', 'id');
     }
 
     public function partUjian(): HasMany

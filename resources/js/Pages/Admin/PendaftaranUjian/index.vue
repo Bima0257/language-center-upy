@@ -9,6 +9,7 @@ import FormPeriodePendaftaranModal from '@/Pages/Admin/PendaftaranUjian/Componen
 import DetailPeriodePendaftaranModal from '@/Pages/Admin/PendaftaranUjian/Components/DetailPeriodePendaftaranModal.vue';
 import ProgramTesSummaryTable from '@/Pages/Admin/PendaftaranUjian/Components/ProgramTesSummaryTable.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { toDateInput } from '@/utils/tanggal';
 import { IconEdit, IconEye, IconTrash } from '@tabler/icons-vue';
 
 const props = defineProps({
@@ -31,16 +32,20 @@ const programTesFilter = computed(() => props.programTesTerpilihId || '');
 const form = useForm({
     periode_ujian_id: '',
     nama: '',
-    dibuka_pada: '',
-    ditutup_pada: '',
+    tanggal_dibuka: '',
+    jam_dibuka: '',
+    tanggal_ditutup: '',
+    jam_ditutup: '',
     aktif: true,
     catatan: '',
 });
 
 const editForm = useForm({
     nama: '',
-    dibuka_pada: '',
-    ditutup_pada: '',
+    tanggal_dibuka: '',
+    jam_dibuka: '',
+    tanggal_ditutup: '',
+    jam_ditutup: '',
     aktif: true,
     catatan: '',
 });
@@ -66,16 +71,22 @@ const tableInitialFilters = computed(() => (
     props.filters.status ? { status: props.filters.status } : {}
 ));
 
-function formatDateTime(value) {
-    return value
-        ? new Date(value).toLocaleString('id-ID', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        })
-        : '-';
+function formatDate(value) {
+    if (!value) return '-';
+
+    return new Date(value).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+function formatTime(value) {
+    return value ? String(value).substring(0, 5) : '-';
+}
+
+function formatDateTime(tanggal, jam) {
+    return `${formatDate(tanggal)} ${formatTime(jam)}`;
 }
 
 function statusLabel(value) {
@@ -112,14 +123,14 @@ const columns = [
         ]),
     },
     {
-        accessorKey: 'dibuka_pada',
+        accessorKey: 'tanggal_dibuka',
         header: 'Pendaftaran',
-        cell: info => `${formatDateTime(info.row.original.dibuka_pada)} s/d ${formatDateTime(info.row.original.ditutup_pada)}`,
+        cell: info => `${formatDateTime(info.row.original.tanggal_dibuka, info.row.original.jam_dibuka)} s/d ${formatDateTime(info.row.original.tanggal_ditutup, info.row.original.jam_ditutup)}`,
     },
     {
         accessorKey: 'slot_ujian_count',
-        header: 'Slot',
-        cell: info => `${info.getValue() || 0} slot`,
+        header: 'Jadwal Ujian',
+        cell: info => `${info.getValue() || 0} jadwal`,
     },
     {
         accessorKey: 'status_pendaftaran',
@@ -185,10 +196,6 @@ function programTesUrl(programTesId) {
     return `${route('admin.pendaftaran-ujian.daftar')}?program_tes_id=${encodeURIComponent(programTesId)}`;
 }
 
-function localDateTime(value) {
-    return value ? value.substring(0, 16).replace(' ', 'T') : '';
-}
-
 function openCreate() {
     creating.value = true;
     editingPeriod.value = null;
@@ -222,8 +229,10 @@ function openEdit(period) {
     editForm.clearErrors();
     editForm.reset();
     editForm.nama = period.nama || '';
-    editForm.dibuka_pada = localDateTime(period.dibuka_pada);
-    editForm.ditutup_pada = localDateTime(period.ditutup_pada);
+    editForm.tanggal_dibuka = toDateInput(period.tanggal_dibuka);
+    editForm.jam_dibuka = period.jam_dibuka?.substring(0, 5) || '';
+    editForm.tanggal_ditutup = toDateInput(period.tanggal_ditutup);
+    editForm.jam_ditutup = period.jam_ditutup?.substring(0, 5) || '';
     editForm.aktif = !!period.aktif;
     editForm.catatan = period.catatan || '';
     showModal.value = true;
@@ -260,7 +269,7 @@ async function destroy(period) {
     <Head title="Periode Pendaftaran Ujian" />
     <TataLetakDasbor
         :title="programTesTerpilih ? `Periode Pendaftaran - ${programTesTerpilih.nama}` : 'Periode Pendaftaran Ujian'"
-        :subtitle="programTesTerpilih ? 'Atur pembukaan pendaftaran dan slot peserta' : 'Pilih program tes untuk melihat periode pendaftaran'"
+        :subtitle="programTesTerpilih ? 'Atur pembukaan pendaftaran dan jadwal ujian' : 'Pilih program tes untuk melihat periode pendaftaran'"
         :back-href="programTesFilter ? route('admin.pendaftaran-ujian.daftar') : null"
     >
         <template v-if="!programTesFilter">
@@ -284,7 +293,6 @@ async function destroy(period) {
                 server-side
                 :server-total-rows="periodePendaftaranUjian.total ?? 0"
                 :reload-only="['periodePendaftaranUjian', 'filters']"
-                :row-click="openDetail"
                 searchable
                 search-placeholder="Cari periode atau ujian..."
                 title="Daftar Periode Pendaftaran"

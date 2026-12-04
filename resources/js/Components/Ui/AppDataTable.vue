@@ -12,6 +12,7 @@ import AppFilterDropdown from '@/Components/Ui/AppFilterDropdown.vue';
 import AppIcon from '@/Components/Ui/AppIcon.vue';
 import AppTabs from '@/Components/Ui/AppTabs.vue';
 import { useTable } from '@/Composables/useTable';
+import BaseCountBadge from '@/Components/Base/BaseCountBadge.vue';
 
 const props = defineProps({
     tableKey: { type: String, default: 'app-data-table' },
@@ -44,7 +45,6 @@ const props = defineProps({
     highlightIds: { type: Array, default: () => [] },
     highlightPage: { type: Number, default: null },
     draggable: { type: Boolean, default: false },
-    rowClick: { type: Function, default: null },
     tabs: { type: Array, default: null },
     activeTab: { type: String, default: null },
     tabsVariant: { type: String, default: 'chrome' },
@@ -723,7 +723,8 @@ const showToolbar = computed(() =>
     (props.searchable && !props.searchInTitle)
     || props.columnToggle
     || visibleFilters.value.length > 0
-    || Boolean(slots['toolbar-start']),
+    || Boolean(slots['toolbar-start'])
+    || Boolean(slots['toolbar-end']),
 );
 
 const showDesktopHeader = computed(() =>
@@ -946,7 +947,6 @@ function bodyCellClasses(column) {
 function rowClass(row, rowIndex) {
     return [
         'group transition-colors duration-150',
-        props.rowClick ? 'cursor-pointer' : '',
         props.variant === 'activity' ? 'hover:bg-pastel-blue' : 'hover:bg-surface-container-low',
         rowHighlighted(row) ? 'app-table-anchor-highlight' : '',
         draggedIndex.value === rowIndex ? 'opacity-50' : '',
@@ -1163,16 +1163,6 @@ function captureRowAction(row, event) {
 
     anchorRowId.value = rowIdOf(row);
     persistTableState();
-}
-
-function handleRowClick(row, event) {
-    if (!props.rowClick) return;
-
-    const target = event?.target;
-
-    if (target instanceof Element && target.closest('button, a, [role="button"]')) return;
-
-    props.rowClick(row?.original ?? row);
 }
 
 function buildStateValues() {
@@ -1768,14 +1758,14 @@ onBeforeUnmount(() => {
                                 strategy="fixed"
                                 popper-class="min-w-56 rounded-xl border border-surface-container-high bg-surface-white p-1 shadow-soft"
                             >
-                                <button
-                                    type="button"
-                                    class="flex h-10 w-10 items-center justify-center rounded-xl border border-surface-container-high bg-surface-white text-text-body transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary font-semibold"
+                                <BaseIconButton
+                                    :size="40"
+                                    variant="outline"
                                     aria-label="Urutkan data"
                                     aria-haspopup="menu"
                                 >
                                     <AppIcon name="sort" :size="18" />
-                                </button>
+                                </BaseIconButton>
 
                                 <template #items="{ hide }">
                                     <div role="menu" aria-label="Urutkan data" class="max-h-64 overflow-y-auto modal-scrollbar">
@@ -1803,15 +1793,15 @@ onBeforeUnmount(() => {
                                 </template>
                             </AppDropdown>
 
-                            <button
+                            <BaseIconButton
                                 v-if="props.mobilePrint"
-                                type="button"
-                                class="flex h-10 w-10 items-center justify-center rounded-xl border border-surface-container-high bg-surface-white text-text-body transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary font-semibold"
+                                :size="40"
+                                variant="outline"
                                 aria-label="Cetak data"
                                 @click="printTable"
                             >
                                 <AppIcon name="print" :size="18" />
-                            </button>
+                            </BaseIconButton>
                         </div>
                     </div>
 
@@ -1874,29 +1864,29 @@ onBeforeUnmount(() => {
                             />
                         </div>
 
-                        <button
-                            type="button"
-                            class="flex h-9 w-9 items-center justify-center rounded-xl border border-surface-container-high bg-surface-white text-text-body transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40 font-semibold"
+                        <BaseIconButton
+                            :size="36"
+                            variant="outline"
                             :disabled="!table.getCanPreviousPage()"
                             aria-label="Halaman sebelumnya"
                             @click="table.previousPage()"
                         >
                             <AppIcon name="chevron_left" :size="16" />
-                        </button>
+                        </BaseIconButton>
 
                         <span v-if="pageCount > 1" class="text-xs font-semibold">
                             {{ pageIndex + 1 }}/{{ pageCount }}
                         </span>
 
-                        <button
-                            type="button"
-                            class="flex h-9 w-9 items-center justify-center rounded-xl border border-surface-container-high bg-surface-white text-text-body transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40 font-semibold"
+                        <BaseIconButton
+                            :size="36"
+                            variant="outline"
                             :disabled="!table.getCanNextPage()"
                             aria-label="Halaman berikutnya"
                             @click="table.nextPage()"
                         >
                             <AppIcon name="chevron_right" :size="16" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </div>
@@ -2053,12 +2043,7 @@ onBeforeUnmount(() => {
                             >
                                 <AppIcon name="filter" :size="16" />
                                 <span>Filter</span>
-                                <span
-                                    v-if="filterBadgeCount > 0"
-                                    class="inline-flex min-w-5 items-center justify-center rounded-full bg-secondary px-1.5 text-xs leading-4 font-semibold text-on-secondary"
-                                >
-                                    {{ filterBadgeCount }}
-                                </span>
+                            <BaseCountBadge v-if="filterBadgeCount > 0" :count="filterBadgeCount" tone="brand" />
                             </button>
 
                             <div
@@ -2122,6 +2107,10 @@ onBeforeUnmount(() => {
                                         :placeholder="props.searchPlaceholder"
                                 :class="searchInputClass"
                             />
+                        </div>
+
+                        <div v-if="$slots['toolbar-end']" class="shrink-0">
+                            <slot name="toolbar-end" />
                         </div>
                     </div>
                 </div>
@@ -2319,7 +2308,6 @@ onBeforeUnmount(() => {
                                             :class="rowClass(row, rowIndex)"
                                             :aria-label="rowHighlighted(row) ? 'Baris baru diperbarui' : undefined"
                                             @click.capture="captureRowAction(row, $event)"
-                                            @click="handleRowClick(row, $event)"
                                             @dragstart="onDragStart(rowIndex, $event)"
                                             @dragover="onDragOver(rowIndex, $event)"
                                             @drop.prevent="onDrop(rowIndex)"

@@ -31,14 +31,13 @@ const show = ref(false);
                     <h3 id="user-guide-title" class="text-title-lg font-semibold text-text-heading flex items-center gap-2">
                         <IconBook2 :size="20" class="text-secondary" /> {{ title }}
                     </h3>
-                    <button
-                        type="button"
+                    <BaseIconButton
+                        :size="36"
                         aria-label="Tutup panduan"
                         @click="show = false"
-                        class="p-1.5 text-text-muted hover:text-primary transition-colors font-semibold"
                     >
                         <IconX :size="20" />
-                    </button>
+                    </BaseIconButton>
                 </div>
             </BaseModalHeader>
         </template>

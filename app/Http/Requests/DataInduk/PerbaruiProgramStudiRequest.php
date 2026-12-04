@@ -16,10 +16,12 @@ class PerbaruiProgramStudiRequest extends FormRequest
      */
     public function rules(): array
     {
+        $programStudiId = $this->route('programStudi')->id;
+
         return [
             'fakultas_id' => ['required', 'uuid', 'exists:fakultas,id'],
-            'nama' => ['required', 'string', 'max:100'],
-            'kode' => ['required', 'string', 'max:20'],
+            'nama' => ['required', 'string', 'max:100', 'unique:program_studi,nama,'.$programStudiId],
+            'kode' => ['required', 'string', 'max:20', 'unique:program_studi,kode,'.$programStudiId],
             'aktif' => ['boolean'],
         ];
     }

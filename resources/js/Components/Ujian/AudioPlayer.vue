@@ -101,9 +101,9 @@ function formatTime(seconds) {
                  :class="compact ? 'text-xs' : 'text-label-md'"
              >{{ formatTime(duration) }}</span>
 
-             <button class="text-text-muted hover:text-text-heading transition-colors shrink-0 font-semibold" title="Volume">
-                 <IconVolume :size="compact ? 18 : 20" />
-            </button>
+            <BaseIconButton :size="compact ? 28 : 32" title="Volume" aria-label="Volume">
+                <IconVolume :size="compact ? 18 : 20" />
+            </BaseIconButton>
         </template>
     </div>
 
@@ -148,9 +148,9 @@ function formatTime(seconds) {
                 </button>
                 <span v-if="title" class="font-title-lg text-title-lg text-text-heading">{{ title }}</span>
             </div>
-            <button class="text-text-muted hover:text-text-heading transition-colors font-semibold" title="Volume">
+            <BaseIconButton :size="32" title="Volume" aria-label="Volume">
                 <IconVolume :size="20" />
-            </button>
+            </BaseIconButton>
         </div>
         </template>
     </div>

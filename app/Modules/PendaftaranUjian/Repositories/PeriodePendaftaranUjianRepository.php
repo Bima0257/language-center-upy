@@ -12,7 +12,7 @@ class PeriodePendaftaranUjianRepository implements PeriodePendaftaranUjianReposi
 {
     private const ALLOWED_PER_PAGE = [15, 25, 50, 100];
 
-    private const ALLOWED_SORTS = ['nama', 'dibuka_pada', 'ditutup_pada', 'created_at', 'slot_ujian_count'];
+    private const ALLOWED_SORTS = ['nama', 'tanggal_dibuka', 'tanggal_ditutup', 'created_at', 'slot_ujian_count'];
 
     public function paginate(array $filters, int $perPage = 15): LengthAwarePaginator
     {
@@ -35,18 +35,45 @@ class PeriodePendaftaranUjianRepository implements PeriodePendaftaranUjianReposi
                 });
             })
             ->when($filters['status'] ?? null, function ($query, $status): void {
-                $query->where(function ($query) use ($status): void {
+                $tanggalHariIni = now()->toDateString();
+                $jamSekarang = now()->format('H:i:s');
+                $query->where(function ($query) use ($status, $tanggalHariIni, $jamSekarang): void {
                     if ($status === 'inactive') {
                         $query->where('aktif', false);
                     } elseif ($status === 'upcoming') {
-                        $query->where('aktif', true)->where('dibuka_pada', '>', now());
+                        $query->where('aktif', true)->where(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                            $query->whereDate('tanggal_dibuka', '>', $tanggalHariIni)
+                                ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                    $query->whereDate('tanggal_dibuka', $tanggalHariIni)
+                                        ->whereTime('jam_dibuka', '>', $jamSekarang);
+                                });
+                        });
                     } elseif ($status === 'open') {
                         $query->where('aktif', true)
-                            ->where('dibuka_pada', '<=', now())
-                            ->where('ditutup_pada', '>=', now());
+                            ->where(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                $query->whereDate('tanggal_dibuka', '<', $tanggalHariIni)
+                                    ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                        $query->whereDate('tanggal_dibuka', $tanggalHariIni)
+                                            ->whereTime('jam_dibuka', '<=', $jamSekarang);
+                                    });
+                            })
+                            ->where(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                $query->whereDate('tanggal_ditutup', '>', $tanggalHariIni)
+                                    ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                        $query->whereDate('tanggal_ditutup', $tanggalHariIni)
+                                            ->whereTime('jam_ditutup', '>=', $jamSekarang);
+                                    });
+                            });
                     } elseif ($status === 'closed') {
-                        $query->where(function ($query): void {
-                            $query->where('aktif', false)->orWhere('ditutup_pada', '<', now());
+                        $query->where(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                            $query->where('aktif', false)
+                                ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                    $query->whereDate('tanggal_ditutup', '<', $tanggalHariIni)
+                                        ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                            $query->whereDate('tanggal_ditutup', $tanggalHariIni)
+                                                ->whereTime('jam_ditutup', '<', $jamSekarang);
+                                        });
+                                });
                         });
                     }
                 });
@@ -57,7 +84,13 @@ class PeriodePendaftaranUjianRepository implements PeriodePendaftaranUjianReposi
                     fn ($ujianQuery) => $ujianQuery->where('program_tes_id', $programTesId),
                 );
             })
-            ->orderBy($sort, $dir)
+            ->when($sort === 'tanggal_dibuka', fn ($query) => $query
+                ->orderBy('tanggal_dibuka', $dir)
+                ->orderBy('jam_dibuka', $dir))
+            ->when($sort === 'tanggal_ditutup', fn ($query) => $query
+                ->orderBy('tanggal_ditutup', $dir)
+                ->orderBy('jam_ditutup', $dir))
+            ->when(! in_array($sort, ['tanggal_dibuka', 'tanggal_ditutup'], true), fn ($query) => $query->orderBy($sort, $dir))
             ->when($sort !== 'created_at', fn ($query) => $query->orderByDesc('created_at'))
             ->paginate($perPage)
             ->withQueryString();

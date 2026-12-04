@@ -6,9 +6,10 @@ import BaseButton from '@/Components/Base/BaseButton.vue';
 const props = defineProps({
     soal: { type: Array, default: () => [] },
     bankLocked: { type: Boolean, default: false },
+    selectedIds: { type: Array, default: () => [] },
 });
 
-const emit = defineEmits(['delete']);
+const emit = defineEmits(['delete', 'edit', 'toggle-select']);
 
 function isLocked(question) {
     return props.bankLocked || Number(question.part_ujian_count || 0) > 0;
@@ -36,6 +37,9 @@ function teksSoal(question) {
         <table class="w-full text-left">
             <thead>
                 <tr class="border-b border-outline-variant/30 bg-surface-container-low">
+                    <th class="w-10 px-5 py-4 text-center text-label-md font-semibold text-text-muted uppercase tracking-wider">
+                        <span class="sr-only">Pilih</span>
+                    </th>
                     <th class="w-12 px-5 py-4 text-center text-label-md font-semibold text-text-muted uppercase tracking-wider">No.</th>
                     <th class="text-label-md font-semibold text-text-muted uppercase tracking-wider px-5 py-4">Soal</th>
                     <th class="w-px whitespace-nowrap px-5 py-4 text-center text-label-md font-semibold text-text-muted uppercase tracking-wider">Kunci</th>
@@ -45,6 +49,16 @@ function teksSoal(question) {
             <tbody>
                 <tr v-for="(question, indeks) in soal" :key="question.id"
                     class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-container-low/50 transition-colors">
+                    <td class="px-5 py-4 text-center">
+                        <input
+                            type="checkbox"
+                            class="size-4 rounded border-outline-variant accent-secondary focus:ring-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                            :checked="selectedIds.includes(question.id)"
+                            :disabled="isLocked(question)"
+                            :aria-label="`Pilih soal nomor ${indeks + 1}`"
+                            @change="emit('toggle-select', question.id)"
+                        />
+                    </td>
                     <td class="px-5 py-4 text-center text-body-md text-text-muted">{{ indeks + 1 }}</td>
                     <td class="px-5 py-4 min-w-[260px] max-w-md">
                         <div
@@ -82,11 +96,11 @@ function teksSoal(question) {
                             </BaseButton>
                             <BaseButton
                                 v-if="!isLocked(question)"
-                                :href="route('pustaka-soal.ubah', question.id)"
                                 variant="secondary"
                                 icon-only
                                 title="Ubah"
                                 aria-label="Ubah soal"
+                                @click="emit('edit', question)"
                             >
                                 <IconEdit :size="16" />
                             </BaseButton>

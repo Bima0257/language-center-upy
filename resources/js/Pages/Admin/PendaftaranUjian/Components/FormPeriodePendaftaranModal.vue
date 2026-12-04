@@ -26,14 +26,13 @@ const emit = defineEmits(['close', 'submit']);
                          <h2 id="registration-period-modal-title" class="text-headline-md font-bold text-text-heading">
                             {{ props.creating ? 'Tambah Periode Pendaftaran' : 'Ubah Periode Pendaftaran' }}
                         </h2>
-                        <button
-                            type="button"
-                            class="p-2 text-text-muted transition-colors hover:text-primary font-semibold"
+                        <BaseIconButton
+                            :size="36"
                             aria-label="Tutup modal"
                             @click="emit('close')"
                         >
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>

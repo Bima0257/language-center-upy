@@ -26,5 +26,7 @@ interface SlotUjianRepositoryInterface
 
     public function memilikiPendaftaran(SlotUjian $slotUjian): bool;
 
+    public function hitungPendaftaranDisetujui(SlotUjian $slotUjian): int;
+
     public function memilikiWaktuTumpangTindih(string $periodeUjianId, Carbon $tanggal, string $waktuMulai, string $waktuSelesai, ?string $kecualiId = null): bool;
 }

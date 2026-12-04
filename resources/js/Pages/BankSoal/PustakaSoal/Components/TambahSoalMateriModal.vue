@@ -24,14 +24,13 @@ const emit = defineEmits(['close', 'submit']);
                 <div class="px-8 py-4">
                     <div class="flex items-center justify-between">
                         <h2 id="add-question-modal-title" class="text-headline-md font-bold text-text-heading">Tambah Soal</h2>
-                        <button
-                            type="button"
+                        <BaseIconButton
+                            :size="36"
                             aria-label="Tutup tambah soal"
-                            class="shrink-0 p-2 text-text-muted transition-colors hover:text-primary font-semibold"
                             @click="emit('close')"
                         >
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>

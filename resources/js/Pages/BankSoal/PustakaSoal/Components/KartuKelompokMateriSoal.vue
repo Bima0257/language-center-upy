@@ -19,17 +19,26 @@ const props = defineProps({
     isMateriSoalExpandedFn: { type: Function, default: () => false },
     attached: { type: Boolean, default: false },
     bankLocked: { type: Boolean, default: false },
+    selectedSoalIds: { type: Array, default: () => [] },
 });
 
 defineEmits([
     'start-edit',
     'add-soal',
+    'soal-edit',
     'soal-delete',
+    'toggle-soal-select',
     'delete-materi-soal',
 ]);
 
 const isOpen = ref(true);
 const panelId = computed(() => `materi-soal-panel-${props.group.materiSoal.id}`);
+
+function stripHtml(html) {
+    const div = document.createElement('div');
+    div.innerHTML = html || '';
+    return div.textContent || '';
+}
 </script>
 
 <template>
@@ -55,7 +64,7 @@ const panelId = computed(() => `materi-soal-panel-${props.group.materiSoal.id}`)
                     />
                     <IconFileDescription :size="20" class="shrink-0 text-secondary" />
                     <span role="heading" aria-level="3" class="truncate text-title-md font-semibold text-text-heading">
-                        {{ group.materiSoal.judul }}
+                        {{ stripHtml(group.materiSoal.judul) }}
                     </span>
                 </button>
                 <span class="inline-block rounded-full bg-pastel-purple/50 px-2.5 py-0.5 text-label-md font-medium text-text-heading">
@@ -70,43 +79,41 @@ const panelId = computed(() => `materi-soal-panel-${props.group.materiSoal.id}`)
                             program_tes_id: group.soal[0].bank_soal?.program_tes_id,
                             soal_id: group.soal[0].id,
                         })"
-                        class="p-1.5 text-text-muted transition-colors hover:text-secondary"
+                        class="rounded-full p-1.5 text-text-muted transition-colors hover:bg-surface-container-low hover:text-secondary"
                         title="Pratinjau soal materi ini"
                     >
                         <IconEye :size="16" />
                     </Link>
-                    <button
-                        type="button"
+                    <BaseIconButton
+                        :size="28"
                         :disabled="bankLocked"
-                        class="p-1.5 text-text-muted transition-colors hover:text-secondary disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-text-muted font-semibold"
                         title="Tambah soal pada materi"
                         aria-label="Tambah soal pada materi"
                         @click="$emit('add-soal', group.materiSoal)"
                     >
                         <IconPlus :size="16" />
-                    </button>
-                    <button
-                        type="button"
+                    </BaseIconButton>
+                    <BaseIconButton
+                        :size="28"
                         :disabled="bankLocked"
                         :title="bankLocked ? 'Tidak bisa diubah karena bank soal sudah digunakan di ujian.' : 'Ubah materi soal'"
-                        class="p-1.5 text-text-muted transition-colors hover:text-secondary disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-text-muted font-semibold"
                         @click="$emit('start-edit', group.materiSoal)"
                     >
                         <IconEdit :size="16" />
-                    </button>
-                    <button
-                        type="button"
+                    </BaseIconButton>
+                    <BaseIconButton
+                        :size="28"
+                        variant="ghost-danger"
                         :disabled="bankLocked || group.soal.length > 0"
                         :title="bankLocked
                             ? 'Tidak bisa dihapus karena bank soal sudah digunakan di ujian.'
                             : group.soal.length > 0
                                 ? `Tidak bisa dihapus — materi soal dipakai ${group.soal.length} soal`
                                 : 'Hapus materi soal'"
-                        class="p-1.5 text-text-muted transition-colors hover:text-error-red disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-text-muted font-semibold"
                         @click="$emit('delete-materi-soal', group.materiSoal)"
                     >
                         <IconTrash :size="16" />
-                    </button>
+                    </BaseIconButton>
                 </div>
             </div>
 
@@ -122,7 +129,10 @@ const panelId = computed(() => `materi-soal-panel-${props.group.materiSoal.id}`)
             <TabelSoal
                 :soal="group.soal"
                 :bank-locked="bankLocked"
+                :selected-ids="selectedSoalIds"
+                @edit="(...args) => $emit('soal-edit', ...args)"
                 @delete="(...args) => $emit('soal-delete', ...args)"
+                @toggle-select="(...args) => $emit('toggle-soal-select', ...args)"
             />
         </div>
     </BaseCard>

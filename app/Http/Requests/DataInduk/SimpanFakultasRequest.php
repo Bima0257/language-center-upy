@@ -17,8 +17,8 @@ class SimpanFakultasRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nama' => ['required', 'string', 'max:100'],
-            'kode' => ['required', 'string', 'max:20'],
+            'nama' => ['required', 'string', 'max:100', 'unique:fakultas,nama'],
+            'kode' => ['required', 'string', 'max:20', 'unique:fakultas,kode'],
             'aktif' => ['boolean'],
         ];
     }

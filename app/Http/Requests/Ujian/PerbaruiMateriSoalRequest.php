@@ -17,7 +17,7 @@ class PerbaruiMateriSoalRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'judul' => ['required', 'string', 'max:255'],
+            'judul' => ['required', 'string', 'max:5000'],
             'isi_teks' => ['nullable', 'string'],
             'berkas_audio' => ['nullable', 'file', 'mimes:mp3,wav,ogg,m4a', 'max:51200'],
             'berkas_gambar' => [

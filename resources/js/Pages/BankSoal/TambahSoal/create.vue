@@ -137,7 +137,7 @@ watch(() => form.bank_soal_id, () => {
         q.section_id = '';
         q.part_soal_id = '';
     }
-    if (form.materi_baru_judul) {
+    if (stripHtml(form.materi_baru_judul)) {
         form.materi_baru_judul = '';
         form.materi_baru_isi_teks = '';
         form.materi_baru_berkas_audio = null;
@@ -165,6 +165,12 @@ function removeQuestion(index) {
     }
 }
 
+function stripHtml(html) {
+    const div = document.createElement('div');
+    div.innerHTML = html || '';
+    return div.textContent || '';
+}
+
 const canSubmit = computed(() => {
     if (bankIsLocked.value) return false;
     if (!form.bank_soal_id) return false;
@@ -174,10 +180,10 @@ const canSubmit = computed(() => {
     if (!selectedPolicy.value) return false;
 
     if (materiSoalMode.value === 'new') {
-        if (!form.materi_baru_judul.trim()) return false;
+        if (!stripHtml(form.materi_baru_judul).trim()) return false;
         if (selectedPolicy.value.ketentuan_materi === 'forbidden') return false;
-        if (!form.materi_baru_isi_teks.trim() && !form.materi_baru_berkas_audio && !form.materi_baru_berkas_gambar) return false;
-        if (selectedPolicy.value.aturan_media?.text === 'required' && !form.materi_baru_isi_teks.trim()) return false;
+        if (!stripHtml(form.materi_baru_isi_teks).trim() && !form.materi_baru_berkas_audio && !form.materi_baru_berkas_gambar) return false;
+        if (selectedPolicy.value.aturan_media?.text === 'required' && !stripHtml(form.materi_baru_isi_teks).trim()) return false;
         if (selectedPolicy.value.aturan_media?.audio === 'required' && !form.materi_baru_berkas_audio) return false;
         if (selectedPolicy.value.aturan_media?.image === 'required' && !form.materi_baru_berkas_gambar) return false;
     } else if (selectedPolicy.value.ketentuan_materi === 'required') {
@@ -219,6 +225,8 @@ const indexUrl = computed(() => {
     <TataLetakDasbor
         title="Tambah Soal Baru"
         hide-header
+        :back-href="route('pustaka-soal.daftar', indexUrl)"
+        back-label="Bank Soal"
         :breadcrumbs="[
             { label: 'Bank Soal', route: 'pustaka-soal.daftar' },
             { label: 'Tambah Soal Baru' },
@@ -251,9 +259,9 @@ const indexUrl = computed(() => {
                     <div class="space-y-5">
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                             <div class="flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-4 py-4">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pastel-blue text-secondary">
+                                <BaseIconBadge :size="40">
                                     <IconBooks :size="20" />
-                                </span>
+                                </BaseIconBadge>
                                 <div class="min-w-0">
                                     <p class="text-label-md text-text-muted mb-1">Bank Soal</p>
                             <p class="truncate text-body-md font-semibold text-text-heading">{{ selectedBank?.nama || 'Belum dipilih' }}</p>
@@ -264,27 +272,27 @@ const indexUrl = computed(() => {
                             </div>
 
                             <div class="flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-4 py-4">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pastel-purple text-secondary">
+                                <BaseIconBadge :size="40">
                                     <IconBook :size="20" />
-                                </span>
+                                </BaseIconBadge>
                                 <div class="min-w-0">
                                     <p class="text-label-md text-text-muted mb-1">Section</p>
-                                    <span v-if="selectedSection" class="inline-flex max-w-full truncate rounded-lg bg-pastel-blue px-3 py-1 text-label-md font-semibold text-secondary">
+                                    <p v-if="selectedSection" class="truncate text-body-md font-semibold text-text-heading">
                                         {{ selectedSection.label }}
-                                    </span>
+                                    </p>
                                     <p v-else class="text-body-md font-semibold text-text-heading">Belum dipilih</p>
                                 </div>
                             </div>
 
                             <div class="flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-4 py-4">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pastel-peach text-primary">
+                                <BaseIconBadge :size="40">
                                     <IconFileDescription :size="20" />
-                                </span>
+                                </BaseIconBadge>
                                 <div class="min-w-0">
                                     <p class="text-label-md text-text-muted mb-1">Part Soal</p>
-                                    <span v-if="selectedPartSoal" class="inline-flex max-w-full truncate rounded-lg bg-success-container px-3 py-1 text-label-md font-semibold text-on-success-container">
+                                    <p v-if="selectedPartSoal" class="truncate text-body-md font-semibold text-text-heading">
                                         {{ selectedPartSoal.nama }}
-                                    </span>
+                                    </p>
                                     <p v-else class="text-body-md font-semibold text-text-heading">Belum dipilih</p>
                                 </div>
                             </div>
@@ -321,25 +329,30 @@ const indexUrl = computed(() => {
                     />
                 </section>
 
-                <div class="sticky bottom-0 z-20 -mx-8 border-t border-outline-variant/30 bg-surface/95 px-8 py-4 backdrop-blur">
-                    <div class="flex justify-end gap-3">
-                        <BaseButton
-                            type="button"
-                            variant="secondary"
-                            size="md"
-                            :href="route('pustaka-soal.daftar', indexUrl)"
-                            class="w-28! rounded-lg!"
-                        >
-                            Batal
-                        </BaseButton>
-                        <BaseButton
-                            type="submit"
-                            size="md"
-                            :disabled="form.processing || !canSubmit"
-                            class="w-32! rounded-lg!"
-                        >
-                            {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
-                        </BaseButton>
+                <div class="sticky bottom-0 z-20 -mx-8 border-t border-outline-variant/30 bg-surface/95 px-8 py-2.5 backdrop-blur">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <p class="text-label-md text-text-muted">
+                            Total
+                            <span class="font-semibold text-text-heading">{{ form.soal.length }}</span>
+                            soal akan disimpan
+                        </p>
+                        <div class="flex shrink-0 justify-end gap-2">
+                            <BaseButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                :href="route('pustaka-soal.daftar', indexUrl)"
+                            >
+                                Batal
+                            </BaseButton>
+                            <BaseButton
+                                type="submit"
+                                size="sm"
+                                :disabled="form.processing || !canSubmit"
+                            >
+                                {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
+                            </BaseButton>
+                        </div>
                     </div>
                 </div>
             </form>

@@ -9,16 +9,18 @@ const props = defineProps({
     labels: { type: Array, default: () => [] },
     data: { type: Array, default: () => [] },
     title: { type: String, default: '' },
+    colorTokens: {
+        type: Array,
+        default: () => [
+            '--color-primary',
+            '--color-secondary',
+            '--color-error-red',
+            '--color-pastel-purple',
+            '--color-pastel-blue',
+            '--color-pastel-peach',
+        ],
+    },
 });
-
-const PALETTE = [
-    '--color-primary',
-    '--color-secondary',
-    '--color-error-red',
-    '--color-pastel-purple',
-    '--color-pastel-blue',
-    '--color-pastel-peach',
-];
 
 function themeColor(name) {
     const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -29,7 +31,7 @@ const chartData = ref(buildData());
 const chartOptions = ref(buildOptions());
 
 function buildData() {
-    const colors = PALETTE.map((c) => themeColor(c));
+    const colors = props.colorTokens.map((c) => themeColor(c));
 
     return {
         labels: props.labels,
@@ -59,7 +61,7 @@ function buildOptions() {
                 },
             },
             title: {
-                display: true,
+                display: Boolean(props.title),
                 text: props.title,
                 color: themeColor('--color-text-heading'),
                 font: { size: 14, weight: '600' },

@@ -13,67 +13,19 @@ const props = defineProps({
 
 const emit = defineEmits(['submit']);
 
-const timeInputClass = 'w-full rounded-2xl border bg-surface-container-lowest px-4 py-3.5 text-body-md text-text-body focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+const jamTutupError = computed(() => {
+    if (!props.form.tanggal_dibuka || props.form.tanggal_dibuka !== props.form.tanggal_ditutup) {
+        return '';
+    }
 
-function datePart(value) {
-    return value ? String(value).slice(0, 10) : '';
-}
+    const jamBuka = props.form.jam_dibuka;
+    const jamTutup = props.form.jam_ditutup;
 
-function timePart(value) {
-    if (!value || String(value).length < 16) return '';
+    if (!/^\d{2}:\d{2}$/.test(jamBuka) || !/^\d{2}:\d{2}$/.test(jamTutup)) {
+        return '';
+    }
 
-    return String(value).slice(11, 16);
-}
-
-function combineDateTime(tanggal, jam) {
-    if (!tanggal) return '';
-
-    return `${tanggal}T${jam || '00:00'}`;
-}
-
-const dibukaTanggal = computed({
-    get: () => datePart(props.form.dibuka_pada),
-    set: value => {
-        props.form.dibuka_pada = combineDateTime(value, timePart(props.form.dibuka_pada));
-    },
-});
-
-const dibukaJam = computed({
-    get: () => timePart(props.form.dibuka_pada),
-    set: value => {
-        const tanggal = datePart(props.form.dibuka_pada);
-
-        if (!tanggal) return;
-
-        props.form.dibuka_pada = combineDateTime(tanggal, value);
-    },
-});
-
-const ditutupTanggal = computed({
-    get: () => datePart(props.form.ditutup_pada),
-    set: value => {
-        props.form.ditutup_pada = combineDateTime(value, timePart(props.form.ditutup_pada));
-    },
-});
-
-const ditutupJam = computed({
-    get: () => timePart(props.form.ditutup_pada),
-    set: value => {
-        const tanggal = datePart(props.form.ditutup_pada);
-
-        if (!tanggal) return;
-
-        props.form.ditutup_pada = combineDateTime(tanggal, value);
-    },
-});
-
-const jamTutupMinimal = computed(() => {
-    const tanggalBuka = datePart(props.form.dibuka_pada);
-    const tanggalTutup = datePart(props.form.ditutup_pada);
-
-    if (!tanggalBuka || tanggalBuka !== tanggalTutup) return '';
-
-    return timePart(props.form.dibuka_pada);
+    return jamTutup <= jamBuka ? 'Jam tutup harus setelah jam buka.' : '';
 });
 </script>
 
@@ -101,61 +53,76 @@ const jamTutupMinimal = computed(() => {
             <p v-if="props.form.errors.nama" class="mt-1 text-xs text-error-red">{{ props.form.errors.nama }}</p>
         </div>
 
+        <div>
+            <p class="text-body-md font-semibold text-text-heading">Waktu Pendaftaran</p>
+            <p class="mt-1 text-label-md text-text-muted">
+                Tentukan tanggal dan jam pendaftaran dibuka serta ditutup.
+            </p>
+        </div>
+
         <BaseFormGrid>
             <div>
-                <label class="mb-2 block text-label-md font-medium text-text-heading">Dibuka Pada</label>
-                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
-                    <BaseDatePicker
-                        v-model="dibukaTanggal"
-                        placeholder="Tanggal dibuka"
-                        required
-                        :error="Boolean(props.form.errors.dibuka_pada)"
-                    />
-                    <input
-                        v-model="dibukaJam"
-                        type="time"
-                        required
-                        aria-label="Jam dibuka"
-                        :disabled="!dibukaTanggal"
-                        :class="[
-                            timeInputClass,
-                            props.form.errors.dibuka_pada
-                                ? 'border-error-red focus:border-error-red'
-                                : 'border-outline-variant focus:border-secondary',
-                        ]"
-                    />
-                </div>
-                <p v-if="props.form.errors.dibuka_pada" class="mt-1 text-xs text-error-red">
-                    {{ props.form.errors.dibuka_pada }}
+                <label class="mb-2 block text-label-md font-medium text-text-heading">Tanggal Dibuka</label>
+                <BaseDatePicker
+                    v-model="props.form.tanggal_dibuka"
+                    placeholder="Tanggal dibuka"
+                    required
+                    :error="Boolean(props.form.errors.tanggal_dibuka)"
+                />
+                <p v-if="props.form.errors.tanggal_dibuka" class="mt-1 text-xs text-error-red">
+                    {{ props.form.errors.tanggal_dibuka }}
                 </p>
             </div>
             <div>
-                <label class="mb-2 block text-label-md font-medium text-text-heading">Ditutup Pada</label>
-                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
-                    <BaseDatePicker
-                        v-model="ditutupTanggal"
-                        placeholder="Tanggal ditutup"
-                        required
-                        :min="dibukaTanggal"
-                        :error="Boolean(props.form.errors.ditutup_pada)"
-                    />
-                    <input
-                        v-model="ditutupJam"
-                        type="time"
-                        required
-                        aria-label="Jam ditutup"
-                        :min="jamTutupMinimal"
-                        :disabled="!ditutupTanggal"
-                        :class="[
-                            timeInputClass,
-                            props.form.errors.ditutup_pada
-                                ? 'border-error-red focus:border-error-red'
-                                : 'border-outline-variant focus:border-secondary',
-                        ]"
-                    />
-                </div>
-                <p v-if="props.form.errors.ditutup_pada" class="mt-1 text-xs text-error-red">
-                    {{ props.form.errors.ditutup_pada }}
+                <label for="jam-dibuka" class="mb-2 block text-label-md font-medium text-text-heading">Jam Buka</label>
+                <BaseTimeInput
+                    v-model="props.form.jam_dibuka"
+                    input-id="jam-dibuka"
+                    aria-label="Jam buka pendaftaran"
+                    placeholder="HH:mm"
+                    required
+                    :disabled="!props.form.tanggal_dibuka"
+                    :error="Boolean(props.form.errors.jam_dibuka)"
+                />
+                <p v-if="props.form.errors.jam_dibuka" class="mt-1 text-xs text-error-red">
+                    {{ props.form.errors.jam_dibuka }}
+                </p>
+                <p v-else-if="!props.form.tanggal_dibuka" class="mt-1 text-xs text-text-muted">
+                    Pilih tanggal dibuka terlebih dahulu.
+                </p>
+            </div>
+            <div>
+                <label class="mb-2 block text-label-md font-medium text-text-heading">Tanggal Ditutup</label>
+                <BaseDatePicker
+                    v-model="props.form.tanggal_ditutup"
+                    placeholder="Tanggal ditutup"
+                    required
+                    :min="props.form.tanggal_dibuka"
+                    :error="Boolean(props.form.errors.tanggal_ditutup)"
+                />
+                <p v-if="props.form.errors.tanggal_ditutup" class="mt-1 text-xs text-error-red">
+                    {{ props.form.errors.tanggal_ditutup }}
+                </p>
+            </div>
+            <div>
+                <label for="jam-ditutup" class="mb-2 block text-label-md font-medium text-text-heading">Jam Tutup</label>
+                <BaseTimeInput
+                    v-model="props.form.jam_ditutup"
+                    input-id="jam-ditutup"
+                    aria-label="Jam tutup pendaftaran"
+                    placeholder="HH:mm"
+                    required
+                    :disabled="!props.form.tanggal_ditutup"
+                    :error="Boolean(props.form.errors.jam_ditutup) || Boolean(jamTutupError)"
+                />
+                <p v-if="props.form.errors.jam_ditutup" class="mt-1 text-xs text-error-red">
+                    {{ props.form.errors.jam_ditutup }}
+                </p>
+                <p v-else-if="jamTutupError" class="mt-1 text-xs text-error-red">
+                    {{ jamTutupError }}
+                </p>
+                <p v-else-if="!props.form.tanggal_ditutup" class="mt-1 text-xs text-text-muted">
+                    Pilih tanggal ditutup terlebih dahulu.
                 </p>
             </div>
         </BaseFormGrid>

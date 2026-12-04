@@ -164,6 +164,18 @@ class LayananAturanPenilaian
             ]);
 
             $this->perbaruiTotalSkema($skema);
+
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($section)
+                    ->withProperties([
+                        'skema_penilaian_id' => $skema->id,
+                        'skor_mentah_maksimum' => $data['skor_mentah_maksimum'],
+                        'skor_skala_minimum' => $data['skor_skala_minimum'],
+                        'skor_skala_maksimum' => $data['skor_skala_maksimum'],
+                    ])
+                    ->log('aturan_penilaian_saved');
+            }
         });
     }
 

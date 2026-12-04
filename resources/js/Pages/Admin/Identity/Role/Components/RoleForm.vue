@@ -230,14 +230,13 @@ const permissionColumns = [
                             {{ activeCategory?.module }} · {{ activeCategory?.code }}
                         </p>
                     </div>
-                    <button
-                        type="button"
+                    <BaseIconButton
+                        :size="36"
                         aria-label="Tutup modal permission"
-                        class="p-2 text-text-muted transition-colors hover:text-text-heading font-semibold"
                         @click="closePermissionModal"
                     >
                         <IconX :size="20" />
-                    </button>
+                    </BaseIconButton>
                 </div>
             </BaseModalHeader>
         </template>

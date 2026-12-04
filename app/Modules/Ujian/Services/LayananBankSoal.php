@@ -27,7 +27,16 @@ class LayananBankSoal
     {
         $this->pastikanProgramTesAktif($validated['program_tes_id']);
 
-        $this->bankSoalRepo->create($this->bersihkan($validated));
+        $bankSoal = $this->bankSoalRepo->create($this->bersihkan($validated));
+
+        activity()
+            ->performedOn($bankSoal)
+            ->event('created')
+            ->withProperties([
+                'nama' => $bankSoal->nama,
+                'program_tes_id' => $bankSoal->program_tes_id,
+            ])
+            ->log('Bank soal dibuat');
     }
 
     public function perbarui(BankSoal $bankSoal, array $validated): void
@@ -43,21 +52,46 @@ class LayananBankSoal
         if ($programTesId !== $bankSoal->program_tes_id) {
             $this->pastikanProgramTesAktif($programTesId);
 
-            if ($bankSoal->soal()->exists() || $bankSoal->partUjian()->exists()) {
-                throw new \RuntimeException('Bank soal tidak bisa dipindahkan ke program tes lain karena sudah digunakan.');
+            if ($bankSoal->soal()->exists()
+                || $bankSoal->partSoal()->exists()
+                || $bankSoal->partUjian()->exists()) {
+                throw ValidationException::withMessages([
+                    'program_tes_id' => 'Bank soal tidak bisa dipindahkan ke program tes lain karena masih memiliki soal, part soal, atau digunakan di ujian.',
+                ]);
             }
         }
 
         $this->bankSoalRepo->update($bankSoal, $this->bersihkan($validated));
+
+        activity()
+            ->performedOn($bankSoal)
+            ->event('updated')
+            ->withProperties([
+                'changed_fields' => array_keys($validated),
+                'nama' => $bankSoal->nama,
+            ])
+            ->log('Bank soal diperbarui');
     }
 
     public function hapus(BankSoal $bankSoal): void
     {
-        if ($bankSoal->soal()->exists() || $this->bankSoalRepo->digunakanDalamUjian($bankSoal->id)) {
-            throw new \RuntimeException('Bank soal tidak bisa dihapus karena masih memiliki soal atau digunakan di ujian.');
+        if ($bankSoal->soal()->exists()
+            || $bankSoal->partSoal()->exists()
+            || $bankSoal->materiSoal()->exists()
+            || $this->bankSoalRepo->digunakanDalamUjian($bankSoal->id)) {
+            throw new \RuntimeException('Bank soal tidak bisa dihapus karena masih memiliki soal, part soal, materi, atau digunakan di ujian.');
         }
 
         $this->bankSoalRepo->delete($bankSoal);
+
+        activity()
+            ->performedOn($bankSoal)
+            ->event('deleted')
+            ->withProperties([
+                'nama' => $bankSoal->nama,
+                'program_tes_id' => $bankSoal->program_tes_id,
+            ])
+            ->log('Bank soal dihapus');
     }
 
     private function bersihkan(array $data): array

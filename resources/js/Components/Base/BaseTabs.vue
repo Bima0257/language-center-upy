@@ -1,13 +1,16 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 const props = defineProps({
     items: { type: Array, default: () => [] },
     modelValue: { type: [String, Number], default: "" },
     grouped: { type: Boolean, default: true },
+    variant: { type: String, default: "pills" },
     ariaLabel: { type: String, default: "Tab navigasi" },
     activeAction: { type: Boolean, default: false },
 });
+
+const isUnderline = computed(() => props.variant === "underline");
 
 const emit = defineEmits(["update:modelValue"]);
 const tabButtons = ref([]);
@@ -60,6 +63,12 @@ function onKeydown(event, index) {
 }
 
 function tabClasses(item) {
+    if (isUnderline.value) {
+        return isActiveTab(item)
+            ? "border-primary text-primary"
+            : "border-transparent text-text-muted hover:border-outline-variant hover:text-text-heading";
+    }
+
     if (props.grouped) {
         return isActiveTab(item)
             ? "bg-primary font-semibold text-on-primary"
@@ -70,6 +79,23 @@ function tabClasses(item) {
         ? "bg-surface-white font-semibold text-primary shadow-xs"
         : "bg-transparent text-text-muted hover:bg-surface-container-low hover:text-text-body";
 }
+
+const containerClass = computed(() => (
+    isUnderline.value
+        ? "tabs-scroll flex max-w-full min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap border-b border-outline-variant/60"
+        : [
+            "tabs-scroll inline-flex max-w-full min-w-0 items-center overflow-x-auto whitespace-nowrap",
+            props.grouped
+                ? "gap-1 rounded-full border border-outline-variant bg-surface-container-low p-1"
+                : "gap-1",
+        ]
+));
+
+const buttonBaseClass = computed(() => (
+    isUnderline.value
+        ? "relative -mb-px inline-flex min-h-10 w-auto shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-1 pb-3 pt-2 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+        : "inline-flex min-h-10 w-auto shrink-0 items-center justify-center whitespace-nowrap rounded-full px-5 py-2.5 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+));
 </script>
 
 <template>
@@ -77,12 +103,7 @@ function tabClasses(item) {
         role="tablist"
         :aria-label="props.ariaLabel"
         aria-orientation="horizontal"
-        :class="[
-            'tabs-scroll inline-flex max-w-full min-w-0 items-center overflow-x-auto whitespace-nowrap',
-            props.grouped
-                ? 'gap-1 rounded-full border border-outline-variant bg-surface-container-low p-1'
-                : 'gap-1',
-        ]"
+        :class="containerClass"
     >
         <div
             v-for="(item, index) in props.items"
@@ -98,10 +119,10 @@ function tabClasses(item) {
                 :aria-disabled="item.disabled ? 'true' : undefined"
                 :disabled="item.disabled"
                 :tabindex="isFocusableTab(item, index) ? 0 : -1"
-                class="inline-flex min-h-10 w-auto shrink-0 items-center justify-center whitespace-nowrap rounded-full px-5 py-2.5 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="[
+                    buttonBaseClass,
                     tabClasses(item),
-                    props.activeAction && isActiveTab(item) && $slots['active-action']
+                    !isUnderline && props.activeAction && isActiveTab(item) && $slots['active-action']
                         ? 'rounded-r-none! pr-2'
                         : '',
                 ]"

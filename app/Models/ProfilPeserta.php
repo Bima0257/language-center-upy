@@ -20,17 +20,12 @@ use Illuminate\Support\Carbon;
  * @property string|null $fakultas_id
  * @property string|null $program_studi_id
  * @property int|null $tahun_mulai
- * @property string|null $foto_identitas
- * @property bool $terverifikasi
- * @property Carbon|null $diverifikasi_pada
- * @property string|null $verifikator_id
- * @property string|null $catatan_verifikasi
+ * @property Carbon|null $identitas_terkunci_pada
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Pengguna $pengguna
  * @property-read Fakultas|null $fakultas
  * @property-read ProgramStudi|null $programStudi
- * @property-read Pengguna|null $verifikator
  */
 #[Fillable([
     'pengguna_id',
@@ -40,11 +35,7 @@ use Illuminate\Support\Carbon;
     'fakultas_id',
     'program_studi_id',
     'tahun_mulai',
-    'foto_identitas',
-    'terverifikasi',
-    'diverifikasi_pada',
-    'verifikator_id',
-    'catatan_verifikasi',
+    'identitas_terkunci_pada',
 ])]
 class ProfilPeserta extends Model
 {
@@ -57,8 +48,7 @@ class ProfilPeserta extends Model
         return [
             'jenis_peserta' => JenisPeserta::class,
             'tahun_mulai' => 'integer',
-            'terverifikasi' => 'boolean',
-            'diverifikasi_pada' => 'datetime',
+            'identitas_terkunci_pada' => 'datetime',
         ];
     }
 
@@ -75,10 +65,5 @@ class ProfilPeserta extends Model
     public function programStudi(): BelongsTo
     {
         return $this->belongsTo(ProgramStudi::class, 'program_studi_id', 'id');
-    }
-
-    public function verifikator(): BelongsTo
-    {
-        return $this->belongsTo(Pengguna::class, 'verifikator_id', 'id');
     }
 }

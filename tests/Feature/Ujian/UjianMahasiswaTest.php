@@ -4,6 +4,7 @@ namespace Tests\Feature\Ujian;
 
 use App\Enums\ModeUjian;
 use App\Enums\StatusPendaftaranUjian;
+use App\Enums\StatusSesi;
 use App\Models\BankSoal;
 use App\Models\MateriSoal;
 use App\Models\PartUjian;
@@ -32,6 +33,7 @@ class UjianMahasiswaTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Storage::fake('local');
     }
 
     private function masukSebagaiMahasiswa(): void
@@ -229,8 +231,10 @@ class UjianMahasiswaTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periodeUjian->id,
             'nama' => 'Pendaftaran Take Test',
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDay(),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDay()->toDateString(),
+            'jam_ditutup' => now()->addDay()->format('H:i:s'),
             'aktif' => true,
         ]);
 
@@ -353,8 +357,10 @@ class UjianMahasiswaTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periodeUjian->id,
             'nama' => 'Pendaftaran Device Test',
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDay(),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDay()->toDateString(),
+            'jam_ditutup' => now()->addDay()->format('H:i:s'),
             'aktif' => true,
         ]);
 
@@ -376,12 +382,12 @@ class UjianMahasiswaTest extends TestCase
 
         $lokasiSwafoto = 'selfies/test-selfie-mobile.jpg';
         Storage::disk('public')->put($lokasiSwafoto, file_get_contents('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAQgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAyACgDASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAUGBAf/xAAsEAABAwMCAwcFAAAAAAAAAAABAAIDBBEhBRIxBhNBUWFxgZGhFCIycfD/xAAYAQADAQEAAAAAAAAAAAAAAAABAgMABP/EABsRAQEAAgMBAAAAAAAAAAAAAAEAAhEDITES/9oADAMBAAIRAxEAPwD0yC2urKltNTxGSR2waPufAekUdZT1kPnU8zJGf1Ndf8AIQHUVdT4hS+TObRvBjkb1Y4cD+D0IjYpKC8b+3t54nAO/teA62h+P6W6tLZk7FBtK8ONi3l2OxB2I+yIAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/9k='));
-        $responsMulai = $this->post("/ujian/slot/{$slotUjian->id}/mulai", [
-            'jenis_perangkat' => 'mobile',
-            'agen_pengguna_perangkat' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X)',
-            'swafoto' => $this->berkasUji('selfie.jpg'),
-        ]);
-        $responsMulai->assertSessionHas('error', 'Ujian hanya dapat diakses dari laptop atau komputer. HP dan tablet tidak diperbolehkan.');
+        $responsMulai = $this
+            ->withHeader('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148')
+            ->post("/ujian/slot/{$slotUjian->id}/mulai", [
+                'swafoto' => $this->berkasUji('selfie.jpg'),
+            ]);
+        $responsMulai->assertSessionHas('error', 'Ujian resmi hanya dapat dikerjakan dari laptop atau komputer. HP dan tablet tidak diperbolehkan.');
 
         $sesiUjian = SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->first()->id)
             ->where('slot_ujian_id', $slotUjian->id)
@@ -463,8 +469,10 @@ class UjianMahasiswaTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periodeUjian->id,
             'nama' => 'Pendaftaran Selfie Test',
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDay(),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDay()->toDateString(),
+            'jam_ditutup' => now()->addDay()->format('H:i:s'),
             'aktif' => true,
         ]);
 
@@ -489,5 +497,114 @@ class UjianMahasiswaTest extends TestCase
             'agen_pengguna_perangkat' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         ]);
         $responsMulai->assertSessionHasErrors('swafoto');
+    }
+
+    private function slotUjianPeserta(): SlotUjian
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+
+        $slot = SlotUjian::query()
+            ->whereHas('periodeUjian', fn ($query) => $query->where('judul', 'Gelombang Demo EPT'))
+            ->whereDate('tanggal', now()->toDateString())
+            ->orderBy('waktu_mulai')
+            ->firstOrFail();
+
+        PendaftaranUjian::firstOrCreate(
+            [
+                'slot_ujian_id' => $slot->id,
+                'pengguna_id' => $peserta->id,
+            ],
+            ['status' => StatusPendaftaranUjian::APPROVED],
+        );
+
+        return $slot;
+    }
+
+    public function test_mulai_ujian_resmi_menolak_ipad_mode_desktop(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $slotUjian = $this->slotUjianPeserta();
+        $this->masukSebagaiMahasiswa();
+
+        SesiUjian::where('pengguna_id', $peserta->id)
+            ->where('status', StatusSesi::IN_PROGRESS)
+            ->delete();
+
+        $this->withHeader(
+            'User-Agent',
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15',
+        )->post("/ujian/slot/{$slotUjian->id}/mulai", [
+            'platform_perangkat' => 'MacIntel',
+            'max_touch_points' => 5,
+            'swafoto' => $this->berkasUji('selfie.jpg'),
+        ])->assertSessionHas(
+            'error',
+            'Ujian resmi hanya dapat dikerjakan dari laptop atau komputer. HP dan tablet tidak diperbolehkan.',
+        );
+
+        $this->assertDatabaseMissing('sesi_ujian', [
+            'slot_ujian_id' => $slotUjian->id,
+            'pengguna_id' => $peserta->id,
+        ]);
+    }
+
+    public function test_sesi_ujian_resmi_tidak_dapat_dikerjakan_dari_mobile(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $slotUjian = $this->slotUjianPeserta();
+        $this->masukSebagaiMahasiswa();
+
+        SesiUjian::where('pengguna_id', $peserta->id)
+            ->where('status', StatusSesi::IN_PROGRESS)
+            ->delete();
+
+        $sesi = SesiUjian::create([
+            'slot_ujian_id' => $slotUjian->id,
+            'ujian_id' => $slotUjian->periodeUjian->ujian_id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::IN_PROGRESS,
+            'dimulai_pada' => now(),
+            'jenis_perangkat' => 'desktop',
+        ]);
+
+        $this->withHeader(
+            'User-Agent',
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+        )->get("/ujian/sesi/{$sesi->id}")
+            ->assertRedirect(route('dasbor'))
+            ->assertSessionHas(
+                'error',
+                'Ujian resmi hanya dapat dikerjakan dari laptop atau komputer. HP dan tablet tidak diperbolehkan.',
+            );
+
+        $this->withHeader(
+            'User-Agent',
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+        )->postJson("/ujian/sesi/{$sesi->id}/jawaban", [])
+            ->assertForbidden();
+    }
+
+    public function test_tryout_tetap_dapat_dimulai_dari_mobile(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $ujianTryout = Ujian::where('mode', ModeUjian::TRYOUT->value)->where('aktif', true)->firstOrFail();
+        $this->masukSebagaiMahasiswa();
+
+        SesiUjian::where('pengguna_id', $peserta->id)
+            ->whereNull('slot_ujian_id')
+            ->where('status', StatusSesi::IN_PROGRESS)
+            ->delete();
+
+        $this->withHeader(
+            'User-Agent',
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+        )->post("/ujian/tryout/{$ujianTryout->id}/mulai")
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sesi_ujian', [
+            'ujian_id' => $ujianTryout->id,
+            'pengguna_id' => $peserta->id,
+            'slot_ujian_id' => null,
+        ]);
     }
 }

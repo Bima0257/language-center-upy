@@ -8,11 +8,5 @@ Route::middleware(['auth', 'route.permission'])
     ->name('admin.laporan.')
     ->group(function () {
         Route::get('/sesi', [LaporanController::class, 'integritas'])->name('sesi');
-    });
-
-Route::middleware(['auth', 'route.permission'])
-    ->prefix('admin/laporan')
-    ->name('admin.laporan.')
-    ->group(function () {
-        Route::get('/sesi/ekspor/{sesiUjian}', [LaporanController::class, 'eksporIntegritas'])->name('sesi.ekspor');
+        Route::get('/sesi/ekspor', [LaporanController::class, 'ekspor'])->name('sesi.ekspor');
     });

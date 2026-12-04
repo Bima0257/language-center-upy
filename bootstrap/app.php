@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnforceRoutePermission;
+use App\Http\Middleware\EnsureDesktopDevice;
 use App\Http\Middleware\EnsureExamReady;
 use App\Http\Middleware\EnsureExamSessionActive;
 use App\Http\Middleware\EnsureVerified;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
             HandleInertiaRequests::class,
@@ -32,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'route.permission' => EnforceRoutePermission::class,
             'verified.user' => EnsureVerified::class,
             'exam.session.active' => EnsureExamSessionActive::class,
+            'exam.desktop' => EnsureDesktopDevice::class,
             'exam.ready' => EnsureExamReady::class,
         ]);
     })

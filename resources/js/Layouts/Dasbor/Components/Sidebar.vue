@@ -5,6 +5,7 @@ import {
     IconChevronDown,
 } from "@tabler/icons-vue";
 import { findActiveNavItem, getNav } from "@/Composables/useNav";
+import ProfileCard from "@/Layouts/Dasbor/Components/ProfileCard.vue";
 
 const props = defineProps({
     collapsed: { type: Boolean, default: false },
@@ -231,6 +232,11 @@ watch(
                 </Link>
             </template>
         </nav>
+
+        <ProfileCard
+            :user="page.props.auth.user"
+            :collapsed="collapsed"
+        />
     </aside>
 </template>
 

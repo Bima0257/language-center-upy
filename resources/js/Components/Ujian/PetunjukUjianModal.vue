@@ -1,0 +1,97 @@
+<script setup>
+import { IconBook2, IconInfoCircle, IconListCheck } from '@tabler/icons-vue';
+import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
+
+const props = defineProps({
+    show: { type: Boolean, default: false },
+    sectionName: { type: String, default: '' },
+    sectionDescription: { type: String, default: '' },
+    partName: { type: String, default: '' },
+    partInstruction: { type: String, default: '' },
+});
+
+defineEmits(['close']);
+</script>
+
+<template>
+    <BaseModal
+        :show="props.show"
+        max-width="2xl"
+        aria-labelledby="petunjuk-pengerjaan-title"
+        @close="$emit('close')"
+    >
+        <template #header>
+            <BaseModalHeader>
+                <div class="flex items-start gap-3 px-6 py-4">
+                    <BaseIconBadge :size="40">
+                        <IconInfoCircle :size="20" />
+                    </BaseIconBadge>
+                    <div class="min-w-0">
+                        <h2 id="petunjuk-pengerjaan-title" class="text-title-lg font-semibold text-text-heading">
+                            Petunjuk Pengerjaan
+                        </h2>
+                        <p class="truncate text-label-md text-text-muted">
+                            Detail section dan part ujian
+                        </p>
+                    </div>
+                </div>
+            </BaseModalHeader>
+        </template>
+
+        <div class="max-h-[60vh] space-y-4 overflow-y-auto overscroll-y-contain px-6 py-5">
+            <div class="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4">
+                <div class="mb-3 flex items-start gap-2">
+                    <IconBook2 :size="18" class="mt-0.5 shrink-0 text-primary" />
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                            Section
+                        </p>
+                        <h3 class="truncate text-body-md font-semibold text-text-heading">
+                            {{ sectionName || '-' }}
+                        </h3>
+                    </div>
+                </div>
+                <RichTextViewer
+                    v-if="sectionDescription"
+                    :content="sectionDescription"
+                    class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
+                />
+                <p v-else class="text-body-md text-text-muted">
+                    Belum ada deskripsi section.
+                </p>
+            </div>
+
+            <div class="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4">
+                <div class="mb-3 flex items-start gap-2">
+                    <IconListCheck :size="18" class="mt-0.5 shrink-0 text-primary" />
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                            Part
+                        </p>
+                        <h3 class="truncate text-body-md font-semibold text-text-heading">
+                            {{ partName || '-' }}
+                        </h3>
+                    </div>
+                </div>
+                <RichTextViewer
+                    v-if="partInstruction"
+                    :content="partInstruction"
+                    class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
+                />
+                <p v-else class="text-body-md text-text-muted">
+                    Belum ada petunjuk part.
+                </p>
+            </div>
+        </div>
+
+        <template #footer>
+            <BaseModalFooter>
+                <div class="flex justify-end px-6 py-3">
+                    <BaseButton size="sm" @click="$emit('close')">
+                        Mengerti
+                    </BaseButton>
+                </div>
+            </BaseModalFooter>
+        </template>
+    </BaseModal>
+</template>

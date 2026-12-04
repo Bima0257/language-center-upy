@@ -1,14 +1,29 @@
 <script setup>
-import { computed } from "vue";
+import { ref, watch } from "vue";
+import { IconKey } from "@tabler/icons-vue";
 
 const props = defineProps({
     currentQuestion: { type: Object, default: null },
-    globalNumber: { type: Number, default: 0 },
-    totalAllQuestions: { type: Number, default: 0 },
+    currentNumber: { type: Number, default: 0 },
+    totalQuestions: { type: Number, default: 0 },
     answers: { type: Object, default: () => ({}) },
     isAudio: { type: Boolean, default: false },
     showQuestionText: { type: Boolean, default: true },
+    showAnswerKey: { type: Boolean, default: false },
 });
+
+const showKey = ref(false);
+const scrollContainer = ref(null);
+
+watch(
+    () => props.currentQuestion?.id,
+    () => {
+        if (scrollContainer.value) {
+            scrollContainer.value.scrollTop = 0;
+        }
+    },
+    { flush: "post" },
+);
 
 const emit = defineEmits(["select-answer"]);
 
@@ -22,25 +37,62 @@ function selectAnswer(key) {
     emit("select-answer", key);
 }
 
-const optionKeys = computed(() =>
-    ["A", "B", "C", "D"].filter((key) => optionText(key)),
-);
+const optionKeys = ["A", "B", "C", "D"];
 </script>
 
 <template>
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-hide p-2.5 sm:p-3 lg:p-4">
+    <div ref="scrollContainer" class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-hide p-2.5 sm:p-3 lg:p-4">
         <div class="mx-auto w-full max-w-3xl">
             <div class="mb-2 flex items-center justify-between gap-2">
                 <div
                     class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary"
                 >
-                    {{ globalNumber }}
+                    {{ currentNumber }}
                 </div>
+                <div class="flex min-w-0 items-center gap-2">
+                    <span
+                        class="whitespace-nowrap text-xs font-semibold text-text-body sm:text-xs"
+                        >Soal {{ currentNumber }} dari
+                        {{ totalQuestions }}</span
+                    >
+                    <button
+                        v-if="showAnswerKey && currentQuestion?.kunci_jawaban"
+                        type="button"
+                        class="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                        :class="
+                            showKey
+                                ? 'border-primary bg-primary text-on-primary'
+                                : 'border-outline-variant bg-surface-white text-text-body hover:bg-surface-container-low'
+                        "
+                        :aria-pressed="showKey"
+                        :title="
+                            showKey
+                                ? 'Sembunyikan kunci jawaban'
+                                : 'Lihat kunci jawaban'
+                        "
+                        @click="showKey = !showKey"
+                    >
+                        <IconKey :size="13" />
+                        <span class="hidden sm:inline">
+                            {{ showKey ? "Sembunyikan" : "Lihat Kunci" }}
+                        </span>
+                        <span class="sm:hidden">
+                            {{ showKey ? "Tutup" : "Kunci" }}
+                        </span>
+                    </button>
+                </div>
+            </div>
+            <div
+                v-if="showAnswerKey && showKey && currentQuestion?.kunci_jawaban"
+                class="mb-2 flex items-center gap-2 rounded-lg border border-success/30 bg-success-container px-2.5 py-1.5 text-xs font-semibold text-on-success-container"
+                aria-live="polite"
+            >
+                <span>Kunci Jawaban:</span>
                 <span
-                    class="whitespace-nowrap text-xs font-semibold text-text-body sm:text-xs"
-                    >Soal {{ globalNumber }} dari
-                    {{ totalAllQuestions }}</span
+                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-bold text-on-success"
                 >
+                    {{ currentQuestion.kunci_jawaban }}
+                </span>
             </div>
             <h2
                 v-if="showQuestionText && currentQuestion?.teks_soal"
@@ -74,6 +126,7 @@ const optionKeys = computed(() =>
                         {{ key }}
                     </div>
                     <span
+                        v-if="optionText(key)"
                         class="font-body-md text-xs leading-[1.35] sm:text-sm"
                         :class="
                             answers[currentQuestion.id] === key
@@ -82,6 +135,12 @@ const optionKeys = computed(() =>
                         "
                     >
                         {{ optionText(key) }}
+                    </span>
+                    <span
+                        v-else-if="isAudio"
+                        class="text-xs leading-[1.35] text-text-muted sm:text-sm"
+                    >
+                        Pilihan jawaban di dalam audio
                     </span>
                 </button>
             </div>
@@ -154,6 +213,7 @@ const optionKeys = computed(() =>
 .dark .option-key-selected {
     border-color: var(--color-primary-container);
     background-color: var(--color-primary-container);
+    color: var(--color-on-primary-container);
 }
 
 .option-selected {

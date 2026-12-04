@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Identity;
 
 use App\Enums\JenisPeserta;
+use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Validator;
 
 class StoreUserBulkRequest extends FormRequest
 {
@@ -26,11 +28,81 @@ class StoreUserBulkRequest extends FormRequest
             'users.*.role_ids' => ['required', 'array', 'min:1'],
             'users.*.role_ids.*' => ['uuid', 'exists:roles,id'],
             'users.*.jenis_peserta' => ['nullable', Rule::enum(JenisPeserta::class)],
-            'users.*.nomor_identitas' => ['nullable', 'string', 'max:30'],
+            'users.*.nomor_identitas' => ['nullable', 'string', 'max:30', Rule::unique('profil_peserta', 'nomor_identitas')],
             'users.*.institusi' => ['nullable', 'string', 'max:150'],
-            'users.*.program_studi_id' => ['nullable', 'uuid', 'exists:program_studi,id'],
+            'users.*.program_studi_id' => ['nullable', 'uuid', Rule::exists('program_studi', 'id')->where('aktif', true)],
             'users.*.tahun_mulai' => ['nullable', 'integer', 'min:2000', 'max:'.(date('Y') + 1)],
             '_query' => ['nullable', 'array'],
         ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $nomorTerpakai = [];
+
+            foreach ((array) $this->input('users', []) as $index => $user) {
+                $roleIds = array_values(array_filter((array) ($user['role_ids'] ?? [])));
+
+                if ($roleIds === []) {
+                    continue;
+                }
+
+                $adalahPeserta = Role::query()
+                    ->whereIn('id', $roleIds)
+                    ->where('name', 'peserta')
+                    ->exists();
+
+                if (! $adalahPeserta) {
+                    continue;
+                }
+
+                $jenisPeserta = JenisPeserta::tryFrom((string) ($user['jenis_peserta'] ?? ''))
+                    ?? JenisPeserta::MAHASISWA;
+                $nomorIdentitas = trim((string) ($user['nomor_identitas'] ?? ''));
+
+                if ($nomorIdentitas === '') {
+                    $validator->errors()->add(
+                        "users.{$index}.nomor_identitas",
+                        'Nomor identitas wajib diisi untuk peserta.',
+                    );
+                } elseif (isset($nomorTerpakai[$nomorIdentitas])) {
+                    $validator->errors()->add(
+                        "users.{$index}.nomor_identitas",
+                        'Nomor identitas duplikat dalam daftar.',
+                    );
+                } else {
+                    $nomorTerpakai[$nomorIdentitas] = true;
+                }
+
+                if ($jenisPeserta->memerlukanAkademik() && blank($user['program_studi_id'] ?? null)) {
+                    $validator->errors()->add(
+                        "users.{$index}.program_studi_id",
+                        'Program studi wajib dipilih untuk peserta mahasiswa atau dosen.',
+                    );
+                }
+
+                if ($jenisPeserta->memerlukanInstitusi() && blank($user['institusi'] ?? null)) {
+                    $validator->errors()->add(
+                        "users.{$index}.institusi",
+                        'Institusi wajib diisi untuk peserta umum.',
+                    );
+                }
+
+                if ($jenisPeserta->memerlukanTahun() && blank($user['tahun_mulai'] ?? null)) {
+                    $validator->errors()->add(
+                        "users.{$index}.tahun_mulai",
+                        'Tahun angkatan wajib diisi untuk peserta mahasiswa.',
+                    );
+                }
+            }
+        }];
     }
 }

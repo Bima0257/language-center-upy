@@ -4,7 +4,7 @@ import { IconWorld, IconBrandGithub } from '@tabler/icons-vue';
 
 <template>
     <footer class="bg-surface-container w-full border-t border-outline-variant/30">
-        <div class="w-full py-12 px-4 md:px-app-margin max-w-7xl mx-auto flex flex-col md:flex-row justify-between gap-8">
+        <div class="w-full py-12 px-4 md:px-app-margin flex flex-col md:flex-row justify-between gap-8">
             <div class="max-w-xs">
                 <div class="flex items-center gap-2 mb-4">
                     <img src="/assets/image/brand/logo-upy.png" alt="UPY Language Test" class="h-7 w-auto object-contain" />
@@ -50,7 +50,7 @@ import { IconWorld, IconBrandGithub } from '@tabler/icons-vue';
             </div>
         </div>
 
-        <div class="w-full py-6 px-4 md:px-app-margin max-w-7xl mx-auto border-t border-outline-variant/30 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="w-full py-6 px-4 md:px-app-margin border-t border-outline-variant/30 flex flex-col md:flex-row justify-between items-center gap-4">
             <p class="text-text-muted text-label-md">&copy; 2026 UPY Language Test. Hak cipta dilindungi.</p>
         </div>
     </footer>

@@ -5,6 +5,7 @@ namespace App\Modules\PelaksanaanUjian\Actions;
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\StatusSesi;
 use App\Models\SesiUjian;
+use App\Modules\DataInduk\Actions\TerbitkanSertifikat;
 use App\Modules\PelaksanaanUjian\DTOs\HasilPenyerahan;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
@@ -24,6 +25,7 @@ class SerahkanUjian
         private HitungPenilaianSesi $hitungPenilaian,
         private HasilPenilaianRepositoryInterface $hasilPenilaianRepo,
         private LayananAturanPenilaian $layananAturan,
+        private TerbitkanSertifikat $terbitkanSertifikat,
     ) {}
 
     public function execute(
@@ -63,13 +65,30 @@ class SerahkanUjian
             ];
 
             $batasPelanggaran = $sesi->batasPelanggaranMaksimum();
+            $ditandai = $sesi->ditandai || $sesi->jumlah_pelanggaran >= $batasPelanggaran;
 
-            if ($sesi->jumlah_pelanggaran >= $batasPelanggaran) {
+            if ($ditandai) {
                 $updates['ditandai'] = true;
                 $updates['alasan_penandaan'] = "Pelanggaran mencapai {$batasPelanggaran} strike.";
             }
 
             $this->sesiRepo->update($sesiId, $updates);
+
+            if (! $ditandai) {
+                try {
+                    DB::transaction(fn () => $this->terbitkanSertifikat->execute($sesi, $hasil));
+                } catch (\Throwable $exception) {
+                    $this->sesiRepo->update($sesiId, [
+                        'sertifikat_gagal_pada' => now(),
+                        'sertifikat_error' => $exception->getMessage(),
+                    ]);
+
+                    Log::error('Gagal menerbitkan sertifikat otomatis.', [
+                        'sesi_ujian_id' => $sesiId,
+                        'error' => $exception->getMessage(),
+                    ]);
+                }
+            }
 
             return [$sesi, $hasil, $skorMembaca, $skorMenyimak];
         });

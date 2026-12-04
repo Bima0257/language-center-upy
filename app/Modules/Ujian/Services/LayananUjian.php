@@ -3,9 +3,11 @@
 namespace App\Modules\Ujian\Services;
 
 use App\Enums\LingkupUjian;
+use App\Enums\ModeUjian;
 use App\Models\BankSoal;
 use App\Models\PartSoal;
 use App\Models\PartUjian;
+use App\Models\Pengguna;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\Soal;
@@ -13,6 +15,7 @@ use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\PartSoalRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\SectionRepositoryInterface;
+use App\Modules\Penilaian\Services\LayananKesiapanPenilaian;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\PartUjianRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\SoalRepositoryInterface;
@@ -34,6 +37,7 @@ class LayananUjian
         private ProgramTesRepositoryInterface $programTesRepo,
         private SectionRepositoryInterface $sectionRepo,
         private PartSoalRepositoryInterface $partSoalRepo,
+        private LayananKesiapanPenilaian $kesiapanPenilaian,
     ) {}
 
     /**
@@ -76,6 +80,13 @@ class LayananUjian
     public function memilikiSoal(Ujian $ujian): bool
     {
         return $this->ujianRepo->memilikiSoal($ujian);
+    }
+
+    public function bolehDemoPeserta(Pengguna $pengguna, Ujian $ujian): bool
+    {
+        $programStudiId = $pengguna->loadMissing('profilPeserta')->profilPeserta?->program_studi_id;
+
+        return $this->ujianRepo->adalahTryoutTersediaUntuk($ujian, $programStudiId);
     }
 
     public function temukanDenganRelasi(string $id): ?Ujian
@@ -127,6 +138,22 @@ class LayananUjian
 
             $this->pastikanDurasiSectionValid($ujian);
 
+            if ($ujian->mode === ModeUjian::OFFICIAL && ! $this->ujianRepo->memilikiSoal($ujian)) {
+                throw ValidationException::withMessages([
+                    'bank_soal_id' => 'Ujian resmi harus memiliki minimal satu soal sebelum dibuat.',
+                ]);
+            }
+
+            activity()
+                ->performedOn($ujian)
+                ->event('created')
+                ->withProperties([
+                    'judul' => $ujian->judul,
+                    'program_tes_id' => $ujian->program_tes_id,
+                    'mode' => $ujian->mode->value,
+                ])
+                ->log('Ujian dibuat');
+
             return $ujian;
         });
     }
@@ -137,6 +164,10 @@ class LayananUjian
             throw ValidationException::withMessages([
                 'ujian' => 'Ujian aktif tidak dapat disinkronkan ulang.',
             ]);
+        }
+
+        if ($this->ujianRepo->memilikiPeriodeUjian($ujian) || $this->ujianRepo->memilikiSesi($ujian)) {
+            throw new \RuntimeException('Part ujian tidak dapat disinkronkan karena ujian sudah memiliki jadwal atau sesi.');
         }
 
         $partSaatIni = $this->partRepo->semuaUntukUjian($ujian);
@@ -254,6 +285,7 @@ class LayananUjian
 
         return DB::transaction(function () use ($ujian, $data, $targetProgramTesId, $programTes, $programStudiIds): Ujian {
             $ujian = $this->ujianRepo->temukanUntukUpdate($ujian->id);
+            $sebelumnyaAktif = $ujian->aktif;
 
             if ($targetProgramTesId !== $ujian->program_tes_id) {
                 if ($ujian->aktif) {
@@ -277,9 +309,40 @@ class LayananUjian
 
             $this->pastikanPerubahanTerkunciDiizinkan($ujian, $data, $programStudiIds);
 
+            $modeBaru = ModeUjian::tryFrom((string) ($data['mode'] ?? $ujian->mode->value)) ?? $ujian->mode;
+            $aktifBaru = (bool) ($data['aktif'] ?? $ujian->aktif);
+
+            if ($ujian->aktif
+                && ! $aktifBaru
+                && ($this->ujianRepo->memilikiPeriodeUjian($ujian) || $this->ujianRepo->memilikiSesi($ujian))) {
+                throw ValidationException::withMessages([
+                    'aktif' => 'Ujian tidak dapat dinonaktifkan karena sudah memiliki jadwal, pendaftaran, atau sesi.',
+                ]);
+            }
+
+            if ($aktifBaru && $modeBaru === ModeUjian::OFFICIAL && ! $this->ujianRepo->memilikiSoal($ujian)) {
+                throw ValidationException::withMessages([
+                    'aktif' => 'Ujian resmi harus memiliki minimal satu soal sebelum diaktifkan.',
+                ]);
+            }
+
             $ujian = $this->ujianRepo->update($ujian, $data);
             $this->ujianRepo->sinkronkanProgramStudi($ujian, $programStudiIds);
             $this->pastikanDurasiSectionValid($ujian);
+
+            if (! $sebelumnyaAktif && $ujian->aktif) {
+                $this->kesiapanPenilaian->pastikanSiap($ujian);
+            }
+
+            activity()
+                ->performedOn($ujian)
+                ->event('updated')
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                    'judul' => $ujian->judul,
+                    'program_tes_id' => $ujian->program_tes_id,
+                ])
+                ->log('Ujian diperbarui');
 
             return $ujian;
         });
@@ -296,11 +359,22 @@ class LayananUjian
         }
 
         $this->ujianRepo->delete($ujian);
+
+        activity()
+            ->performedOn($ujian)
+            ->event('deleted')
+            ->withProperties([
+                'judul' => $ujian->judul,
+                'program_tes_id' => $ujian->program_tes_id,
+            ])
+            ->log('Ujian dihapus');
     }
 
     public function dataDetail(Ujian $ujian): array
     {
-        if (! $ujian->aktif) {
+        if (! $ujian->aktif
+            && ! $this->ujianRepo->memilikiPeriodeUjian($ujian)
+            && ! $this->ujianRepo->memilikiSesi($ujian)) {
             $this->sinkronkanPart($ujian);
         }
         $ujian = $this->ujianRepo->temukanDenganRelasi($ujian->id);
@@ -469,6 +543,122 @@ class LayananUjian
             ],
             'blocks' => $blocks,
         ];
+    }
+
+    /**
+     * Data untuk demo layout ujian tanpa membuat sesi/periode.
+     *
+     * @return array<string, mixed>
+     */
+    public function dataDemoKerjakan(Ujian $ujian, string $namaPeserta): array
+    {
+        $pratinjau = $this->dataPratinjau($ujian);
+        $blocks = $pratinjau['blocks'] ?? [];
+        $soalBank = [];
+        $demoParts = [];
+        $kodeSectionTerdaftar = [];
+        $nomorUrut = 0;
+
+        foreach ($blocks as $block) {
+            $section = $block['section'] ?? null;
+
+            if (! is_array($section)) {
+                continue;
+            }
+
+            $kodeSection = (string) ($section['kode'] ?? '');
+
+            if ($kodeSection === '') {
+                continue;
+            }
+
+            $section['deskripsi'] = $this->deskripsiSectionDemo($section);
+
+            if (! isset($kodeSectionTerdaftar[$kodeSection])) {
+                $kodeSectionTerdaftar[$kodeSection] = true;
+                $demoParts[] = [
+                    'id' => 'demo-section-'.$kodeSection,
+                    'section_id' => $kodeSection,
+                    'section' => $section,
+                    'urutan' => count($demoParts) + 1,
+                ];
+            }
+
+            foreach (($block['soal'] ?? []) as $soal) {
+                $nomorUrut++;
+
+                $soalBank[] = [
+                    'id' => $soal['id'],
+                    'section_id' => $kodeSection,
+                    'section' => $section,
+                    'part_soal' => $block['partSoal'] ?? null,
+                    'teks_soal' => $soal['teks_soal'],
+                    'pilihan_a' => $soal['pilihan_a'],
+                    'pilihan_b' => $soal['pilihan_b'],
+                    'pilihan_c' => $soal['pilihan_c'],
+                    'pilihan_d' => $soal['pilihan_d'],
+                    'urutan' => $nomorUrut,
+                    'nomor_global' => $nomorUrut,
+                    'materi_soal' => $soal['materiSoal'] ?? null,
+                    'materi' => $soal['materi'] ?? 'text',
+                ];
+            }
+        }
+
+        $partPertama = $demoParts[0] ?? null;
+        $sectionPertama = $partPertama['section'] ?? [];
+        $durasiSection = (int) ($sectionPertama['durasi_menit'] ?? $ujian->durasi_menit);
+        $durasiTotal = (int) $ujian->durasi_menit;
+        $daftarSection = $demoParts;
+
+        return [
+            'sesiUjian' => [
+                'id' => 'demo',
+                'status' => 'demo',
+                'pengguna' => ['name' => $namaPeserta],
+                'ujian' => [
+                    'judul' => $pratinjau['overview']['judulUjian'] ?? $ujian->judul,
+                    'durasi_menit' => $durasiTotal,
+                ],
+                'part_ujian_aktif' => $partPertama,
+                'jawaban' => [],
+            ],
+            'soalBank' => $soalBank,
+            'demoParts' => $daftarSection,
+            'waktu' => [
+                'section' => [
+                    'part_ujian_id' => $partPertama['id'] ?? null,
+                    'nama' => $sectionPertama['nama'] ?? null,
+                    'urutan' => 1,
+                    'jumlah' => count($daftarSection),
+                    'terakhir' => count($daftarSection) <= 1,
+                    'sisa_detik' => $durasiSection * 60,
+                    'durasi_detik' => $durasiSection * 60,
+                ],
+                'total' => [
+                    'sisa_detik' => $durasiTotal * 60,
+                    'durasi_detik' => $durasiTotal * 60,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $section
+     */
+    private function deskripsiSectionDemo(array $section): string
+    {
+        $deskripsi = trim((string) ($section['deskripsi'] ?? ''));
+
+        if ($deskripsi !== '') {
+            return $deskripsi;
+        }
+
+        return match (mb_strtolower(trim((string) ($section['nama'] ?? '')))) {
+            'listening' => '<p>Section Listening mengukur kemampuan memahami bahasa Inggris lisan. Anda akan mendengarkan percakapan pendek, percakapan panjang, dan ceramah, lalu menjawab pertanyaan berdasarkan audio yang diputar.</p><p>Pastikan audio sudah diputar dan volume perangkat cukup sebelum menjawab. Anda dapat memutar ulang audio sesuai kebutuhan.</p>',
+            'reading' => '<p>Section Reading mengukur kemampuan memahami teks akademik dalam bahasa Inggris. Anda akan membaca beberapa bacaan, lalu menjawab pertanyaan berdasarkan isi teks.</p><p>Beberapa soal bersifat mandiri dan tidak memerlukan bacaan. Bacalah setiap teks dengan cermat sebelum memilih jawaban terbaik.</p>',
+            default => '<p>Kerjakan setiap soal pada section ini sesuai petunjuk yang tersedia.</p><p>Pastikan Anda memahami petunjuk part sebelum melanjutkan.</p>',
+        };
     }
 
     /**

@@ -16,6 +16,9 @@ const props = defineProps({
     validUntil: { type: String, required: true },
     headName: { type: String, required: true },
     headNis: { type: String, required: true },
+    qrDataUri: { type: String, default: null },
+    verificationToken: { type: String, default: null },
+    judulUjian: { type: String, default: 'English Proficiency Test' },
     logoSrc: { type: String, default: '/assets/certificate/upy-seal.png' },
     stampSrc: { type: String, default: '/assets/certificate/stamp-placeholder.svg' },
     signatureSrc: { type: String, default: '/assets/certificate/signature-placeholder.svg' },
@@ -53,7 +56,7 @@ const resolvedTotalScore = computed(() => props.totalScore ?? props.listeningSco
 
             <div class="cert-title-row">
                 <div class="cert-title-block">
-                    <h1 class="cert-title">English Proficiency Test</h1>
+                    <h1 class="cert-title">{{ judulUjian || 'English Proficiency Test' }}</h1>
                     <p class="cert-subtitle">Official Score Certificate</p>
                 </div>
 
@@ -118,6 +121,28 @@ const resolvedTotalScore = computed(() => props.totalScore ?? props.listeningSco
                     <p class="cert-disclaimer">
                         This certificate confirms that the test taker named above completed the English Proficiency Test administered by the Language Center, Universitas PGRI Yogyakarta.
                     </p>
+
+                    <div v-if="qrDataUri" class="cert-verification">
+                        <img
+                            class="cert-qr"
+                            :src="qrDataUri"
+                            alt="QR code untuk verifikasi sertifikat"
+                        />
+                        <div class="cert-verification-copy">
+                            <p class="cert-verification-title">
+                                Official Document Verification
+                            </p>
+                            <p class="cert-verification-text">
+                                Scan this QR code to authenticate score validity.
+                            </p>
+                            <p
+                                v-if="verificationToken"
+                                class="cert-verification-token"
+                            >
+                                Token: {{ verificationToken }}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="cert-signatory">
@@ -567,6 +592,49 @@ const resolvedTotalScore = computed(() => props.totalScore ?? props.listeningSco
     line-height: 1.45;
     font-style: italic;
     font-weight: 400;
+    color: var(--cert-muted);
+}
+
+.cert-verification {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--cert-u) * 16);
+    max-width: calc(var(--cert-u) * 800);
+    margin-top: calc(var(--cert-u) * 14);
+}
+
+.cert-qr {
+    flex: none;
+    width: calc(var(--cert-u) * 78);
+    height: calc(var(--cert-u) * 78);
+    object-fit: contain;
+}
+
+.cert-verification-copy {
+    min-width: 0;
+}
+
+.cert-verification-title {
+    margin: 0;
+    font-size: calc(var(--cert-u) * 18);
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--cert-ink);
+}
+
+.cert-verification-text {
+    margin: calc(var(--cert-u) * 3) 0 0;
+    font-size: calc(var(--cert-u) * 15);
+    line-height: 1.3;
+    color: var(--cert-muted);
+}
+
+.cert-verification-token {
+    margin: calc(var(--cert-u) * 4) 0 0;
+    overflow-wrap: anywhere;
+    font-family: 'Courier New', monospace;
+    font-size: calc(var(--cert-u) * 12);
+    line-height: 1.25;
     color: var(--cert-muted);
 }
 

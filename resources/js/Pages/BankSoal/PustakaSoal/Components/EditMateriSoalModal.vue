@@ -47,14 +47,13 @@ const hasMediaArea = computed(() =>
                         <h2 id="edit-materi-soal-modal-title" class="text-headline-md font-bold text-text-heading">
                             Ubah Materi Soal
                         </h2>
-                        <button
-                            type="button"
+                        <BaseIconButton
+                            :size="36"
                             aria-label="Tutup edit materi soal"
-                            class="p-2 text-text-muted transition-colors hover:text-primary font-semibold"
                             @click="emit('close')"
                         >
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>
@@ -67,12 +66,10 @@ const hasMediaArea = computed(() =>
                         <label class="mb-1.5 block text-label-md font-medium text-text-heading">
                             Judul Materi Soal *
                         </label>
-                        <input
+                        <RichTextEditor
                             v-model="form.judul"
-                            type="text"
-                            required
                             placeholder="Judul materi soal"
-                            class="w-full rounded-2xl border border-outline-variant bg-surface-container-lowest px-4 py-3.5 text-body-md text-text-body focus:border-secondary focus:outline-none"
+                            min-height="80px"
                         />
                         <p v-if="form.errors.judul" class="mt-1 text-xs text-error-red">
                             {{ form.errors.judul }}
@@ -113,7 +110,6 @@ const hasMediaArea = computed(() =>
                     <div
                         v-if="hasMediaArea"
                         class="grid grid-cols-1 gap-4 sm:col-span-2"
-                        :class="(showAudio || materiSoal.url_audio) && (showImage || materiSoal.url_gambar) ? 'md:grid-cols-2' : ''"
                     >
                         <div
                             v-if="showAudio || materiSoal.url_audio"
@@ -127,6 +123,7 @@ const hasMediaArea = computed(() =>
                                 accept=".mp3,.wav,.ogg,.m4a"
                                 media-type="audio"
                                 :preview-url="materiSoal.url_audio ? '/media/' + materiSoal.url_audio : null"
+                                :max-size-mb="50"
                                 :required="audioRequired"
                                 :error="form.errors.berkas_audio"
                             />

@@ -54,6 +54,10 @@ const showInlineImagePreview = computed(
     () => props.previewInDropzone && props.mediaType === "image" && displayPreview.value,
 );
 
+const hideAudioDropzone = computed(
+    () => props.mediaType === "audio" && props.modelValue !== null,
+);
+
 function onSelect(e) {
     const file = e.target.files[0] || null;
     e.target.value = "";
@@ -116,6 +120,7 @@ function remove() {
         <!-- DROPZONE: kotak upload besar -->
         <template v-else>
             <div
+                v-if="!hideAudioDropzone"
                 class="relative border-2 border-dashed border-outline-variant rounded-2xl text-center hover:border-secondary transition-colors cursor-pointer"
                 :class="[
                     { 'border-error-red': errorMessage },
@@ -153,7 +158,10 @@ function remove() {
                 @change="onSelect"
             />
 
-            <div v-if="displayPreview && !showInlineImagePreview" class="relative mt-3 bg-surface-container-low rounded-xl p-3">
+            <div v-if="displayPreview && !showInlineImagePreview" class="relative bg-surface-container-low rounded-xl p-3" :class="hideAudioDropzone ? '' : 'mt-3'">
+                <p v-if="mediaType === 'audio' && modelValue" class="mb-1 truncate text-xs text-text-muted">
+                    {{ modelValue.name }}
+                </p>
                 <audio
                     v-if="mediaType === 'audio'"
                     :src="displayPreview"

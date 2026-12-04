@@ -3,10 +3,12 @@
 namespace App\Modules\Ujian\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Ujian\HapusMassalSoalPustakaRequest;
 use App\Http\Requests\Ujian\PerbaruiSoalPustakaRequest;
 use App\Http\Requests\Ujian\SimpanSoalPustakaRequest;
 use App\Models\Soal;
 use App\Modules\Ujian\Services\LayananSoal;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,16 +30,22 @@ class PustakaSoalController extends Controller
         ));
     }
 
-    public function ubah(Soal $soal): Response
-    {
-        return Inertia::render('BankSoal/UbahSoal/edit', $this->layananSoal->dataUbah($soal));
-    }
-
     public function daftar(Request $request): Response
     {
         return Inertia::render('BankSoal/PustakaSoal/index', $this->layananSoal->dataDaftar(
             $request->only(['program_tes_id', 'section', 'bank_soal_id', 'materi_soal_id', 'part_soal_id'])
         ));
+    }
+
+    public function kunciJawaban(Request $request): JsonResponse
+    {
+        $tervalidasi = $request->validate([
+            'bank_soal_id' => ['required', 'uuid', 'exists:bank_soal,id'],
+        ]);
+
+        return response()->json(
+            $this->layananSoal->dataKunciJawaban($tervalidasi['bank_soal_id']),
+        );
     }
 
     public function simpan(SimpanSoalPustakaRequest $request): RedirectResponse
@@ -67,6 +75,18 @@ class PustakaSoalController extends Controller
         }
 
         return back()->with('success', 'Soal berhasil dihapus.');
+    }
+
+    public function hapusMassal(HapusMassalSoalPustakaRequest $request): RedirectResponse
+    {
+        $tervalidasi = $request->validated();
+
+        $jumlah = $this->layananSoal->hapusMassal(
+            $tervalidasi['bank_soal_id'],
+            $tervalidasi['soal_ids'],
+        );
+
+        return back()->with('success', "{$jumlah} soal berhasil dihapus.");
     }
 
     private function filterKembali(Request $request): array

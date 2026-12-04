@@ -107,9 +107,34 @@ class PustakaSoalTest extends TestCase
         return $materiSoal;
     }
 
+    private function buatSoalBank(BankSoal $bankSoal, PartSoal $partSoal, string $teksSoal, int $urutan = 1): Soal
+    {
+        return Soal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $partSoal->section_id,
+            'part_soal_id' => $partSoal->id,
+            'teks_soal' => $teksSoal,
+            'pilihan_a' => 'A',
+            'pilihan_b' => 'B',
+            'pilihan_c' => 'C',
+            'pilihan_d' => 'D',
+            'kunci_jawaban' => 'A',
+            'urutan' => $urutan,
+        ]);
+    }
+
     public function test_tamu_diarahkan_ke_login(): void
     {
         $this->get('/pustaka-soal')->assertRedirect('/login');
+    }
+
+    public function test_tamu_diarahkan_ke_login_saat_mengakses_kunci_jawaban(): void
+    {
+        $bankSoal = $this->bankSoalTerkunci();
+
+        $this->get(route('pustaka-soal.kunci-jawaban', [
+            'bank_soal_id' => $bankSoal->id,
+        ]))->assertRedirect('/login');
     }
 
     public function test_tamu_diarahkan_ke_login_saat_mengakses_media_materi(): void
@@ -129,6 +154,137 @@ class PustakaSoalTest extends TestCase
         $this->masukSebagai('admin');
 
         $this->get('/pustaka-soal')->assertOk();
+    }
+
+    public function test_admin_mendapatkan_seluruh_kunci_jawaban_bank_soal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoalTerkunci();
+        $jumlahSoal = Soal::where('bank_soal_id', $bankSoal->id)->count();
+
+        $response = $this->getJson(route('pustaka-soal.kunci-jawaban', [
+            'bank_soal_id' => $bankSoal->id,
+        ]))->assertOk();
+
+        $response->assertJsonPath('bank.id', $bankSoal->id);
+        $response->assertJsonPath('bank.nama', $bankSoal->nama);
+
+        $daftar = $response->json('soal');
+        $this->assertCount($jumlahSoal, $daftar);
+        $this->assertSame(1, $daftar[0]['nomor']);
+        $this->assertSame($jumlahSoal, $daftar[$jumlahSoal - 1]['nomor']);
+        $this->assertArrayHasKey('kunci_jawaban', $daftar[0]);
+        $this->assertArrayHasKey('section_nama', $daftar[0]);
+        $this->assertArrayHasKey('part_nama', $daftar[0]);
+    }
+
+    public function test_kunci_jawaban_memerlukan_bank_soal_valid(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->getJson(route('pustaka-soal.kunci-jawaban'))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('bank_soal_id');
+    }
+
+    public function test_peserta_tidak_dapat_mengakses_kunci_jawaban(): void
+    {
+        $this->masukSebagai('peserta');
+
+        $bankSoal = $this->bankSoalTerkunci();
+
+        $this->getJson(route('pustaka-soal.kunci-jawaban', [
+            'bank_soal_id' => $bankSoal->id,
+        ]))->assertForbidden();
+    }
+
+    public function test_admin_dapat_menghapus_beberapa_soal_sekaligus(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoal();
+        $partSoal = $this->partMembaca();
+        $soalPertama = $this->buatSoalBank($bankSoal, $partSoal, 'Soal hapus massal pertama', 1);
+        $soalKedua = $this->buatSoalBank($bankSoal, $partSoal, 'Soal hapus massal kedua', 2);
+        $soalTersisa = $this->buatSoalBank($bankSoal, $partSoal, 'Soal hapus massal tersisa', 3);
+
+        $this->delete(route('pustaka-soal.hapus-massal'), [
+            'bank_soal_id' => $bankSoal->id,
+            'soal_ids' => [$soalPertama->id, $soalKedua->id],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('soal', ['id' => $soalPertama->id]);
+        $this->assertDatabaseMissing('soal', ['id' => $soalKedua->id]);
+        $this->assertDatabaseHas('soal', ['id' => $soalTersisa->id]);
+    }
+
+    public function test_bulk_delete_menolak_soal_dari_bank_lain(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoal();
+        $bankSoalLain = BankSoal::create([
+            'nama' => 'Bank Soal Hapus Massal Lain',
+            'program_tes_id' => ProgramTes::first()->id,
+            'aktif' => true,
+        ]);
+        $partSoal = $this->partMembaca();
+        $partSoalLain = PartSoal::create([
+            'bank_soal_id' => $bankSoalLain->id,
+            'section_id' => $partSoal->section_id,
+            'nama' => 'Part Bank Lain',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+        $soalBankUtama = $this->buatSoalBank($bankSoal, $partSoal, 'Soal bank utama', 1);
+        $soalBankLain = $this->buatSoalBank($bankSoalLain, $partSoalLain, 'Soal bank lain', 1);
+
+        $this->delete(route('pustaka-soal.hapus-massal'), [
+            'bank_soal_id' => $bankSoal->id,
+            'soal_ids' => [$soalBankUtama->id, $soalBankLain->id],
+        ])->assertSessionHasErrors('soal_ids');
+
+        $this->assertDatabaseHas('soal', ['id' => $soalBankUtama->id]);
+        $this->assertDatabaseHas('soal', ['id' => $soalBankLain->id]);
+    }
+
+    public function test_bulk_delete_ditolak_jika_bank_dipakai_ujian(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoalTerkunci();
+        $soal = Soal::where('bank_soal_id', $bankSoal->id)->firstOrFail();
+
+        $this->delete(route('pustaka-soal.hapus-massal'), [
+            'bank_soal_id' => $bankSoal->id,
+            'soal_ids' => [$soal->id],
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->assertDatabaseHas('soal', ['id' => $soal->id]);
+    }
+
+    public function test_bulk_delete_memerlukan_soal_ids(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->delete(route('pustaka-soal.hapus-massal'), [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'soal_ids' => [],
+        ])->assertSessionHasErrors('soal_ids');
+    }
+
+    public function test_peserta_tidak_dapat_menghapus_soal_massal(): void
+    {
+        $this->masukSebagai('peserta');
+
+        $bankSoal = $this->bankSoal();
+        $soal = $this->buatSoalBank($bankSoal, $this->partMembaca(), 'Soal bulk delete peserta', 1);
+
+        $this->delete(route('pustaka-soal.hapus-massal'), [
+            'bank_soal_id' => $bankSoal->id,
+            'soal_ids' => [$soal->id],
+        ])->assertForbidden();
     }
 
     public function test_bank_yang_dipakai_ujian_ditandai_terkunci_di_pustaka(): void
@@ -546,6 +702,116 @@ class PustakaSoalTest extends TestCase
             'id' => $bankSoal->id,
             'program_tes_id' => $programTes->id,
         ]);
+    }
+
+    public function test_bank_soal_dengan_part_tidak_dapat_dipindah_ke_program_tes_lain(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoal();
+        $this->assertTrue($bankSoal->partSoal()->exists());
+
+        $programTesBaru = ProgramTes::create([
+            'kode' => '998',
+            'nama' => 'Program Tes Tujuan Uji',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
+            'program_tes_id' => $programTesBaru->id,
+            'nama' => $bankSoal->nama,
+            'deskripsi' => $bankSoal->deskripsi,
+            'aktif' => true,
+        ])->assertSessionHasErrors('program_tes_id');
+
+        $this->assertDatabaseHas('bank_soal', [
+            'id' => $bankSoal->id,
+            'program_tes_id' => $bankSoal->program_tes_id,
+        ]);
+    }
+
+    public function test_bank_soal_dengan_soal_tidak_dapat_dipindah_ke_program_tes_lain(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoal();
+        $this->buatSoalBank($bankSoal, $this->partMembaca(), 'Soal uji pindah program tes');
+
+        $programTesBaru = ProgramTes::create([
+            'kode' => '997',
+            'nama' => 'Program Tes Tujuan Soal',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
+            'program_tes_id' => $programTesBaru->id,
+            'nama' => $bankSoal->nama,
+            'deskripsi' => $bankSoal->deskripsi,
+            'aktif' => true,
+        ])->assertSessionHasErrors('program_tes_id');
+
+        $this->assertDatabaseHas('bank_soal', [
+            'id' => $bankSoal->id,
+            'program_tes_id' => $bankSoal->program_tes_id,
+        ]);
+    }
+
+    public function test_bank_soal_dengan_part_tidak_dapat_dihapus(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = $this->bankSoal();
+        $jumlahPart = $bankSoal->partSoal()->count();
+        $this->assertGreaterThan(0, $jumlahPart);
+
+        $this->delete(route('pustaka-soal.bank-soal.hapus', $bankSoal->id))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('bank_soal', ['id' => $bankSoal->id]);
+        $this->assertSame($jumlahPart, $bankSoal->partSoal()->count());
+    }
+
+    public function test_bank_soal_dengan_materi_tidak_dapat_dihapus(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => ProgramTes::first()->id,
+            'nama' => 'Bank Soal Hanya Materi',
+            'aktif' => true,
+        ]);
+        $materiSoal = $this->buatMateriTeks($bankSoal);
+
+        $this->delete(route('pustaka-soal.bank-soal.hapus', $bankSoal->id))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('bank_soal', ['id' => $bankSoal->id]);
+        $this->assertDatabaseHas('materi_soal', ['id' => $materiSoal->id]);
+    }
+
+    public function test_daftar_bank_soal_memuat_jumlah_part_dan_materi(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => ProgramTes::first()->id,
+            'nama' => 'Bank Soal Hitung Isi',
+            'aktif' => true,
+        ]);
+        $this->buatMateriTeks($bankSoal);
+
+        $page = $this->get(route('pustaka-soal.bank-soal.daftar'))
+            ->assertOk()
+            ->inertiaPage();
+
+        $bank = collect($page['props']['bankSoal'])->firstWhere('id', $bankSoal->id);
+
+        $this->assertNotNull($bank);
+        $this->assertArrayHasKey('part_soal_count', $bank);
+        $this->assertArrayHasKey('materi_soal_count', $bank);
+        $this->assertSame(1, $bank['materi_soal_count']);
     }
 
     public function test_admin_dapat_menyimpan_soal_dengan_materi_tersedia(): void
@@ -1090,6 +1356,87 @@ class PustakaSoalTest extends TestCase
             'bank_soal_id' => $bankSoal->id,
             'judul' => 'Materi Baru Terkunci',
         ]);
+    }
+
+    public function test_judul_materi_baru_disimpan_setelah_disaring(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'judul' => '<p><strong>Judul Aman</strong><script>alert(1)</script></p>',
+            'isi_teks' => '<p>Isi materi.</p>',
+        ])->assertRedirect();
+
+        $materiSoal = MateriSoal::where('bank_soal_id', $this->bankSoal()->id)
+            ->where('judul', 'like', '%Judul Aman%')
+            ->firstOrFail();
+
+        $this->assertStringContainsString('<strong>Judul Aman</strong>', $materiSoal->judul);
+        $this->assertStringNotContainsString('<script>', $materiSoal->judul);
+    }
+
+    public function test_judul_materi_saat_diperbarui_disaring(): void
+    {
+        $this->masukSebagai('admin');
+
+        $materiSoal = $this->buatMateriTeks();
+
+        $this->put("/pustaka-soal/materi-soal/{$materiSoal->id}", [
+            'judul' => '<p><em>Judul Baru</em><script>alert(1)</script></p>',
+            'isi_teks' => '<p>Isi passage teks.</p>',
+        ])->assertRedirect();
+
+        $materiSoal->refresh();
+
+        $this->assertStringContainsString('<em>Judul Baru</em>', $materiSoal->judul);
+        $this->assertStringNotContainsString('<script>', $materiSoal->judul);
+    }
+
+    public function test_judul_materi_tidak_boleh_kosong_setelah_disaring(): void
+    {
+        $this->masukSebagai('admin');
+
+        $materiSoal = $this->buatMateriTeks();
+
+        $this->put("/pustaka-soal/materi-soal/{$materiSoal->id}", [
+            'judul' => '<p>&nbsp;</p>',
+            'isi_teks' => '<p>Isi passage teks.</p>',
+        ])->assertSessionHasErrors('judul');
+
+        $this->assertDatabaseHas('materi_soal', [
+            'id' => $materiSoal->id,
+            'judul' => 'Passage Teks Uji',
+        ]);
+    }
+
+    public function test_judul_materi_baru_pada_batch_soal_disimpan_setelah_disaring(): void
+    {
+        $this->masukSebagai('admin');
+
+        $section = Section::where('nama', 'Reading')->first();
+
+        $this->post('/pustaka-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'materi_baru_judul' => '<p><strong>Judul Batch Aman</strong><script>alert(1)</script></p>',
+            'materi_baru_isi_teks' => '<p>Isi materi batch.</p>',
+            'soal' => [[
+                'section_id' => $section->id,
+                'part_soal_id' => $this->partMembaca()->id,
+                'teks_soal' => 'Soal materi batch',
+                'pilihan_a' => 'A',
+                'pilihan_b' => 'B',
+                'pilihan_c' => 'C',
+                'pilihan_d' => 'D',
+                'kunci_jawaban' => 'A',
+            ]],
+        ])->assertRedirect();
+
+        $materiSoal = MateriSoal::where('judul', 'like', '%Judul Batch Aman%')->firstOrFail();
+
+        $this->assertStringContainsString('<strong>Judul Batch Aman</strong>', $materiSoal->judul);
+        $this->assertStringNotContainsString('<script>', $materiSoal->judul);
+        $this->assertDatabaseHas('soal', ['teks_soal' => 'Soal materi batch']);
     }
 
     public function test_media_wajib_tidak_dapat_dihapus_jika_materi_menjadi_kosong(): void

@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\JenisPeserta;
 use App\Enums\StatusPendaftaranUjian;
+use App\Enums\StatusSesi;
 use App\Models\BankSoal;
 use App\Models\CatatanPelanggaran;
 use App\Models\Fakultas;
@@ -31,12 +33,6 @@ class UjianSeeder extends Seeder
 {
     public function run(): void
     {
-        if (Ujian::whereIn('judul', ['Ujian Resmi EPT', 'Ujian Tryout EPT'])->exists()) {
-            $this->command->info('UjianSeeder dilewati — data ujian demo sudah ada.');
-
-            return;
-        }
-
         $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
         $bankResmi = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
         $bankTryout = BankSoal::where('nama', 'Bank Soal Ujian Tryout')->firstOrFail();
@@ -63,132 +59,112 @@ class UjianSeeder extends Seeder
             $sectionMembaca,
         );
 
-        $mahasiswaDemo = Pengguna::firstOrCreate(
-            ['email' => 'demo-peserta@toefl.test'],
-            [
-                'name' => 'Peserta Demo Proktor',
-                'password' => bcrypt('password'),
-                'email_verified_at' => now(),
-                'aktif' => true,
-            ]
-        );
-        $mahasiswaDemo->assignRole('peserta');
-
-        $fkip = Fakultas::where('kode', 'FKIP')->first();
-        $pbi = ProgramStudi::where('kode', 'PBI')->first();
+        $mahasiswaDemo = $this->buatPesertaDemo();
         $admin = Pengguna::where('email', 'admin@toefl.test')->first();
         $peserta = Pengguna::where('email', 'peserta@toefl.test')->first();
 
-        if ($fkip && $pbi && $admin) {
-            ProfilPeserta::firstOrCreate(
-                ['pengguna_id' => $mahasiswaDemo->id],
-                [
-                    'jenis_peserta' => 'mahasiswa',
-                    'nomor_identitas' => '2200010099',
-                    'fakultas_id' => $fkip->id,
-                    'program_studi_id' => $pbi->id,
-                    'tahun_mulai' => 2022,
-                    'foto_identitas' => null,
-                    'terverifikasi' => true,
-                    'diverifikasi_pada' => now(),
-                    'verifikator_id' => $admin->id,
-                ]
-            );
+        if ($peserta !== null) {
+            $this->hapusPendaftaranDemoLama($peserta, $ujianResmi);
         }
 
         $skemaPenilaian = SkemaPenilaian::where('program_tes_id', $ept->id)->first();
-
         $snapshotPenilaian = $skemaPenilaian !== null
             ? app(LayananAturanPenilaian::class)->snapshot($skemaPenilaian)
             : null;
 
-        $periodeUjian = PeriodeUjian::create([
-            'ujian_id' => $ujianResmi->id,
-            'judul' => 'Gelombang Demo EPT',
-            'tanggal_mulai' => now()->subDay(),
-            'tanggal_selesai' => now()->addDay(),
-            'aktif' => true,
-        ]);
+        $periodeDemo = $this->buatPeriodeUjian(
+            $ujianResmi,
+            'Gelombang Demo EPT',
+            now()->subDay()->toDateString(),
+            now()->addDay()->toDateString(),
+        );
+        $this->buatPeriodePendaftaran(
+            $periodeDemo,
+            'Pendaftaran Ujian Resmi EPT',
+            now()->subDay()->toDateString(),
+            now()->addDay()->toDateString(),
+            'Data demo untuk pengelolaan periode pendaftaran dan slot peserta.',
+        );
 
-        PeriodePendaftaranUjian::create([
-            'periode_ujian_id' => $periodeUjian->id,
-            'nama' => 'Pendaftaran Ujian Resmi EPT',
-            'dibuka_pada' => now()->subDay()->startOfDay(),
-            'ditutup_pada' => now()->addDay()->endOfDay(),
-            'aktif' => true,
-            'catatan' => 'Data demo untuk pengelolaan periode pendaftaran dan slot peserta.',
-        ]);
+        $slotUjian = $this->buatSlotDemo($periodeDemo);
 
-        $slotUjian = SlotUjian::create([
-            'periode_ujian_id' => $periodeUjian->id,
-            'tanggal' => now()->toDateString(),
-            'waktu_mulai' => now()->subHour()->format('H:i'),
-            'waktu_selesai' => now()->addHours(2)->format('H:i'),
-            'toleransi_keterlambatan_menit' => 15,
-            'kapasitas_peserta' => 30,
-            'aktif' => true,
-        ]);
+        $periodePendaftaranPeserta = $this->buatPeriodeUjian(
+            $ujianResmi,
+            'Gelombang Pendaftaran Peserta',
+            now()->toDateString(),
+            now()->addDays(7)->toDateString(),
+        );
+        $this->buatPeriodePendaftaran(
+            $periodePendaftaranPeserta,
+            'Pendaftaran Gelombang Peserta',
+            now()->subDay()->toDateString(),
+            now()->addDays(7)->toDateString(),
+            'Data demo untuk pendaftaran ujian resmi oleh peserta.',
+        );
+        $this->buatSlotTunggal(
+            $periodePendaftaranPeserta,
+            now()->addDays(2)->toDateString(),
+            '08:00:00',
+            '10:00:00',
+        );
 
-        $slotPengerjaanPeserta = SlotUjian::create([
-            'periode_ujian_id' => $periodeUjian->id,
-            'tanggal' => now()->toDateString(),
-            'waktu_mulai' => now()->subMinutes(5)->format('H:i'),
-            'waktu_selesai' => now()->addHours(2)->format('H:i'),
-            'toleransi_keterlambatan_menit' => 120,
-            'kapasitas_peserta' => 30,
-            'aktif' => true,
-        ]);
+        $periodeDitandai = $this->buatPeriodeUjian(
+            $ujianResmi,
+            'Gelombang Flagged EPT',
+            now()->subDays(2)->toDateString(),
+            now()->toDateString(),
+        );
+        $slotDitandai = $this->buatSlotTunggal(
+            $periodeDitandai,
+            now()->subDay()->toDateString(),
+            '08:00:00',
+            '10:00:00',
+        );
 
-        if ($admin !== null && $peserta !== null) {
-            PendaftaranUjian::create([
-                'slot_ujian_id' => $slotPengerjaanPeserta->id,
-                'pengguna_id' => $peserta->id,
-                'status' => StatusPendaftaranUjian::APPROVED,
-                'diproses_oleh_id' => $admin->id,
-                'diproses_pada' => now(),
-                'catatan_admin' => 'Data demo: pendaftaran disetujui untuk uji pengerjaan ujian resmi.',
-            ]);
+        $periodeDiserahkan = $this->buatPeriodeUjian(
+            $ujianResmi,
+            'Gelombang Submitted EPT',
+            now()->subDays(3)->toDateString(),
+            now()->subDays(2)->toDateString(),
+            false,
+        );
+        $slotDiserahkan = $this->buatSlotTunggal(
+            $periodeDiserahkan,
+            now()->subDays(2)->toDateString(),
+            '08:00:00',
+            '10:00:00',
+        );
+
+        if ($admin !== null) {
+            $this->buatPendaftaranDemo($slotUjian, $mahasiswaDemo, $admin);
+            $this->buatPendaftaranDemo($slotDitandai, $mahasiswaDemo, $admin);
+            $this->buatPendaftaranDemo($slotDiserahkan, $mahasiswaDemo, $admin);
         }
 
-        $periodePendaftaranPeserta = PeriodeUjian::create([
-            'ujian_id' => $ujianResmi->id,
-            'judul' => 'Gelombang Pendaftaran Peserta',
-            'tanggal_mulai' => now()->toDateString(),
-            'tanggal_selesai' => now()->addDays(2)->toDateString(),
-            'aktif' => true,
+        $mahasiswaDemo->profilPeserta?->update(['identitas_terkunci_pada' => now()]);
+
+        $sesiAktif = $this->buatSesiDemo(
+            $slotUjian,
+            $mahasiswaDemo,
+            StatusSesi::IN_PROGRESS,
+            $partMenyimakResmi,
+            $skemaPenilaian,
+            $snapshotPenilaian,
+            [
+                'dimulai_pada' => now()->subMinutes(25),
+                'jumlah_pelanggaran' => 1,
+            ],
+        );
+
+        SesiPartUjian::where('sesi_ujian_id', $sesiAktif->id)->delete();
+        SesiPartUjian::create([
+            'sesi_ujian_id' => $sesiAktif->id,
+            'part_ujian_id' => $partMenyimakResmi->id,
+            'durasi_menit' => $partMenyimakResmi->section->durasi_menit,
+            'dimulai_pada' => $sesiAktif->dimulai_pada,
         ]);
 
-        PeriodePendaftaranUjian::create([
-            'periode_ujian_id' => $periodePendaftaranPeserta->id,
-            'nama' => 'Pendaftaran Gelombang Peserta',
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDays(2)->endOfDay(),
-            'aktif' => true,
-            'catatan' => 'Data demo untuk pendaftaran ujian resmi oleh peserta.',
-        ]);
-
-        SlotUjian::create([
-            'periode_ujian_id' => $periodePendaftaranPeserta->id,
-            'tanggal' => now()->addDay()->toDateString(),
-            'waktu_mulai' => '08:00',
-            'waktu_selesai' => '10:00',
-            'toleransi_keterlambatan_menit' => 15,
-            'kapasitas_peserta' => 30,
-            'aktif' => true,
-        ]);
-
-        $sesiAktif = SesiUjian::create([
-            'slot_ujian_id' => $slotUjian->id,
-            'pengguna_id' => $mahasiswaDemo->id,
-            'status' => 'in_progress',
-            'dimulai_pada' => now()->subMinutes(25),
-            'part_ujian_aktif_id' => $partMenyimakResmi->id,
-            'skema_penilaian_id' => $skemaPenilaian?->id,
-            'snapshot_penilaian' => $snapshotPenilaian,
-            'skor_total_maksimum' => 400.0,
-            'jumlah_pelanggaran' => 1,
-        ]);
-
+        CatatanPelanggaran::where('sesi_ujian_id', $sesiAktif->id)->delete();
         CatatanPelanggaran::create([
             'sesi_ujian_id' => $sesiAktif->id,
             'jenis' => 'tab_switch',
@@ -197,123 +173,294 @@ class UjianSeeder extends Seeder
             'jumlah_pelanggaran' => 1,
         ]);
 
-        SesiPartUjian::create([
-            'sesi_ujian_id' => $sesiAktif->id,
-            'part_ujian_id' => $partMenyimakResmi->id,
-            'durasi_menit' => $partMenyimakResmi->section->durasi_menit,
-            'dimulai_pada' => $sesiAktif->dimulai_pada,
-        ]);
+        $sesiDitandai = $this->buatSesiDemo(
+            $slotDitandai,
+            $mahasiswaDemo,
+            StatusSesi::TERMINATED,
+            null,
+            null,
+            null,
+            [
+                'dimulai_pada' => now()->subHours(2),
+                'dihentikan_pada' => now()->subHour(),
+                'alasan_penghentian' => '3 strikes violation',
+                'jumlah_pelanggaran' => 3,
+                'ditandai' => true,
+                'alasan_penandaan' => 'Pelanggaran mencapai 3 strike.',
+            ],
+        );
 
-        $periodeDitandai = PeriodeUjian::create([
-            'ujian_id' => $ujianResmi->id,
-            'judul' => 'Gelombang Flagged EPT',
-            'tanggal_mulai' => now()->subDays(2),
-            'tanggal_selesai' => now(),
-            'aktif' => true,
-        ]);
-
-        $slotDitandai = SlotUjian::create([
-            'periode_ujian_id' => $periodeDitandai->id,
-            'tanggal' => now()->subDay()->toDateString(),
-            'waktu_mulai' => '08:00',
-            'waktu_selesai' => '10:00',
-            'toleransi_keterlambatan_menit' => 15,
-            'kapasitas_peserta' => 30,
-            'aktif' => true,
-        ]);
-
-        $sesiDitandai = SesiUjian::create([
-            'slot_ujian_id' => $slotDitandai->id,
-            'pengguna_id' => $mahasiswaDemo->id,
-            'status' => 'terminated',
-            'dimulai_pada' => now()->subHours(2),
-            'dihentikan_pada' => now()->subHour(),
-            'alasan_penghentian' => '3 strikes violation',
-            'jumlah_pelanggaran' => 3,
-            'ditandai' => true,
-            'alasan_penandaan' => 'Pelanggaran mencapai 3 strike.',
-        ]);
-
-        CatatanPelanggaran::create([
-            'sesi_ujian_id' => $sesiDitandai->id,
-            'jenis' => 'tab_switch',
-            'tingkat' => 'minor',
-            'deskripsi' => 'Peserta pindah tab — strike 1.',
-            'jumlah_pelanggaran' => 1,
-        ]);
-
-        CatatanPelanggaran::create([
-            'sesi_ujian_id' => $sesiDitandai->id,
-            'jenis' => 'fullscreen_exit',
-            'tingkat' => 'minor',
-            'deskripsi' => 'Peserta keluar dari mode layar penuh — strike 2.',
-            'jumlah_pelanggaran' => 2,
-        ]);
-
-        CatatanPelanggaran::create([
-            'sesi_ujian_id' => $sesiDitandai->id,
-            'jenis' => 'tab_switch',
-            'tingkat' => 'minor',
-            'deskripsi' => 'Peserta pindah tab kembali — strike 3. Sesi dihentikan otomatis.',
-            'jumlah_pelanggaran' => 3,
-        ]);
-
-        $periodeDiserahkan = PeriodeUjian::create([
-            'ujian_id' => $ujianResmi->id,
-            'judul' => 'Gelombang Submitted EPT',
-            'tanggal_mulai' => now()->subDays(3),
-            'tanggal_selesai' => now()->subDays(2),
-            'aktif' => false,
-        ]);
-
-        $slotDiserahkan = SlotUjian::create([
-            'periode_ujian_id' => $periodeDiserahkan->id,
-            'tanggal' => now()->subDays(2)->toDateString(),
-            'waktu_mulai' => '08:00',
-            'waktu_selesai' => '10:00',
-            'toleransi_keterlambatan_menit' => 15,
-            'kapasitas_peserta' => 30,
-            'aktif' => true,
-        ]);
-
-        $sesiDiserahkan = SesiUjian::create([
-            'slot_ujian_id' => $slotDiserahkan->id,
-            'pengguna_id' => $mahasiswaDemo->id,
-            'status' => 'submitted',
-            'dimulai_pada' => now()->subDays(1),
-            'diserahkan_pada' => now()->subDays(1)->addMinutes(115),
-            'skema_penilaian_id' => $skemaPenilaian?->id,
-            'snapshot_penilaian' => $snapshotPenilaian,
-            'jumlah_pelanggaran' => 0,
-            'skor_membaca' => 186.0,
-            'skor_menyimak' => 174.0,
-            'skor_total' => 360.0,
-            'skor_total_maksimum' => 400.0,
-            'lulus' => true,
-            'tingkat_cefr' => 'B2-',
-            'label_tingkat' => 'Very Good',
-            'deskripsi_tingkat' => 'Independent User',
-        ]);
-
-        if ($skemaPenilaian !== null) {
-            HasilPenilaian::create([
-                'sesi_ujian_id' => $sesiDiserahkan->id,
-                'section_id' => $sectionMembaca->id,
-                'skema_penilaian_id' => $skemaPenilaian->id,
-                'jumlah_benar' => 43,
-                'jumlah_soal' => 50,
-                'skor_skala' => 186.0,
-            ]);
-
-            HasilPenilaian::create([
-                'sesi_ujian_id' => $sesiDiserahkan->id,
-                'section_id' => $sectionMenyimak->id,
-                'skema_penilaian_id' => $skemaPenilaian->id,
-                'jumlah_benar' => 37,
-                'jumlah_soal' => 50,
-                'skor_skala' => 174.0,
+        CatatanPelanggaran::where('sesi_ujian_id', $sesiDitandai->id)->delete();
+        foreach ([
+            ['tab_switch', 'Peserta pindah tab — strike 1.', 1],
+            ['fullscreen_exit', 'Peserta keluar dari mode layar penuh — strike 2.', 2],
+            ['tab_switch', 'Peserta pindah tab kembali — strike 3. Sesi dihentikan otomatis.', 3],
+        ] as [$jenis, $deskripsi, $strike]) {
+            CatatanPelanggaran::create([
+                'sesi_ujian_id' => $sesiDitandai->id,
+                'jenis' => $jenis,
+                'tingkat' => 'minor',
+                'deskripsi' => $deskripsi,
+                'jumlah_pelanggaran' => $strike,
             ]);
         }
+
+        $sesiDiserahkan = $this->buatSesiDemo(
+            $slotDiserahkan,
+            $mahasiswaDemo,
+            StatusSesi::SUBMITTED,
+            null,
+            $skemaPenilaian,
+            $snapshotPenilaian,
+            [
+                'dimulai_pada' => now()->subDays(1),
+                'diserahkan_pada' => now()->subDays(1)->addMinutes(115),
+                'jumlah_pelanggaran' => 0,
+                'skor_membaca' => 186.0,
+                'skor_menyimak' => 174.0,
+                'skor_total' => 360.0,
+                'skor_total_maksimum' => 400.0,
+                'lulus' => true,
+                'tingkat_cefr' => 'B2-',
+                'label_tingkat' => 'Very Good',
+                'deskripsi_tingkat' => 'Independent User',
+            ],
+        );
+
+        if ($skemaPenilaian !== null) {
+            HasilPenilaian::updateOrCreate(
+                [
+                    'sesi_ujian_id' => $sesiDiserahkan->id,
+                    'section_id' => $sectionMembaca->id,
+                ],
+                [
+                    'skema_penilaian_id' => $skemaPenilaian->id,
+                    'jumlah_benar' => 43,
+                    'jumlah_soal' => 50,
+                    'skor_skala' => 186.0,
+                ],
+            );
+
+            HasilPenilaian::updateOrCreate(
+                [
+                    'sesi_ujian_id' => $sesiDiserahkan->id,
+                    'section_id' => $sectionMenyimak->id,
+                ],
+                [
+                    'skema_penilaian_id' => $skemaPenilaian->id,
+                    'jumlah_benar' => 37,
+                    'jumlah_soal' => 50,
+                    'skor_skala' => 174.0,
+                ],
+            );
+        }
+
+        $this->command->info('UjianSeeder: data demo siap (peserta untuk pendaftaran, demo-peserta untuk pengerjaan).');
+    }
+
+    private function buatPesertaDemo(): Pengguna
+    {
+        $peserta = Pengguna::updateOrCreate(
+            ['email' => 'demo-peserta@toefl.test'],
+            [
+                'name' => 'Peserta Demo Proktor',
+                'password' => bcrypt('password'),
+                'email_verified_at' => now(),
+                'aktif' => true,
+            ],
+        );
+        $peserta->syncRoles(['peserta']);
+
+        $fkip = Fakultas::where('kode', 'FKIP')->first();
+        $pbi = ProgramStudi::where('kode', 'PBI')->first();
+
+        if ($fkip !== null && $pbi !== null) {
+            ProfilPeserta::updateOrCreate(
+                ['pengguna_id' => $peserta->id],
+                [
+                    'jenis_peserta' => JenisPeserta::MAHASISWA->value,
+                    'nomor_identitas' => '2200010099',
+                    'institusi' => null,
+                    'fakultas_id' => $fkip->id,
+                    'program_studi_id' => $pbi->id,
+                    'tahun_mulai' => 2022,
+                ],
+            );
+            $peserta->programStudis()->sync([$pbi->id]);
+        }
+
+        return $peserta->fresh(['profilPeserta.fakultas', 'profilPeserta.programStudi']);
+    }
+
+    private function hapusPendaftaranDemoLama(Pengguna $peserta, Ujian $ujian): void
+    {
+        PendaftaranUjian::query()
+            ->where('pengguna_id', $peserta->id)
+            ->where('catatan_admin', 'like', 'Data demo:%')
+            ->whereHas(
+                'slotUjian.periodeUjian',
+                fn ($query) => $query->where('ujian_id', $ujian->id),
+            )
+            ->delete();
+    }
+
+    private function buatPeriodeUjian(
+        Ujian $ujian,
+        string $judul,
+        string $tanggalMulai,
+        string $tanggalSelesai,
+        bool $aktif = true,
+    ): PeriodeUjian {
+        return PeriodeUjian::updateOrCreate(
+            ['ujian_id' => $ujian->id, 'judul' => $judul],
+            [
+                'tanggal_mulai' => $tanggalMulai,
+                'tanggal_selesai' => $tanggalSelesai,
+                'aktif' => $aktif,
+            ],
+        );
+    }
+
+    private function buatPeriodePendaftaran(
+        PeriodeUjian $periode,
+        string $nama,
+        string $tanggalDibuka,
+        string $tanggalDitutup,
+        string $catatan,
+    ): void {
+        PeriodePendaftaranUjian::updateOrCreate(
+            ['periode_ujian_id' => $periode->id],
+            [
+                'nama' => $nama,
+                'tanggal_dibuka' => $tanggalDibuka,
+                'jam_dibuka' => '00:00:00',
+                'tanggal_ditutup' => $tanggalDitutup,
+                'jam_ditutup' => '23:59:59',
+                'aktif' => true,
+                'catatan' => $catatan,
+            ],
+        );
+    }
+
+    private function buatSlotDemo(PeriodeUjian $periode): SlotUjian
+    {
+        $slots = SlotUjian::where('periode_ujian_id', $periode->id)
+            ->orderBy('waktu_mulai')
+            ->get();
+
+        $slotUjian = $slots->get(0) ?? new SlotUjian(['periode_ujian_id' => $periode->id]);
+        $slotUjian->fill([
+            'tanggal' => now()->toDateString(),
+            'waktu_mulai' => now()->subHour()->format('H:i:s'),
+            'waktu_selesai' => now()->addHours(2)->format('H:i:s'),
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ])->save();
+
+        $slotPengerjaan = $slots->get(1) ?? new SlotUjian(['periode_ujian_id' => $periode->id]);
+        $slotPengerjaan->fill([
+            'tanggal' => now()->toDateString(),
+            'waktu_mulai' => now()->subMinutes(5)->format('H:i:s'),
+            'waktu_selesai' => now()->addHours(2)->format('H:i:s'),
+            'toleransi_keterlambatan_menit' => 120,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ])->save();
+
+        return $slotUjian;
+    }
+
+    private function buatSlotTunggal(
+        PeriodeUjian $periode,
+        string $tanggal,
+        string $mulai,
+        string $selesai,
+    ): SlotUjian {
+        $slot = SlotUjian::where('periode_ujian_id', $periode->id)
+            ->orderBy('waktu_mulai')
+            ->first() ?? new SlotUjian(['periode_ujian_id' => $periode->id]);
+
+        $slot->fill([
+            'tanggal' => $tanggal,
+            'waktu_mulai' => $mulai,
+            'waktu_selesai' => $selesai,
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ])->save();
+
+        return $slot;
+    }
+
+    private function buatPendaftaranDemo(SlotUjian $slot, Pengguna $pengguna, Pengguna $admin): PendaftaranUjian
+    {
+        return PendaftaranUjian::updateOrCreate(
+            [
+                'slot_ujian_id' => $slot->id,
+                'pengguna_id' => $pengguna->id,
+            ],
+            [
+                'status' => StatusPendaftaranUjian::APPROVED,
+                'lokasi_bukti_pembayaran' => null,
+                'nama_asli_bukti_pembayaran' => null,
+                'tipe_mime_bukti_pembayaran' => null,
+                'ukuran_bukti_pembayaran' => null,
+                'catatan_admin' => 'Data demo: pendaftaran disetujui untuk pengujian sesi ujian resmi.',
+                'diproses_oleh_id' => $admin->id,
+                'diproses_pada' => now(),
+            ],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $tambahan
+     */
+    private function buatSesiDemo(
+        SlotUjian $slot,
+        Pengguna $pengguna,
+        StatusSesi $status,
+        ?PartUjian $partAktif,
+        ?SkemaPenilaian $skema,
+        ?array $snapshotPenilaian,
+        array $tambahan,
+    ): SesiUjian {
+        return SesiUjian::updateOrCreate(
+            [
+                'slot_ujian_id' => $slot->id,
+                'pengguna_id' => $pengguna->id,
+            ],
+            [
+                'ujian_id' => $slot->periodeUjian->ujian_id,
+                'status' => $status,
+                'part_ujian_aktif_id' => $partAktif?->id,
+                'skema_penilaian_id' => $skema?->id,
+                'snapshot_penilaian' => $snapshotPenilaian,
+                'snapshot_identitas' => $this->snapshotIdentitas($pengguna),
+                'jenis_perangkat' => 'desktop',
+                'agen_pengguna_perangkat' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                ...$tambahan,
+            ],
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function snapshotIdentitas(Pengguna $pengguna): array
+    {
+        $pengguna->loadMissing(['profilPeserta.fakultas', 'profilPeserta.programStudi']);
+        $profil = $pengguna->profilPeserta;
+
+        return [
+            'nama' => $pengguna->name,
+            'jenis_peserta' => $profil?->jenis_peserta?->value,
+            'nomor_identitas' => $profil?->nomor_identitas,
+            'institusi' => $profil?->institusi,
+            'fakultas' => $profil?->fakultas?->nama,
+            'program_studi' => $profil?->programStudi?->nama,
+            'tahun_mulai' => $profil?->tahun_mulai,
+        ];
     }
 
     /**
@@ -328,33 +475,37 @@ class UjianSeeder extends Seeder
         Section $sectionMenyimak,
         Section $sectionMembaca,
     ): array {
-        $ujian = Ujian::create([
-            'program_tes_id' => $programTesId,
-            'judul' => $judul,
-            'deskripsi' => $deskripsi,
-            'mode' => $mode,
-            'lingkup' => 'umum',
-            'durasi_menit' => 120,
-            'aktif' => true,
-        ]);
+        $ujian = Ujian::updateOrCreate(
+            ['judul' => $judul],
+            [
+                'program_tes_id' => $programTesId,
+                'deskripsi' => $deskripsi,
+                'mode' => $mode,
+                'lingkup' => 'umum',
+                'durasi_menit' => 120,
+                'aktif' => true,
+            ],
+        );
 
-        $partMenyimak = PartUjian::create([
-            'ujian_id' => $ujian->id,
-            'bank_soal_id' => $bankSoal->id,
-            'section_id' => $sectionMenyimak->id,
-            'judul' => 'Listening Section',
-            'urutan' => 1,
-            'jumlah_soal' => 50,
-        ]);
+        $partMenyimak = PartUjian::updateOrCreate(
+            ['ujian_id' => $ujian->id, 'urutan' => 1],
+            [
+                'bank_soal_id' => $bankSoal->id,
+                'section_id' => $sectionMenyimak->id,
+                'judul' => 'Listening Section',
+                'jumlah_soal' => 50,
+            ],
+        );
 
-        $partMembaca = PartUjian::create([
-            'ujian_id' => $ujian->id,
-            'bank_soal_id' => $bankSoal->id,
-            'section_id' => $sectionMembaca->id,
-            'judul' => 'Reading Section',
-            'urutan' => 2,
-            'jumlah_soal' => 50,
-        ]);
+        $partMembaca = PartUjian::updateOrCreate(
+            ['ujian_id' => $ujian->id, 'urutan' => 2],
+            [
+                'bank_soal_id' => $bankSoal->id,
+                'section_id' => $sectionMembaca->id,
+                'judul' => 'Reading Section',
+                'jumlah_soal' => 50,
+            ],
+        );
 
         $this->lampirkanSoal($partMenyimak, $sectionMenyimak->id, $bankSoal->id);
         $this->lampirkanSoal($partMembaca, $sectionMembaca->id, $bankSoal->id);
@@ -368,6 +519,8 @@ class UjianSeeder extends Seeder
             ->where('section_id', $sectionId)
             ->orderBy('urutan')
             ->get();
+
+        DB::table('soal_part_ujian')->where('part_ujian_id', $part->id)->delete();
 
         $baris = [];
 

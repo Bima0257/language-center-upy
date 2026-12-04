@@ -16,9 +16,11 @@ class PerbaruiFakultasRequest extends FormRequest
      */
     public function rules(): array
     {
+        $fakultasId = $this->route('fakultas')->id;
+
         return [
-            'nama' => ['required', 'string', 'max:100'],
-            'kode' => ['required', 'string', 'max:20'],
+            'nama' => ['required', 'string', 'max:100', 'unique:fakultas,nama,'.$fakultasId],
+            'kode' => ['required', 'string', 'max:20', 'unique:fakultas,kode,'.$fakultasId],
             'aktif' => ['boolean'],
         ];
     }

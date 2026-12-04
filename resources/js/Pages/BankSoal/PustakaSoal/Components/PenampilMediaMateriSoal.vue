@@ -14,39 +14,52 @@ defineEmits(["toggle-expand"]);
 
 const audioLoading = useMediaLoad(() => props.materiSoal.url_audio);
 const imageLoading = useMediaLoad(() => props.materiSoal.url_gambar);
+
+function stripHtml(html) {
+    const div = document.createElement("div");
+    div.innerHTML = html || "";
+    return div.textContent || "";
+}
 </script>
 
 <template>
     <!-- VARIANT FULL: tampilan materiSoal lengkap (PustakaSoal) -->
     <template v-if="variant === 'full'">
-        <div v-if="materiSoal.url_audio" class="mt-2">
-            <BaseMediaLoader
-                :loading="audioLoading.loading.value"
-                media-type="audio"
-                skeleton-class="h-10 max-w-md"
-            >
-                <audio
-                    controls
-                    :src="'/media/' + materiSoal.url_audio"
-                    class="w-full max-w-md h-9"
-                    @load="audioLoading.onLoad()"
-                    @error="audioLoading.onError()"
-                ></audio>
-            </BaseMediaLoader>
-        </div>
-        <div v-if="materiSoal.url_gambar" class="mt-2">
-            <BaseMediaLoader
-                :loading="imageLoading.loading.value"
-                media-type="image"
-                skeleton-class="h-44 rounded-xl"
-            >
-                <img
-                    :src="'/media/' + materiSoal.url_gambar"
-                    class="max-h-44 rounded-xl border border-outline-variant/30 object-contain"
-                    @load="imageLoading.onLoad()"
-                    @error="imageLoading.onError()"
-                />
-            </BaseMediaLoader>
+        <div
+            v-if="materiSoal.url_audio || materiSoal.url_gambar"
+            class="mt-2 flex items-center gap-2"
+        >
+            <div v-if="materiSoal.url_audio" class="w-full min-w-0 max-w-md">
+                <BaseMediaLoader
+                    :loading="audioLoading.loading.value"
+                    media-type="audio"
+                    skeleton-class="h-9 w-full"
+                >
+                    <audio
+                        controls
+                        :src="'/media/' + materiSoal.url_audio"
+                        class="h-9 w-full"
+                        @load="audioLoading.onLoad()"
+                        @error="audioLoading.onError()"
+                    ></audio>
+                </BaseMediaLoader>
+            </div>
+            <div v-if="materiSoal.url_gambar" class="shrink-0">
+                <BaseMediaLoader
+                    :loading="imageLoading.loading.value"
+                    media-type="image"
+                    :skeleton-class="materiSoal.url_audio ? 'h-16 w-28 rounded-lg' : 'h-44 rounded-xl'"
+                >
+                    <img
+                        :src="'/media/' + materiSoal.url_gambar"
+                        :class="materiSoal.url_audio
+                            ? 'max-h-16 max-w-28 rounded-lg border border-outline-variant/30 object-contain'
+                            : 'max-h-44 rounded-xl border border-outline-variant/30 object-contain'"
+                        @load="imageLoading.onLoad()"
+                        @error="imageLoading.onError()"
+                    />
+                </BaseMediaLoader>
+            </div>
         </div>
         <template v-if="materiSoal.isi_teks">
             <RichTextViewer
@@ -96,7 +109,7 @@ const imageLoading = useMediaLoad(() => props.materiSoal.url_gambar);
                     <img
                         :src="'/media/' + materiSoal.url_gambar"
                         class="h-12 rounded-lg object-cover"
-                        :alt="materiSoal.judul"
+                        :alt="stripHtml(materiSoal.judul)"
                         @load="imageLoading.onLoad()"
                         @error="imageLoading.onError()"
                     />

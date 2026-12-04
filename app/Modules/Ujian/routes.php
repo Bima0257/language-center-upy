@@ -14,6 +14,7 @@ Route::middleware(['auth', 'route.permission'])
     ->name('pustaka-soal.')
     ->group(function () {
         Route::get('/', [PustakaSoalController::class, 'daftar'])->name('daftar');
+        Route::get('/kunci-jawaban', [PustakaSoalController::class, 'kunciJawaban'])->name('kunci-jawaban');
     });
 
 Route::middleware(['auth', 'route.permission'])
@@ -29,7 +30,6 @@ Route::middleware(['auth', 'route.permission'])
     ->prefix('pustaka-soal')
     ->name('pustaka-soal.')
     ->group(function () {
-        Route::get('/soal/{soal}/ubah', [PustakaSoalController::class, 'ubah'])->whereUuid('soal')->name('ubah');
         Route::put('/soal/{soal}', [PustakaSoalController::class, 'perbarui'])->whereUuid('soal')->name('perbarui');
         Route::put('/materi-soal/{materiSoal}', [MateriSoalController::class, 'perbarui'])->name('materi-soal.perbarui');
         Route::delete('/materi-soal/{materiSoal}/media/{jenisMedia}', [MateriSoalController::class, 'hapusMedia'])
@@ -41,6 +41,7 @@ Route::middleware(['auth', 'route.permission'])
     ->prefix('pustaka-soal')
     ->name('pustaka-soal.')
     ->group(function () {
+        Route::delete('/soal-massal', [PustakaSoalController::class, 'hapusMassal'])->name('hapus-massal');
         Route::delete('/soal/{soal}', [PustakaSoalController::class, 'hapus'])->whereUuid('soal')->name('hapus');
         Route::delete('/materi-soal/{materiSoal}', [MateriSoalController::class, 'hapus'])->name('materi-soal.hapus');
     });
@@ -100,6 +101,13 @@ Route::middleware(['auth', 'route.permission'])
         Route::get('/', [DemoUjianController::class, 'daftar'])->name('daftar');
         Route::get('/{ujian}', [DemoUjianController::class, 'mulai'])->whereUuid('ujian')->name('mulai');
         Route::post('/{ujian}/skor', [DemoUjianController::class, 'skor'])->whereUuid('ujian')->name('skor');
+    });
+
+Route::middleware(['auth', 'verified', 'route.permission'])
+    ->prefix('ujian/demo')
+    ->name('ujian.demo.')
+    ->group(function () {
+        Route::get('/{ujian}', [DemoUjianController::class, 'mulaiPeserta'])->whereUuid('ujian')->name('mulai');
     });
 
 Route::middleware(['auth', 'route.permission'])

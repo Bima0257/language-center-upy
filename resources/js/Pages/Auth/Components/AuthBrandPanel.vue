@@ -39,11 +39,9 @@ const stats = [
                 <template v-for="(stat, index) in stats" :key="stat.label">
                     <div v-if="index" class="h-9 w-px bg-outline-variant/60" aria-hidden="true"></div>
                     <div class="flex items-center gap-3">
-                        <span
-                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-container-low text-secondary"
-                        >
+                        <BaseIconBadge :size="36">
                             <component :is="stat.icon" :size="18" stroke="1.75" />
-                        </span>
+                        </BaseIconBadge>
                         <div class="min-w-0">
                             <dt class="text-title-lg font-bold text-text-heading">{{ stat.value }}</dt>
                             <dd class="text-label-md text-text-muted">{{ stat.label }}</dd>

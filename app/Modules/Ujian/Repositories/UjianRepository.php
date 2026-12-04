@@ -126,9 +126,35 @@ class UjianRepository implements UjianRepositoryInterface
             ->get();
     }
 
-    public function semuaTryoutTersedia(?string $programStudiId = null): Collection
+    public function semuaDenganProgramTes(): Collection
     {
         return Ujian::with('programTes')
+            ->orderBy('judul')
+            ->get();
+    }
+
+    public function semuaTryoutTersedia(?string $programStudiId = null): Collection
+    {
+        return $this->queryTryoutTersedia($programStudiId)
+            ->with('programTes')
+            ->withSum('partUjian as total_soal', 'jumlah_soal')
+            ->orderBy('judul')
+            ->get();
+    }
+
+    public function adalahTryoutTersediaUntuk(Ujian $ujian, ?string $programStudiId = null): bool
+    {
+        return $this->queryTryoutTersedia($programStudiId)
+            ->whereKey($ujian->getKey())
+            ->exists();
+    }
+
+    /**
+     * @return Builder<Ujian>
+     */
+    private function queryTryoutTersedia(?string $programStudiId = null): Builder
+    {
+        return Ujian::query()
             ->where('aktif', true)
             ->where('mode', ModeUjian::TRYOUT)
             ->whereHas('programTes', fn (Builder $query) => $query->where('aktif', true))
@@ -143,9 +169,7 @@ class UjianRepository implements UjianRepositoryInterface
                             fn (Builder $pivot) => $pivot->where('program_studi_id', $programStudiId),
                         ));
                 }
-            })
-            ->orderBy('judul')
-            ->get();
+            });
     }
 
     public function semuaUntukDemo(): Collection

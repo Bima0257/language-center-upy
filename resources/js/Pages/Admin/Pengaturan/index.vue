@@ -9,25 +9,33 @@ const props = defineProps({
 });
 
 const groupLabels = {
-    general: 'Umum',
-    exam: 'Ujian',
-    scoring: 'Penilaian',
     certificate: 'Sertifikat',
 };
 
 const groupDescriptions = {
-    general: 'Pengaturan umum aplikasi',
-    exam: 'Pengaturan default untuk ujian',
-    scoring: 'Pengaturan sistem penilaian',
     certificate: 'Pengaturan sertifikat',
 };
+
+const settingLabels = {
+    certificate_validity_days: 'Masa Berlaku Sertifikat (hari)',
+    certificate_number_format: 'Format Nomor Sertifikat',
+};
+
+const settingDescriptions = {
+    certificate_validity_days: 'Jumlah hari sertifikat berlaku sejak diterbitkan. Contoh: 365 untuk satu tahun.',
+    certificate_number_format: 'Gunakan placeholder {nomor}, {program}, {kode_program}, {tahun}, {bulan}, dan {bulan_romawi}. Wajib memuat {nomor} dan {tahun}.',
+};
+
+function settingLabel(key) {
+    return settingLabels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+}
 
 function buildForms() {
     const forms = {};
     for (const group of props.groups) {
         const items = props.settings[group] || [];
         forms[group] = useForm({
-            values: items.map(s => ({ key: s.key, value: s.value })),
+            nilai: items.map(s => ({ kunci: s.key, nilai: s.value })),
         });
     }
     return forms;
@@ -45,7 +53,7 @@ function saveGroup(group) {
 
 <template>
     <Head title="Pengaturan" />
-    <TataLetakDasbor title="Pengaturan" subtitle="Konfigurasi umum aplikasi">
+    <TataLetakDasbor title="Pengaturan" subtitle="Konfigurasi penerbitan sertifikat">
         <div class="flex flex-col md:flex-row gap-6">
             <div class="w-full md:w-56 shrink-0">
                 <nav class="space-y-1">
@@ -68,16 +76,25 @@ function saveGroup(group) {
 
                     <form @submit.prevent="saveGroup(group)" class="space-y-4">
                         <BaseFormGrid>
-                            <div v-for="item in (settings[group] || [])" :key="item.key">
+                            <div v-for="item in (forms[group].nilai || [])" :key="item.kunci">
                                 <label class="text-label-md font-medium text-text-heading block mb-1.5">
-                                    {{ item.key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) }}
+                                    {{ settingLabel(item.kunci) }}
                                 </label>
                                 <input
                                     type="text"
-                                    v-model="item.value"
+                                    v-model="item.nilai"
                                     class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-body-md focus:outline-none focus:border-secondary"
                                 />
+                                <p
+                                    v-if="settingDescriptions[item.kunci]"
+                                    class="mt-1.5 text-xs leading-snug text-text-muted"
+                                >
+                                    {{ settingDescriptions[item.kunci] }}
+                                </p>
                             </div>
+                            <p v-if="forms[group].errors.nilai" class="text-xs text-error-red sm:col-span-2">
+                                {{ forms[group].errors.nilai }}
+                            </p>
                             <div class="flex justify-end pt-2 sm:col-span-2">
                                 <BaseButton type="submit" :disabled="forms[group].processing" size="lg">
                                     {{ forms[group].processing ? 'Menyimpan...' : 'Simpan Pengaturan' }}

@@ -11,6 +11,7 @@ use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class RiwayatUjianTest extends TestCase
@@ -141,5 +142,90 @@ class RiwayatUjianTest extends TestCase
         $ids = collect($page['props']['sesiUjian']['data'])->pluck('id')->all();
 
         $this->assertSame([$milikSendiri->id], $ids);
+    }
+
+    public function test_riwayat_diurutkan_berdasarkan_waktu_selesai(): void
+    {
+        $peserta = $this->peserta();
+        $ujianResmi = $this->buatUjian('Ujian Urut Riwayat', ModeUjian::OFFICIAL);
+
+        $sesiSelesaiLebihDulu = $this->buatSesiResmi($peserta, $ujianResmi, StatusSesi::SUBMITTED);
+        $sesiSelesaiTerakhir = $this->buatSesiResmi($peserta, $ujianResmi, StatusSesi::SUBMITTED);
+
+        DB::table('sesi_ujian')->where('id', $sesiSelesaiLebihDulu->id)->update([
+            'created_at' => '2026-02-01 08:00:00',
+            'diserahkan_pada' => '2026-03-01 10:00:00',
+        ]);
+        DB::table('sesi_ujian')->where('id', $sesiSelesaiTerakhir->id)->update([
+            'created_at' => '2026-01-01 08:00:00',
+            'diserahkan_pada' => '2026-04-01 10:00:00',
+        ]);
+
+        $this->actingAs($peserta);
+
+        $page = $this->get(route('ujian.riwayat'))->assertOk()->inertiaPage();
+        $ids = collect($page['props']['sesiUjian']['data'])->pluck('id')->all();
+
+        $this->assertSame(
+            [$sesiSelesaiTerakhir->id, $sesiSelesaiLebihDulu->id],
+            $ids,
+        );
+    }
+
+    public function test_riwayat_dapat_dicari_berdasarkan_judul_ujian(): void
+    {
+        $peserta = $this->peserta();
+        $ujianAlpha = $this->buatUjian('Ujian Alpha Riwayat', ModeUjian::OFFICIAL);
+        $ujianBeta = $this->buatUjian('Ujian Beta Riwayat', ModeUjian::OFFICIAL);
+
+        $sesiAlpha = $this->buatSesiResmi($peserta, $ujianAlpha, StatusSesi::SUBMITTED);
+        $this->buatSesiResmi($peserta, $ujianBeta, StatusSesi::SUBMITTED);
+
+        $this->actingAs($peserta);
+
+        $page = $this->get(route('ujian.riwayat', ['q' => 'Alpha']))->assertOk()->inertiaPage();
+        $ids = collect($page['props']['sesiUjian']['data'])->pluck('id')->all();
+
+        $this->assertSame([$sesiAlpha->id], $ids);
+    }
+
+    public function test_riwayat_mendukung_per_page(): void
+    {
+        $peserta = $this->peserta();
+        $ujianResmi = $this->buatUjian('Ujian Pagination Riwayat', ModeUjian::OFFICIAL);
+
+        foreach (range(1, 12) as $index) {
+            $this->buatSesiResmi($peserta, $ujianResmi, StatusSesi::SUBMITTED);
+        }
+
+        $this->actingAs($peserta);
+
+        $page = $this->get(route('ujian.riwayat', ['per_page' => 10]))->assertOk()->inertiaPage();
+
+        $this->assertCount(10, $page['props']['sesiUjian']['data']);
+        $this->assertSame(12, $page['props']['sesiUjian']['total']);
+        $this->assertSame(10, $page['props']['sesiUjian']['per_page']);
+    }
+
+    public function test_riwayat_membawa_status_tinjauan_dan_keterangan(): void
+    {
+        $peserta = $this->peserta();
+        $ujianResmi = $this->buatUjian('Ujian Tinjauan Riwayat', ModeUjian::OFFICIAL);
+        $sesi = $this->buatSesiResmi($peserta, $ujianResmi, StatusSesi::SUBMITTED);
+
+        $sesi->update([
+            'status_tinjauan' => 'dibatalkan',
+            'catatan_tinjauan' => 'Hasil dibatalkan oleh pengawas.',
+            'alasan_penghentian' => 'Pelanggaran berat.',
+        ]);
+
+        $this->actingAs($peserta);
+
+        $page = $this->get(route('ujian.riwayat'))->assertOk()->inertiaPage();
+        $data = collect($page['props']['sesiUjian']['data'])->firstWhere('id', $sesi->id);
+
+        $this->assertSame('dibatalkan', $data['status_tinjauan']);
+        $this->assertSame('Hasil dibatalkan oleh pengawas.', $data['catatan_tinjauan']);
+        $this->assertSame('Pelanggaran berat.', $data['alasan_penghentian']);
     }
 }

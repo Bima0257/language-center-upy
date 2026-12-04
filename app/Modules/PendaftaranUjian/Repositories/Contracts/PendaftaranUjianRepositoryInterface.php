@@ -3,8 +3,10 @@
 namespace App\Modules\PendaftaranUjian\Repositories\Contracts;
 
 use App\Models\PendaftaranUjian;
+use App\Models\SlotUjian;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 
 interface PendaftaranUjianRepositoryInterface
 {
@@ -12,14 +14,30 @@ interface PendaftaranUjianRepositoryInterface
 
     public function temukanUntukPengguna(string $id, string $penggunaId): PendaftaranUjian;
 
+    public function temukanUntukPenggunaUntukUpdate(string $id, string $penggunaId): PendaftaranUjian;
+
     /**
-     * Riwayat pendaftaran yang ditampilkan ke pengguna (tanpa status dibatalkan).
+     * Riwayat pendaftaran yang ditampilkan ke pengguna, termasuk yang dibatalkan.
      *
      * @return Collection<int, PendaftaranUjian>
      */
     public function riwayatUntukPengguna(string $penggunaId): Collection;
 
+    /**
+     * Pendaftaran aktif pengguna yang jadwal ujiannya belum lewat.
+     *
+     * @return Collection<int, PendaftaranUjian>
+     */
+    public function jadwalMendatangUntukPengguna(string $penggunaId, int $batas = 3): Collection;
+
     public function temukanUntukSlotDanPengguna(string $slotUjianId, string $penggunaId): ?PendaftaranUjian;
+
+    public function temukanDenganBuktiPembayaran(string $path): ?PendaftaranUjian;
+
+    /**
+     * @return Collection<int, PendaftaranUjian>
+     */
+    public function retakeUntukSesi(string $sesiUjianId): Collection;
 
     public function temukanUntukUpdate(string $id): PendaftaranUjian;
 
@@ -37,13 +55,48 @@ interface PendaftaranUjianRepositoryInterface
      */
     public function ringkasanStatusPerUjian(array $filters, int $perPage = 15): LengthAwarePaginator;
 
+    /**
+     * @return Collection<int, PendaftaranUjian>
+     */
+    public function pendingUntukUjian(string $ujianId): Collection;
+
+    public function hitungPending(): int;
+
+    /**
+     * @return array<string, int>
+     */
+    public function hitungPerBulan(int $bulan = 6): array;
+
+    /**
+     * @return SupportCollection<int, array{id: string, kode: string, nama: string, jumlahUjian: int}>
+     */
+    public function ringkasanPesertaPerProgramTes(): SupportCollection;
+
     public function hitungDisetujui(string $slotUjianId): int;
+
+    public function hitungPendaftaranAktif(string $slotUjianId, ?string $kecualiId = null): int;
+
+    public function memilikiAktifUntukUjian(string $penggunaId, string $ujianId, ?string $kecualiId = null): bool;
+
+    public function memilikiNoShowUntukUjian(string $penggunaId, string $ujianId): bool;
+
+    public function temukanBentrokJadwal(string $penggunaId, SlotUjian $slotUjian, ?string $kecualiId = null): ?PendaftaranUjian;
+
+    /**
+     * @return Collection<int, PendaftaranUjian>
+     */
+    public function kandidatNoShow(int $batas = 200): Collection;
+
+    /**
+     * @return Collection<int, PendaftaranUjian>
+     */
+    public function kandidatPendingLewatSlot(int $batas = 200): Collection;
 
     public function memilikiUntukPeriodeUjian(string $periodeUjianId): bool;
 
     /**
      * @param  array<int, string>  $slotUjianIds
-     * @return array<string, array{jumlahPendaftaran: int, pendingCount: int, approvedCount: int, rejectedCount: int, cancelledCount: int}>
+     * @return array<string, array{jumlahPendaftaran: int, pendingCount: int, approvedCount: int, rejectedCount: int, cancelledCount: int, expiredCount: int}>
      */
     public function ringkasanStatusPerSlot(array $slotUjianIds): array;
 

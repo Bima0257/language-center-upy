@@ -31,6 +31,25 @@ class PerbaruiSandiTest extends TestCase
         $this->assertTrue(Hash::check('NewPassword123!', $pengguna->refresh()->password));
     }
 
+    public function test_current_password_is_required_to_update_password(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this
+            ->actingAs($pengguna)
+            ->from('/profile')
+            ->put('/password', [
+                'password' => 'NewPassword123!',
+                'password_confirmation' => 'NewPassword123!',
+            ]);
+
+        $response
+            ->assertSessionHasErrors('current_password')
+            ->assertRedirect('/profile');
+
+        $this->assertTrue(Hash::check('password', $pengguna->refresh()->password));
+    }
+
     public function test_correct_password_must_be_provided_to_update_password(): void
     {
         $pengguna = Pengguna::factory()->create();
@@ -47,5 +66,47 @@ class PerbaruiSandiTest extends TestCase
         $response
             ->assertSessionHasErrors('current_password')
             ->assertRedirect('/profile');
+
+        $this->assertTrue(Hash::check('password', $pengguna->refresh()->password));
+    }
+
+    public function test_new_password_must_meet_registration_password_rules(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this
+            ->actingAs($pengguna)
+            ->from('/profile')
+            ->put('/password', [
+                'current_password' => 'password',
+                'password' => 'weakpass',
+                'password_confirmation' => 'weakpass',
+            ]);
+
+        $response
+            ->assertSessionHasErrors('password')
+            ->assertRedirect('/profile');
+
+        $this->assertTrue(Hash::check('password', $pengguna->refresh()->password));
+    }
+
+    public function test_password_confirmation_must_match(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this
+            ->actingAs($pengguna)
+            ->from('/profile')
+            ->put('/password', [
+                'current_password' => 'password',
+                'password' => 'NewPassword123!',
+                'password_confirmation' => 'NewPassword124!',
+            ]);
+
+        $response
+            ->assertSessionHasErrors('password')
+            ->assertRedirect('/profile');
+
+        $this->assertTrue(Hash::check('password', $pengguna->refresh()->password));
     }
 }

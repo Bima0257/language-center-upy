@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,11 +27,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $part_ujian_aktif_id
  * @property string|null $skema_penilaian_id
  * @property array<string, mixed>|null $snapshot_penilaian
+ * @property array<string, mixed>|null $snapshot_identitas
  * @property Carbon|null $keaktifan_terakhir_pada
  * @property string|null $status_tinjauan
  * @property string|null $catatan_tinjauan
  * @property string|null $peninjau_id
  * @property Carbon|null $ditinjau_pada
+ * @property Carbon|null $sertifikat_gagal_pada
+ * @property string|null $sertifikat_error
  * @property string|null $skor_membaca
  * @property string|null $skor_menyimak
  * @property string|null $skor_berbicara
@@ -60,13 +64,15 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, CatatanPelanggaran> $catatanPelanggaran
  * @property-read Collection<int, HasilPenilaian> $hasilPenilaian
  * @property-read Collection<int, SesiPartUjian> $sesiPartUjian
+ * @property-read Collection<int, PendaftaranUjian> $pendaftaranRetake
+ * @property-read Sertifikat|null $sertifikat
  */
 #[Fillable([
     'slot_ujian_id', 'ujian_id', 'pengguna_id', 'status', 'dimulai_pada', 'diserahkan_pada',
     'dihentikan_pada', 'alasan_penghentian', 'part_ujian_aktif_id',
-    'skema_penilaian_id', 'snapshot_penilaian',
+    'skema_penilaian_id', 'snapshot_penilaian', 'snapshot_identitas',
     'keaktifan_terakhir_pada', 'status_tinjauan', 'catatan_tinjauan',
-    'peninjau_id', 'ditinjau_pada', 'skor_membaca', 'skor_menyimak',
+    'peninjau_id', 'ditinjau_pada', 'sertifikat_gagal_pada', 'sertifikat_error', 'skor_membaca', 'skor_menyimak',
     'skor_berbicara', 'skor_menulis', 'skor_total', 'skor_total_maksimum',
     'lulus', 'tingkat_cefr', 'label_tingkat', 'deskripsi_tingkat', 'ditandai',
     'alasan_penandaan', 'jumlah_pelanggaran', 'jenis_perangkat',
@@ -87,6 +93,7 @@ class SesiUjian extends Model
             'dihentikan_pada' => 'datetime',
             'keaktifan_terakhir_pada' => 'datetime',
             'ditinjau_pada' => 'datetime',
+            'sertifikat_gagal_pada' => 'datetime',
             'ditandai' => 'boolean',
             'jumlah_pelanggaran' => 'integer',
             'swafoto_diambil_pada' => 'datetime',
@@ -97,6 +104,7 @@ class SesiUjian extends Model
             'skor_total' => 'decimal:1',
             'skor_total_maksimum' => 'decimal:1',
             'snapshot_penilaian' => 'array',
+            'snapshot_identitas' => 'array',
             'lulus' => 'boolean',
         ];
     }
@@ -126,6 +134,11 @@ class SesiUjian extends Model
         return $this->belongsTo(SkemaPenilaian::class, 'skema_penilaian_id', 'id');
     }
 
+    public function sertifikat(): HasOne
+    {
+        return $this->hasOne(Sertifikat::class, 'sesi_ujian_id', 'id');
+    }
+
     public function peninjau(): BelongsTo
     {
         return $this->belongsTo(Pengguna::class, 'peninjau_id', 'id');
@@ -149,6 +162,16 @@ class SesiUjian extends Model
     public function sesiPartUjian(): HasMany
     {
         return $this->hasMany(SesiPartUjian::class, 'sesi_ujian_id', 'id')->orderBy('dimulai_pada');
+    }
+
+    public function pendaftaranRetake(): HasMany
+    {
+        return $this->hasMany(PendaftaranUjian::class, 'retake_dari_sesi_id', 'id');
+    }
+
+    public function hasilDibatalkan(): bool
+    {
+        return in_array($this->status_tinjauan, ['ujian_ulang', 'dibatalkan'], true);
     }
 
     public function batasPelanggaranMaksimum(): int

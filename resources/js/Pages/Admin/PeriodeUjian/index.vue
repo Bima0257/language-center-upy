@@ -11,6 +11,7 @@ import FormPeriodeUjianModal from '@/Pages/Admin/PeriodeUjian/Components/FormPer
 import { IconEdit, IconEye, IconTrash } from '@tabler/icons-vue'
 import { computed, h, ref } from 'vue'
 import { useConfirm } from '@/Composables/useConfirm'
+import { toDateInput } from '@/utils/tanggal'
 
 const confirm = useConfirm()
 
@@ -204,8 +205,8 @@ function openEditPeriod(period) {
     editForm.reset()
     editForm.clearErrors()
     editForm.judul = period.judul || ''
-    editForm.tanggal_mulai = period.tanggal_mulai?.substring(0, 10) || ''
-    editForm.tanggal_selesai = period.tanggal_selesai?.substring(0, 10) || ''
+    editForm.tanggal_mulai = toDateInput(period.tanggal_mulai)
+    editForm.tanggal_selesai = toDateInput(period.tanggal_selesai)
     editForm.aktif = !!period.aktif
     showPeriodModal.value = true
 }

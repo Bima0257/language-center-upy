@@ -51,7 +51,14 @@ interface UjianRepositoryInterface
     /**
      * @return Collection<int, Ujian>
      */
+    public function semuaDenganProgramTes(): Collection;
+
+    /**
+     * @return Collection<int, Ujian>
+     */
     public function semuaTryoutTersedia(?string $programStudiId = null): Collection;
+
+    public function adalahTryoutTersediaUntuk(Ujian $ujian, ?string $programStudiId = null): bool;
 
     /**
      * @return Collection<int, Ujian>

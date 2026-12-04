@@ -9,7 +9,7 @@ defineProps({
 const steps = [
     { label: 'Buat Akun', icon: IconCircleCheck },
     { label: 'Verifikasi Email', icon: IconCircleCheck },
-    { label: 'Verifikasi Identitas', icon: IconCircleDot },
+    { label: 'Lengkapi Identitas', icon: IconCircleDot },
 ];
 </script>
 

@@ -9,16 +9,19 @@ use App\Models\BankSoal;
 use App\Models\InterpretasiSkor;
 use App\Models\Jawaban;
 use App\Models\PartUjian;
+use App\Models\Pengaturan;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
 use App\Models\Section;
+use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Models\SkemaPenilaian;
 use App\Models\SlotUjian;
 use App\Models\Soal;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PenilaianUjianTest extends TestCase
@@ -35,7 +38,7 @@ class PenilaianUjianTest extends TestCase
     /**
      * @return array{pengguna: Pengguna, sesi: SesiUjian, soal: array<int, Soal>}
      */
-    private function buatSesi(bool $buatAturan = true): array
+    private function buatSesi(bool $buatAturan = true, ModeUjian $mode = ModeUjian::OFFICIAL): array
     {
         $pengguna = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $programTes = ProgramTes::create([
@@ -59,7 +62,7 @@ class PenilaianUjianTest extends TestCase
         $ujian = Ujian::create([
             'program_tes_id' => $programTes->id,
             'judul' => 'Ujian Penilaian Dinamis',
-            'mode' => ModeUjian::OFFICIAL->value,
+            'mode' => $mode->value,
             'durasi_menit' => 60,
             'aktif' => true,
         ]);
@@ -179,7 +182,7 @@ class PenilaianUjianTest extends TestCase
         $response = $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan");
 
-        $response->assertRedirect(route('dasbor'));
+        $response->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $sesi = $dataUjian['sesi']->fresh();
         $this->assertSame(StatusSesi::SUBMITTED, $sesi->status);
@@ -202,6 +205,179 @@ class PenilaianUjianTest extends TestCase
             'jumlah_soal' => 2,
             'skor_skala' => 55,
         ]);
+    }
+
+    private function submitLulus(array $dataUjian): Sertifikat
+    {
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
+
+        return Sertifikat::where('sesi_ujian_id', $dataUjian['sesi']->id)->firstOrFail();
+    }
+
+    public function test_sertifikat_diterbitkan_otomatis_untuk_ujian_resmi_lulus(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        Pengaturan::atur('certificate_validity_days', '30');
+        Pengaturan::atur('certificate_number_format', '{nomor}/UJI/{tahun}');
+
+        $sertifikat = $this->submitLulus($dataUjian);
+
+        $this->assertMatchesRegularExpression(
+            '/^\d{4}\/UJI\/'.now()->format('Y').'$/',
+            $sertifikat->nomor_sertifikat,
+        );
+        $this->assertSame(64, strlen($sertifikat->verifikasi_token));
+        $this->assertSame(
+            $sertifikat->diterbitkan_pada->copy()->addDays(30)->toDateString(),
+            $sertifikat->berlaku_hingga->toDateString(),
+        );
+    }
+
+    public function test_sertifikat_tidak_diterbitkan_jika_tidak_lulus(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
+
+        $this->assertDatabaseMissing('sertifikat', [
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+        ]);
+    }
+
+    public function test_submit_ulang_tidak_menerbitkan_sertifikat_ganda(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $sertifikat = $this->submitLulus($dataUjian);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('dasbor'));
+
+        $this->assertSame(
+            1,
+            Sertifikat::where('sesi_ujian_id', $dataUjian['sesi']->id)->count(),
+        );
+        $this->assertSame(
+            $sertifikat->nomor_sertifikat,
+            $sertifikat->fresh()->nomor_sertifikat,
+        );
+    }
+
+    public function test_format_nomor_tidak_valid_tidak_menggagalkan_submit(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        Pengaturan::atur('certificate_number_format', '{nomor}');
+
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('sesi_ujian', [
+            'id' => $dataUjian['sesi']->id,
+            'status' => StatusSesi::SUBMITTED->value,
+        ]);
+        $this->assertDatabaseMissing('sertifikat', [
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+        ]);
+
+        $sesi = $dataUjian['sesi']->fresh();
+        $this->assertNotNull($sesi->sertifikat_gagal_pada);
+        $this->assertSame(
+            'Format nomor sertifikat wajib memakai placeholder {nomor} dan {tahun}.',
+            $sesi->sertifikat_error,
+        );
+    }
+
+    public function test_sertifikat_tidak_diterbitkan_untuk_tryout(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $dataUjian['sesi']->load('slotUjian.periodeUjian.ujian');
+        $dataUjian['sesi']->slotUjian->periodeUjian->ujian->update([
+            'mode' => ModeUjian::TRYOUT->value,
+        ]);
+
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
+
+        $this->assertDatabaseMissing('sertifikat', [
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+        ]);
+    }
+
+    public function test_halaman_verifikasi_sertifikat_menampilkan_status_berlaku(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $sertifikat = $this->submitLulus($dataUjian);
+
+        $this->get(route('sertifikat.verifikasi', $sertifikat->verifikasi_token))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Sertifikat/Verifikasi/index')
+                ->where('sertifikat.aktif', true));
+
+        $sertifikat->update(['berlaku_hingga' => now()->subDay()->toDateString()]);
+
+        $this->get(route('sertifikat.verifikasi', $sertifikat->verifikasi_token))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Sertifikat/Verifikasi/index')
+                ->where('sertifikat.aktif', false));
+
+        $this->get(route('sertifikat.verifikasi', 'token-tidak-valid'))
+            ->assertNotFound();
+    }
+
+    public function test_peserta_dapat_membuka_sertifikat_miliknya_dan_tidak_bisa_milik_lain(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $sertifikat = $this->submitLulus($dataUjian);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->get(route('ujian.sertifikat.detail', $sertifikat->id))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Ujian/Sertifikat/Detail')
+                ->where('sertifikat.certificateNo', $sertifikat->nomor_sertifikat)
+                ->where('sertifikat.verificationToken', $sertifikat->verifikasi_token)
+                ->where(
+                    'sertifikat.qrDataUri',
+                    fn (string $qrDataUri): bool => str_starts_with(
+                        $qrDataUri,
+                        'data:image/svg+xml;base64,',
+                    ),
+                ));
+
+        $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+
+        $this->actingAs($pesertaLain)
+            ->get(route('ujian.sertifikat.detail', $sertifikat->id))
+            ->assertNotFound();
     }
 
     public function test_submit_menolak_jika_aturan_section_belum_dikonfigurasi(): void
@@ -250,5 +426,96 @@ class PenilaianUjianTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('soal_id');
+    }
+
+    public function test_halaman_hasil_menampilkan_ringkasan_dan_sertifikat(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $sertifikat = $this->submitLulus($dataUjian);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Ujian/Hasil/index')
+                ->where('sesi.status', 'submitted')
+                ->where('ujian.mode', 'official')
+                ->where('skor.lulus', true)
+                ->where('skor.total', 55)
+                ->where('skor.tingkat_cefr', 'A2')
+                ->where('sertifikat.nomor_sertifikat', $sertifikat->nomor_sertifikat)
+                ->has('sections', 1)
+                ->has('review', 2)
+                ->where('review.0.nomor', 1)
+                ->where('review.0.jawaban_peserta', 'A')
+                ->where('review.0.benar', true)
+                ->where('review.1.nomor', 2)
+                ->where('review.1.jawaban_peserta', null)
+                ->where('review.1.benar', false)
+                ->where('ujian.tampilkan_kunci', false)
+                ->missing('review.0.kunci_jawaban'));
+    }
+
+    public function test_halaman_hasil_tryout_menampilkan_kunci_jawaban(): void
+    {
+        $dataUjian = $this->buatSesi(mode: ModeUjian::TRYOUT);
+
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Ujian/Hasil/index')
+                ->where('ujian.mode', 'tryout')
+                ->where('ujian.tampilkan_kunci', true)
+                ->where('review.0.kunci_jawaban', 'A')
+                ->where('review.1.kunci_jawaban', 'A'));
+    }
+
+    public function test_halaman_hasil_menampilkan_status_tidak_lulus_tanpa_sertifikat(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Ujian/Hasil/index')
+                ->where('skor.lulus', false)
+                ->where('sertifikat', null));
+    }
+
+    public function test_halaman_hasil_tidak_dapat_dibuka_peserta_lain(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $this->submitLulus($dataUjian);
+
+        $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+
+        $this->actingAs($pesertaLain)
+            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertNotFound();
+    }
+
+    public function test_halaman_hasil_mengarahkan_kembali_jika_ujian_belum_diserahkan(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertRedirect(route('ujian.kerjakan', $dataUjian['sesi']->id));
     }
 }

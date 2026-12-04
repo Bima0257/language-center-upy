@@ -1,5 +1,6 @@
 <script setup>
 import AudioPlayer from "@/Components/Ujian/AudioPlayer.vue";
+import RichTextViewer from "@/Components/Shared/RichTextViewer.vue";
 import { useMediaLoad } from "@/Composables/useMediaLoad";
 
 const props = defineProps({
@@ -9,6 +10,12 @@ const props = defineProps({
 });
 
 const imageLoading = useMediaLoad(() => props.imageSrc);
+
+function stripHtml(html) {
+    const div = document.createElement("div");
+    div.innerHTML = html || "";
+    return div.textContent || "";
+}
 </script>
 
 <template>
@@ -18,10 +25,19 @@ const imageLoading = useMediaLoad(() => props.imageSrc);
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-hide p-3 sm:p-4 lg:p-4">
             <div class="mx-auto w-full max-w-3xl">
                 <div class="mb-3">
+                    <RichTextViewer
+                        v-if="materiSoal?.judul"
+                        :content="materiSoal.judul"
+                        variant="title"
+                        role="heading"
+                        aria-level="1"
+                        class="text-lg font-bold leading-[1.2] tracking-[-0.025em] sm:text-xl"
+                    />
                     <h1
+                        v-else
                         class="text-lg font-bold leading-[1.2] tracking-[-0.025em] text-text-heading sm:text-xl"
                     >
-                        {{ materiSoal?.judul || "Audio" }}
+                        Audio
                     </h1>
                 </div>
                 <p class="mb-2 text-xs text-text-muted">
@@ -39,7 +55,7 @@ const imageLoading = useMediaLoad(() => props.imageSrc);
                         >
                             <img
                                 :src="imageSrc"
-                                :alt="materiSoal?.judul || 'Gambar materi audio'"
+                                :alt="stripHtml(materiSoal?.judul) || 'Gambar materi audio'"
                                 class="absolute inset-0 h-full w-full rounded-md object-contain"
                                 @load="imageLoading.onLoad()"
                                 @error="imageLoading.onError()"

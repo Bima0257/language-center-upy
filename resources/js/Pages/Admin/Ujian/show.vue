@@ -244,6 +244,8 @@ watch(partTabs, (tabs) => {
     <Head :title="ujian.judul" />
     <TataLetakDasbor
         :title="ujian.judul"
+        :back-href="route('admin.ujian.daftar')"
+        back-label="Daftar Ujian"
     >
         <template #header-actions>
             <BaseButton

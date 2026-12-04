@@ -1,15 +1,265 @@
 <script setup>
 import { Head, router } from '@inertiajs/vue3';
+import { computed, h, onMounted, onUnmounted, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
-import KartuSesiBerlangsung from '@/Pages/Pengawas/Dasbor/Components/KartuSesiBerlangsung.vue';
-import DaftarSesiDitandai from '@/Pages/Pengawas/Dasbor/Components/DaftarSesiDitandai.vue';
-import { IconRefresh } from '@tabler/icons-vue';
-import { onMounted, onUnmounted } from 'vue';
+import AppDataTable from '@/Components/Ui/AppDataTable.vue';
+import AppTabs from '@/Components/Ui/AppTabs.vue';
+import BaseBadge from '@/Components/Base/BaseBadge.vue';
+import BaseButton from '@/Components/Base/BaseButton.vue';
+import { jenisPesertaIdentitasLabel } from '@/constants/jenisPeserta';
+import { IconEye, IconRefresh } from '@tabler/icons-vue';
 
-defineProps({
+const props = defineProps({
     sesiAktif: { type: Array, default: () => [] },
     sesiDitandai: { type: Array, default: () => [] },
 });
+
+const halamanDitandai = typeof window !== 'undefined'
+    && window.location.pathname.replace(/\/+$/, '').endsWith('/pengawas/ditandai');
+
+const activeTab = ref(halamanDitandai ? 'ditandai' : 'aktif');
+const tabs = computed(() => [
+    { value: 'aktif', label: `Sesi Aktif (${props.sesiAktif.length})` },
+    { value: 'ditandai', label: `Perlu Tinjauan (${props.sesiDitandai.length})` },
+]);
+
+const tableData = computed(() => (
+    activeTab.value === 'aktif' ? props.sesiAktif : props.sesiDitandai
+));
+
+const tableTitle = computed(() => (
+    activeTab.value === 'aktif' ? 'Sesi Aktif' : 'Perlu Tinjauan'
+));
+
+const tableKey = computed(() => `pengawas-monitoring-${activeTab.value}`);
+
+const emptyMessage = computed(() => (
+    activeTab.value === 'aktif'
+        ? 'Tidak ada sesi ujian aktif.'
+        : 'Semua sesi dalam keadaan baik.'
+));
+
+const searchPlaceholder = computed(() => (
+    activeTab.value === 'aktif'
+        ? 'Cari peserta atau ujian...'
+        : 'Cari peserta atau alasan tinjauan...'
+));
+
+function formatJam(value) {
+    if (!value) return '-';
+
+    return new Date(value).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
+
+function formatDurasi(startedAt) {
+    if (!startedAt) return '-';
+
+    const totalMenit = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 60000));
+
+    if (totalMenit < 1) return '<1m';
+
+    const hari = Math.floor(totalMenit / 1440);
+    const jam = Math.floor((totalMenit % 1440) / 60);
+    const menit = totalMenit % 60;
+
+    if (hari > 0) return `${hari} hari ${jam}j ${menit}m`;
+    if (jam > 0) return `${jam}j ${menit}m`;
+
+    return `${menit}m`;
+}
+
+function durasiUjian(sesiUjian) {
+    return Number(
+        sesiUjian.ujian?.durasi_menit
+        ?? sesiUjian.slot_ujian?.periode_ujian?.ujian?.durasi_menit
+        ?? 0,
+    );
+}
+
+function melebihiDurasi(sesiUjian) {
+    const batas = durasiUjian(sesiUjian);
+
+    if (batas <= 0 || !sesiUjian.dimulai_pada) return false;
+
+    const menit = Math.max(0, Math.floor((Date.now() - new Date(sesiUjian.dimulai_pada).getTime()) / 60000));
+
+    return menit > batas;
+}
+
+function durasiCell(sesiUjian) {
+    return h('div', { class: 'whitespace-nowrap' }, [
+        h('p', { class: 'text-body-md font-medium text-text-heading' }, formatDurasi(sesiUjian.dimulai_pada)),
+        ...(melebihiDurasi(sesiUjian)
+            ? [h('p', { class: 'text-label-md text-warning' }, 'Melebihi durasi')]
+            : []),
+    ]);
+}
+
+function judulUjian(sesiUjian) {
+    return sesiUjian.ujian?.judul
+        || sesiUjian.slot_ujian?.periode_ujian?.ujian?.judul
+        || '-';
+}
+
+function identitasPeserta(pengguna) {
+    const profil = pengguna?.profil_peserta;
+
+    if (!profil) return 'Identitas: -';
+
+    const label = jenisPesertaIdentitasLabel[profil.jenis_peserta] || 'Identitas';
+
+    return `${label}: ${profil.nomor_identitas || '-'}`;
+}
+
+function jumlahTerjawab(sesiUjian) {
+    return sesiUjian.jawaban_count ?? sesiUjian.jawaban?.length ?? 0;
+}
+
+function pelanggaranVariant(sesiUjian) {
+    const jumlah = Number(sesiUjian.jumlah_pelanggaran || 0);
+    const batas = Number(sesiUjian.batas_pelanggaran || 3);
+
+    if (jumlah >= batas) return 'danger';
+    if (jumlah > 0) return 'warning';
+
+    return 'neutral';
+}
+
+function pelanggaranLabel(sesiUjian) {
+    const jumlah = Number(sesiUjian.jumlah_pelanggaran || 0);
+    const batas = sesiUjian.batas_pelanggaran;
+
+    return batas ? `${jumlah}/${batas}` : String(jumlah);
+}
+
+function aksiDetail(sesiUjian, title = 'Lihat detail sesi') {
+    return h(
+        BaseButton,
+        {
+            href: route('pengawas.sesi.detail', sesiUjian.id),
+            variant: 'secondary',
+            iconOnly: true,
+            title,
+            'aria-label': title,
+        },
+        () => h(IconEye, { size: 16 }),
+    );
+}
+
+const columnsAktif = [
+    {
+        id: 'pengguna',
+        header: 'Peserta',
+        accessorFn: (sesiUjian) => sesiUjian.pengguna?.name || '',
+        cell: (info) => h('div', { class: 'min-w-0' }, [
+            h('p', { class: 'truncate text-body-md font-medium text-text-heading' }, info.row.original.pengguna?.name || '-'),
+            h('p', { class: 'truncate text-label-md text-text-muted' }, identitasPeserta(info.row.original.pengguna)),
+        ]),
+    },
+    {
+        id: 'ujian',
+        header: 'Ujian',
+        accessorFn: (sesiUjian) => judulUjian(sesiUjian),
+        cell: (info) => h('p', { class: 'max-w-xs truncate text-body-md text-text-body' }, judulUjian(info.row.original)),
+    },
+    {
+        accessorKey: 'dimulai_pada',
+        header: 'Mulai',
+        cell: (info) => h('p', { class: 'whitespace-nowrap text-body-md font-medium text-text-heading' }, formatJam(info.getValue())),
+    },
+    {
+        id: 'durasi',
+        header: 'Durasi',
+        accessorFn: (sesiUjian) => sesiUjian.dimulai_pada,
+        cell: (info) => durasiCell(info.row.original),
+    },
+    {
+        accessorKey: 'jumlah_pelanggaran',
+        header: 'Pelanggaran',
+        meta: { align: 'center' },
+        cell: (info) => h(
+            BaseBadge,
+            { variant: pelanggaranVariant(info.row.original) },
+            () => pelanggaranLabel(info.row.original),
+        ),
+    },
+    {
+        id: 'terjawab',
+        header: 'Terjawab',
+        meta: { align: 'center' },
+        cell: (info) => h('span', { class: 'text-body-md tabular-nums text-text-body' }, jumlahTerjawab(info.row.original)),
+    },
+    {
+        id: 'actions',
+        header: 'Aksi',
+        enableSorting: false,
+        meta: { align: 'center' },
+        cell: (info) => aksiDetail(info.row.original),
+    },
+];
+
+const columnsDitandai = [
+    {
+        id: 'pengguna',
+        header: 'Peserta',
+        accessorFn: (sesiUjian) => sesiUjian.pengguna?.name || '',
+        cell: (info) => h('div', { class: 'min-w-0' }, [
+            h('p', { class: 'truncate text-body-md font-medium text-text-heading' }, info.row.original.pengguna?.name || '-'),
+            h('p', { class: 'truncate text-label-md text-text-muted' }, identitasPeserta(info.row.original.pengguna)),
+        ]),
+    },
+    {
+        id: 'ujian',
+        header: 'Ujian',
+        accessorFn: (sesiUjian) => judulUjian(sesiUjian),
+        cell: (info) => h('p', { class: 'max-w-xs truncate text-body-md text-text-body' }, judulUjian(info.row.original)),
+    },
+    {
+        accessorKey: 'alasan_penandaan',
+        header: 'Alasan',
+        cell: (info) => h('p', { class: 'max-w-xs truncate text-body-md text-text-muted' }, info.getValue() || '-'),
+    },
+    {
+        id: 'durasi',
+        header: 'Durasi',
+        accessorFn: (sesiUjian) => sesiUjian.dimulai_pada,
+        cell: (info) => durasiCell(info.row.original),
+    },
+    {
+        accessorKey: 'jumlah_pelanggaran',
+        header: 'Pelanggaran',
+        meta: { align: 'center' },
+        cell: (info) => h(
+            BaseBadge,
+            { variant: pelanggaranVariant(info.row.original) },
+            () => pelanggaranLabel(info.row.original),
+        ),
+    },
+    {
+        id: 'actions',
+        header: 'Aksi',
+        enableSorting: false,
+        meta: { align: 'center' },
+        cell: (info) => h(
+            BaseButton,
+            {
+                href: route('pengawas.sesi.detail', info.row.original.id),
+                variant: 'secondary',
+                iconOnly: true,
+                title: 'Tinjau sesi',
+                'aria-label': 'Tinjau sesi',
+            },
+            () => h(IconEye, { size: 16 }),
+        ),
+    },
+];
+
+const tableColumns = computed(() => (
+    activeTab.value === 'aktif' ? columnsAktif : columnsDitandai
+));
 
 let refreshInterval = null;
 
@@ -29,26 +279,31 @@ function refreshNow() {
 </script>
 
 <template>
-    <Head title="Dasbor Pengawas" />
-    <TataLetakDasbor title="Dasbor Pengawas" subtitle="Pantau sesi ujian yang sedang berjalan">
-        <div class="flex justify-end mb-4">
+    <Head title="Monitoring Ujian" />
+    <TataLetakDasbor
+        title="Monitoring Ujian"
+        subtitle="Pantau sesi ujian yang sedang berjalan dan perlu ditinjau"
+    >
+        <div class="mb-4 flex justify-end">
             <BaseButton variant="secondary" size="xs" @click="refreshNow">
                 <IconRefresh :size="18" /> Segarkan (auto 10 detik)
             </BaseButton>
         </div>
-        <div class="space-y-6">
-            <div>
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-title-lg font-semibold text-text-heading">Sesi Aktif ({{ sesiAktif.length }})</h2>
-                </div>
-                <div v-if="sesiAktif.length === 0" class="bg-surface-white rounded-2xl p-10 text-center shadow-soft border border-outline-variant/30">
-                    <p class="text-text-muted text-body-md">Tidak ada sesi ujian aktif.</p>
-                </div>
-                <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <KartuSesiBerlangsung v-for="sesiUjian in sesiAktif" :key="sesiUjian.id" :sesi-ujian="sesiUjian" />
-                </div>
-            </div>
-            <DaftarSesiDitandai :sesi-ditandai="sesiDitandai" />
-        </div>
+
+        <AppTabs v-model="activeTab" :tabs="tabs" class="relative z-10 pl-3" />
+
+        <AppDataTable
+            :key="activeTab"
+            :table-key="tableKey"
+            :data="tableData"
+            :columns="tableColumns"
+            :title="tableTitle"
+            searchable
+            :search-placeholder="searchPlaceholder"
+            :show-row-number="false"
+            :page-size="10"
+            :page-size-options="[10, 25, 50]"
+            :empty-message="emptyMessage"
+        />
     </TataLetakDasbor>
 </template>

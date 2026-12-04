@@ -1,5 +1,6 @@
 <script setup>
 import BaseTabsChrome from '@/Components/Base/BaseTabsChrome.vue';
+import BaseTabs from '@/Components/Base/BaseTabs.vue';
 import AppIcon from '@/Components/Ui/AppIcon.vue';
 
 const props = defineProps({
@@ -22,8 +23,16 @@ function selectTab(tab) {
 </script>
 
 <template>
+    <BaseTabs
+        v-if="props.variant === 'underline'"
+        :items="props.tabs"
+        :model-value="props.modelValue"
+        variant="underline"
+        @update:model-value="emit('update:modelValue', $event)"
+    />
+
     <BaseTabsChrome
-        v-if="props.variant !== 'preview-pills'"
+        v-else-if="props.variant !== 'preview-pills'"
         :items="props.tabs"
         :model-value="props.modelValue"
         @update:model-value="emit('update:modelValue', $event)"

@@ -1,5 +1,5 @@
 <script setup>
-import { IconCamera, IconCheck } from '@tabler/icons-vue';
+import { IconCamera, IconCheck, IconLoader2, IconX } from '@tabler/icons-vue';
 
 defineProps({
     cameraOk: { type: Boolean, default: false },
@@ -7,32 +7,27 @@ defineProps({
     cameraError: { type: String, default: '' },
     photoPreview: { type: String, default: null },
 });
-
-const emit = defineEmits(['check']);
 </script>
 
 <template>
-    <div class="flex items-center justify-between p-4 bg-surface-container-low rounded-2xl">
-        <div class="flex items-center gap-3">
-            <IconCamera class="text-text-muted" :size="22" stroke="1.5" />
-            <div>
+    <div class="flex h-full flex-col gap-2 rounded-xl bg-surface-container-low p-3">
+        <div class="flex items-start justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+                <IconCamera class="shrink-0 text-text-muted" :size="18" stroke="1.5" />
                 <p class="text-label-md font-medium text-text-heading">Kamera</p>
-                <p class="text-text-muted text-xs">
-                    <template v-if="cameraOk && !photoPreview">Terdeteksi — Siap ambil foto</template>
-                    <template v-else-if="cameraOk && photoPreview">Foto berhasil diambil</template>
-                    <template v-else>Belum dicek</template>
-                </p>
             </div>
+
+            <IconCheck v-if="photoPreview" class="shrink-0 text-success" :size="18" />
+            <IconX v-else-if="cameraError" class="shrink-0 text-error-red" :size="18" />
+            <IconLoader2 v-else-if="cameraChecking" class="shrink-0 animate-spin text-text-muted" :size="18" />
         </div>
-        <BaseButton v-if="!cameraOk" size="sm" :disabled="cameraChecking" @click="emit('check')">
-            {{ cameraChecking ? 'Mengecek...' : 'Cek Kamera' }}
-        </BaseButton>
-        <IconCheck v-else class="text-success" :size="22" />
+
+        <p class="text-xs text-text-muted">
+            <template v-if="cameraError">Kamera bermasalah</template>
+            <template v-else-if="cameraChecking">Memeriksa kamera...</template>
+            <template v-else-if="photoPreview">Foto berhasil diambil</template>
+            <template v-else-if="cameraOk">Kamera aktif — ambil foto</template>
+            <template v-else>Belum dicek</template>
+        </p>
     </div>
-    <p v-if="!cameraOk && !cameraChecking" class="text-text-muted text-xs -mt-2 px-4">
-        Klik "Cek Kamera" lalu izinkan akses kamera pada browser Anda.
-    </p>
-    <p v-if="cameraError" class="text-error-red text-xs -mt-2 px-4">
-        {{ cameraError }}
-    </p>
 </template>

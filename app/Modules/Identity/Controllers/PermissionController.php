@@ -47,6 +47,11 @@ class PermissionController extends Controller
     {
         $result = $this->identity->scanPermissions();
 
+        activity()
+            ->event('scanned')
+            ->withProperties($result)
+            ->log('Permission discan');
+
         return back()->with('success', "Scan selesai: {$result['permissions']} permission dari {$result['routes']} route.");
     }
 
@@ -59,6 +64,15 @@ class PermissionController extends Controller
         }
 
         $count = $this->identity->renameModule($data['current_module'], $data['module']);
+
+        activity()
+            ->event('updated')
+            ->withProperties([
+                'current_module' => $data['current_module'],
+                'module' => $data['module'],
+                'categories_count' => $count,
+            ])
+            ->log('Module permission diperbarui');
 
         return back()->with('success', "{$count} kategori berhasil dipindahkan ke module {$data['module']}.");
     }
@@ -73,6 +87,12 @@ class PermissionController extends Controller
 
         $this->flashCategoryHighlight($permissionCategory, $request);
 
+        activity()
+            ->performedOn($permissionCategory)
+            ->event('updated')
+            ->withProperties(['changed_fields' => array_keys($request->validated())])
+            ->log('Kategori permission diperbarui');
+
         return back()->with('success', 'Kategori permission berhasil diperbarui.');
     }
 
@@ -84,6 +104,12 @@ class PermissionController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
+        activity()
+            ->performedOn($permissionCategory)
+            ->event('updated')
+            ->withProperties(['permission' => $permission->name])
+            ->log('Permission ditambahkan ke kategori');
+
         return back()->with('success', 'Permission berhasil ditambahkan ke kategori.');
     }
 
@@ -91,12 +117,22 @@ class PermissionController extends Controller
     {
         $this->identity->unassignPermission($permission);
 
+        activity()
+            ->performedOn($permission)
+            ->event('updated')
+            ->log('Permission dikembalikan ke uncategorized');
+
         return back()->with('success', 'Permission dikembalikan ke uncategorized.');
     }
 
     public function reset(Permission $permission): RedirectResponse
     {
         $this->identity->resetPermissionCategory($permission);
+
+        activity()
+            ->performedOn($permission)
+            ->event('updated')
+            ->log('Kategori permission direset otomatis');
 
         return back()->with('success', 'Kategori permission berhasil direset otomatis.');
     }

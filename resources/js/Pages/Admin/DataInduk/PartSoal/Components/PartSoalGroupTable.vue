@@ -1,5 +1,5 @@
 <script setup>
-import { IconBook, IconEdit, IconGripVertical, IconLock, IconTrash } from '@tabler/icons-vue';
+import { IconBook, IconEdit, IconEye, IconGripVertical, IconLock, IconTrash } from '@tabler/icons-vue';
 import draggable from 'vuedraggable';
 import { computed, ref } from 'vue';
 
@@ -10,7 +10,7 @@ const props = defineProps({
     attached: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['reorder', 'edit', 'delete']);
+const emit = defineEmits(['reorder', 'detail', 'edit', 'delete']);
 const isEditingOrder = ref(false);
 const hasLockedPart = computed(() =>
     props.group.partSoal.some((part) => part.dipakai_ujian_aktif),
@@ -56,7 +56,7 @@ const hasLockedPart = computed(() =>
                         <th class="text-label-md font-semibold text-text-muted uppercase tracking-wider px-5 py-3">Urutan</th>
                         <th class="text-label-md font-semibold text-text-muted uppercase tracking-wider px-5 py-3">Soal</th>
                         <th class="text-label-md font-semibold text-text-muted uppercase tracking-wider px-5 py-3">Status</th>
-                        <th v-if="canManage" class="text-label-md font-semibold text-text-muted uppercase tracking-wider px-5 py-3">Aksi</th>
+                        <th class="text-label-md font-semibold text-text-muted uppercase tracking-wider px-5 py-3">Aksi</th>
                     </tr>
                 </thead>
                 <draggable
@@ -84,30 +84,44 @@ const hasLockedPart = computed(() =>
                                     {{ element.aktif ? 'Aktif' : 'Nonaktif' }}
                                 </BaseBadge>
                             </td>
-                            <td v-if="canManage" class="px-5 py-3.5">
-                                <div v-if="element.dipakai_ujian_aktif" class="flex items-center gap-1.5 text-label-md text-warning">
-                                    <IconLock :size="16" />
-                                    <span>Dikunci ujian aktif</span>
-                                </div>
-                                <div v-else class="flex items-center gap-1">
+                            <td class="px-5 py-3.5">
+                                <div class="flex items-center gap-1">
                                     <BaseButton
                                         variant="secondary"
                                         icon-only
-                                        title="Ubah"
-                                        aria-label="Ubah"
-                                        @click="emit('edit', element)"
+                                        title="Detail"
+                                        aria-label="Lihat detail part soal"
+                                        @click="emit('detail', element)"
                                     >
-                                        <IconEdit :size="16" />
+                                        <IconEye :size="16" />
                                     </BaseButton>
-                                    <BaseButton
-                                        variant="danger"
-                                        icon-only
-                                        title="Hapus"
-                                        aria-label="Hapus"
-                                        @click="emit('delete', element)"
-                                    >
-                                        <IconTrash :size="16" />
-                                    </BaseButton>
+
+                                    <template v-if="canManage">
+                                        <div v-if="element.dipakai_ujian_aktif" class="flex items-center gap-1.5 text-label-md text-warning">
+                                            <IconLock :size="16" />
+                                            <span>Dikunci ujian aktif</span>
+                                        </div>
+                                        <template v-else>
+                                            <BaseButton
+                                                variant="secondary"
+                                                icon-only
+                                                title="Ubah"
+                                                aria-label="Ubah"
+                                                @click="emit('edit', element)"
+                                            >
+                                                <IconEdit :size="16" />
+                                            </BaseButton>
+                                            <BaseButton
+                                                variant="danger"
+                                                icon-only
+                                                title="Hapus"
+                                                aria-label="Hapus"
+                                                @click="emit('delete', element)"
+                                            >
+                                                <IconTrash :size="16" />
+                                            </BaseButton>
+                                        </template>
+                                    </template>
                                 </div>
                             </td>
                         </tr>

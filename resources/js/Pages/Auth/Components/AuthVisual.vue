@@ -16,11 +16,9 @@ import { IconLanguage } from '@tabler/icons-vue';
         </div>
 
         <div class="relative flex h-full flex-col items-center justify-center gap-4">
-            <span
-                class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container shadow-standard"
-            >
+            <BaseIconBadge :size="56" class="shadow-standard">
                 <IconLanguage :size="28" stroke="1.75" />
-            </span>
+            </BaseIconBadge>
             <div class="flex w-32 flex-col items-center gap-2">
                 <div class="h-1.5 w-full overflow-hidden rounded-full bg-track-neutral">
                     <div class="h-full w-[85%] rounded-full bg-primary"></div>

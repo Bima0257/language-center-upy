@@ -3,6 +3,8 @@
 namespace App\Modules\Pengawasan\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pengawasan\HentikanSesiRequest;
+use App\Http\Requests\Pengawasan\KoreksiTinjauanRequest;
 use App\Models\SesiUjian;
 use App\Modules\Keamanan\Actions\HentikanSesi;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
@@ -33,32 +35,30 @@ class PengawasanController extends Controller
 
     public function tampilkanSesi(SesiUjian $sesiUjian): Response
     {
-        $sesi = $this->sesiRepo->temukanDenganJawaban($sesiUjian->id);
+        $sesi = $this->sesiRepo->findOrFail($sesiUjian->id);
+
+        $sesi->loadMissing([
+            'pengguna.profilPeserta',
+            'catatanPelanggaran',
+            'ujian.programTes',
+            'slotUjian.periodeUjian.ujian.programTes',
+            'peninjau:id,name',
+            'hasilPenilaian.section',
+        ]);
+        $sesi->setAttribute('batas_pelanggaran', $sesi->batasPelanggaranMaksimum());
 
         return Inertia::render('Pengawas/TinjauanSesi/index', [
-            'sesiUjian' => $sesi->loadMissing([
-                'pengguna.profilPeserta',
-                'catatanPelanggaran',
-                'ujian',
-                'slotUjian.periodeUjian.ujian',
-                'jawaban.soal',
-            ]),
+            'sesiUjian' => $sesi,
         ]);
     }
 
-    public function pelanggaran(SesiUjian $sesiUjian): Response
+    public function hentikan(HentikanSesiRequest $request, SesiUjian $sesiUjian): RedirectResponse
     {
-        return Inertia::render('Pengawas/TinjauanSesi/index', [
-            'sesiUjian' => $sesiUjian->load(['pengguna.profilPeserta', 'catatanPelanggaran']),
-        ]);
-    }
-
-    public function hentikan(Request $request, SesiUjian $sesiUjian): RedirectResponse
-    {
-        $this->hentikanSesi->execute(
-            $sesiUjian->id,
-            $request->input('alasan', 'Dihentikan oleh pengawas.'),
-        );
+        try {
+            $this->hentikanSesi->execute($sesiUjian->id, $request->validated('alasan'));
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('success', 'Sesi ujian dihentikan.');
     }
@@ -77,6 +77,19 @@ class PengawasanController extends Controller
         ));
 
         return back()->with('success', 'Keputusan tinjauan disimpan.');
+    }
+
+    public function koreksi(KoreksiTinjauanRequest $request, SesiUjian $sesiUjian): RedirectResponse
+    {
+        $tervalidasi = $request->validated();
+
+        $this->tinjauSesi->execute($sesiUjian->id, new DataKeputusanTinjauan(
+            status: $tervalidasi['status_tinjauan'],
+            catatan: $tervalidasi['catatan_koreksi'],
+            peninjauId: auth()->id(),
+        ), koreksi: true);
+
+        return back()->with('success', 'Koreksi keputusan tinjauan disimpan.');
     }
 
     public function sesiDitandai(): Response

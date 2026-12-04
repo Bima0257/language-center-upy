@@ -1,5 +1,5 @@
 <script setup>
-import { IconFileDescription } from "@tabler/icons-vue";
+import { IconAlertTriangle, IconCategory, IconCheck, IconFileDescription } from "@tabler/icons-vue";
 import EmptyState from "@/Components/Shared/EmptyState.vue";
 import StatusBadge from "@/Components/Shared/StatusBadge.vue";
 import PreviewCard from "@/Pages/Admin/Komponen/Components/KartuPratinjau.vue";
@@ -49,6 +49,27 @@ defineProps({
         </PreviewCard>
 
         <PreviewCard
+            v-if="isVisible('BaseCountBadge')"
+            name="BaseCountBadge"
+            scope="Global"
+            :description="componentMeta.BaseCountBadge.description"
+            :path="componentMeta.BaseCountBadge.path"
+        >
+            <div class="flex flex-wrap items-center gap-3">
+                <BaseButton variant="success" size="sm">
+                    Setujui semua
+                    <BaseCountBadge :count="18" tone="success" />
+                </BaseButton>
+                <BaseButton variant="secondary" size="sm">
+                    Filter
+                    <BaseCountBadge :count="3" tone="brand" />
+                </BaseButton>
+                <BaseCountBadge :count="8" tone="soft" />
+                <BaseCountBadge :count="120" tone="brand" />
+            </div>
+        </PreviewCard>
+
+        <PreviewCard
             v-if="isVisible('BaseAvatar')"
             name="BaseAvatar"
             scope="Global"
@@ -64,6 +85,34 @@ defineProps({
                     :size="64"
                     class="border-2 border-outline-variant"
                 />
+            </div>
+        </PreviewCard>
+
+        <PreviewCard
+            v-if="isVisible('BaseIconBadge')"
+            name="BaseIconBadge"
+            scope="Global"
+            :description="componentMeta.BaseIconBadge.description"
+            :path="componentMeta.BaseIconBadge.path"
+        >
+            <div class="flex flex-wrap items-center gap-3">
+                <BaseIconBadge :size="40">
+                    <IconCategory :size="20" />
+                </BaseIconBadge>
+                <BaseIconBadge :size="48">
+                    <IconFileDescription :size="24" />
+                </BaseIconBadge>
+                <BaseIconBadge :size="32" variant="warning">
+                    <IconAlertTriangle :size="16" />
+                </BaseIconBadge>
+                <BaseIconBadge :size="32" variant="solid">
+                    <IconCheck :size="16" />
+                </BaseIconBadge>
+                <div class="rounded-xl bg-primary-container p-3">
+                    <BaseIconBadge :size="32" variant="on-primary">
+                        <IconCheck :size="16" />
+                    </BaseIconBadge>
+                </div>
             </div>
         </PreviewCard>
 

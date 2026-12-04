@@ -1,7 +1,7 @@
 <script setup>
 import { computed, h } from 'vue';
-import { IconEdit, IconEye, IconTrash } from '@tabler/icons-vue';
-import BaseButton from '@/Components/Base/BaseButton.vue';
+import { IconBooks, IconEdit, IconEye, IconTrash } from '@tabler/icons-vue';
+import BaseActionMenu from '@/Components/Base/BaseActionMenu.vue';
 import BaseTambahData from '@/Components/Base/BaseTambahData.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 
@@ -11,7 +11,7 @@ const props = defineProps({
     tableKey: { type: String, default: 'admin-bank-soal' },
 });
 
-const emit = defineEmits(['create', 'detail', 'edit', 'delete']);
+const emit = defineEmits(['create', 'detail', 'edit', 'delete', 'kelola-soal']);
 
 const tableColumns = computed(() => [
     ...props.columns,
@@ -22,45 +22,66 @@ const tableColumns = computed(() => [
         cell: info => {
             const row = info.row.original;
             const editDisabled = row.part_ujian_count > 0;
-            const deleteDisabled = row.soal_count > 0 || row.part_ujian_count > 0;
+            const deleteDisabled = row.soal_count > 0
+                || row.part_soal_count > 0
+                || row.materi_soal_count > 0
+                || row.part_ujian_count > 0;
 
-            return h('div', { class: 'flex items-center justify-center gap-1' }, [
-                h(
-                    BaseButton,
+            return h(BaseActionMenu, {
+                items: [
                     {
-                        variant: 'secondary',
-                        iconOnly: true,
-                        title: 'Lihat detail bank soal',
-                        'aria-label': 'Lihat detail bank soal',
-                        onClick: () => emit('detail', row),
+                        value: 'detail',
+                        label: 'Lihat detail',
+                        icon: IconEye,
                     },
-                    () => h(IconEye, { size: 16 }),
-                ),
-                h(
-                    BaseButton,
                     {
-                        variant: 'secondary',
-                        iconOnly: true,
+                        value: 'kelola-soal',
+                        label: 'Kelola Soal',
+                        icon: IconBooks,
+                    },
+                    {
+                        value: 'edit',
+                        label: 'Ubah',
+                        icon: IconEdit,
                         disabled: editDisabled,
-                        title: editDisabled ? 'Tidak bisa diubah karena sudah digunakan di ujian' : 'Ubah',
-                        'aria-label': editDisabled ? 'Tidak bisa diubah karena sudah digunakan di ujian' : 'Ubah',
-                        onClick: () => emit('edit', row),
+                        title: editDisabled
+                            ? 'Tidak bisa diubah karena sudah digunakan di ujian'
+                            : 'Ubah bank soal',
                     },
-                    () => h(IconEdit, { size: 16 }),
-                ),
-                h(
-                    BaseButton,
                     {
+                        value: 'delete',
+                        label: 'Hapus',
+                        icon: IconTrash,
                         variant: 'danger',
-                        iconOnly: true,
                         disabled: deleteDisabled,
-                        title: deleteDisabled ? 'Tidak bisa dihapus karena masih memiliki soal atau digunakan di ujian' : 'Hapus',
-                        'aria-label': deleteDisabled ? 'Tidak bisa dihapus karena masih memiliki soal atau digunakan di ujian' : 'Hapus',
-                        onClick: () => emit('delete', row),
+                        title: deleteDisabled
+                            ? 'Tidak bisa dihapus karena masih memiliki soal, part soal, materi, atau digunakan di ujian'
+                            : 'Hapus bank soal',
                     },
-                    () => h(IconTrash, { size: 16 }),
-                ),
-            ]);
+                ],
+                teleportMenu: true,
+                ariaLabel: `Aksi bank soal ${row.nama}`,
+                onSelect: (value) => {
+                    if (value === 'detail') {
+                        emit('detail', row);
+                        return;
+                    }
+
+                    if (value === 'kelola-soal') {
+                        emit('kelola-soal', row);
+                        return;
+                    }
+
+                    if (value === 'edit') {
+                        emit('edit', row);
+                        return;
+                    }
+
+                    if (value === 'delete') {
+                        emit('delete', row);
+                    }
+                },
+            });
         },
     },
 ]);

@@ -11,4 +11,5 @@ enum StatusPendaftaranUjian: string
     case APPROVED = 'approved';
     case REJECTED = 'rejected';
     case CANCELLED = 'cancelled';
+    case EXPIRED = 'expired';
 }

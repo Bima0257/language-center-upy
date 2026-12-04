@@ -146,6 +146,7 @@ class PermissionScanner
             'pengaturan' => 'Pengaturan',
             'analitik' => 'Analitik',
             'komponen' => 'Komponen',
+            'cms' => 'CMS',
             default => Str::headline($slug),
         };
     }

@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read ProgramTes $programTes
+ * @property-read int|null $total_soal
  * @property-read Collection<int, PartUjian> $partUjian
  * @property-read Collection<int, PeriodeUjian> $periodeUjian
  * @property-read Collection<int, ProgramStudi> $programStudi
@@ -58,6 +59,9 @@ class Ujian extends Model
         return $this->belongsTo(ProgramTes::class, 'program_tes_id', 'id');
     }
 
+    /**
+     * @return HasMany<PartUjian, $this>
+     */
     public function partUjian(): HasMany
     {
         return $this->hasMany(PartUjian::class, 'ujian_id', 'id');

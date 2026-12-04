@@ -6,6 +6,7 @@ const props = defineProps({
     name: { type: String, default: "" },
     size: { type: [String, Number], default: 40 },
     variant: { type: String, default: "pastel" },
+    initialsClass: { type: String, default: "text-body-md" },
 });
 
 const variantClasses = {
@@ -35,6 +36,6 @@ const initials = computed(() =>
             :alt="name"
             class="w-full h-full object-cover"
         />
-        <span v-else class="text-body-md">{{ initials }}</span>
+        <span v-else :class="initialsClass">{{ initials }}</span>
     </span>
 </template>

@@ -3,6 +3,7 @@ export const statusPendaftaranOptions = [
     { value: 'approved', label: 'Disetujui' },
     { value: 'rejected', label: 'Ditolak' },
     { value: 'cancelled', label: 'Dibatalkan' },
+    { value: 'expired', label: 'Hangus' },
 ];
 
 export function statusPendaftaranLabel(value) {
@@ -15,5 +16,6 @@ export function statusPendaftaranVariant(value) {
         approved: 'success',
         rejected: 'danger',
         cancelled: 'neutral',
+        expired: 'danger',
     }[value] || 'neutral';
 }

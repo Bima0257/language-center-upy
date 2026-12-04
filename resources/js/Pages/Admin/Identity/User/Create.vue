@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
@@ -38,9 +38,23 @@ const isPesertaRow = computed(() => rowForm.value.role_ids.some(id => roleNames.
 const rowJenisPeserta = computed(() => rowForm.value.jenis_peserta || 'mahasiswa');
 const rowMemerlukanAkademik = computed(() => isPesertaRow.value && ['mahasiswa', 'dosen'].includes(rowJenisPeserta.value));
 const rowMemerlukanInstitusi = computed(() => isPesertaRow.value && rowJenisPeserta.value === 'umum');
+const rowMemerlukanTahun = computed(() => isPesertaRow.value && rowJenisPeserta.value === 'mahasiswa');
 const rowLabelIdentitas = computed(() => labelIdentitasPeserta(rowJenisPeserta.value));
 
 const rowForm = ref(emptyRow());
+
+watch(() => rowForm.value.jenis_peserta, (jenisBaru) => {
+    if (jenisBaru === 'umum') {
+        rowForm.value.program_studi_id = null;
+        rowForm.value.tahun_mulai = '';
+    } else {
+        rowForm.value.institusi = '';
+
+        if (jenisBaru === 'dosen') {
+            rowForm.value.tahun_mulai = '';
+        }
+    }
+});
 
 function emptyRow() {
     return {
@@ -107,8 +121,18 @@ function commitRow() {
     const jenisPeserta = rowForm.value.jenis_peserta || 'mahasiswa';
     const isPeserta = rowForm.value.role_ids.some(id => roleNames.value[id] === 'peserta');
 
+    if (isPeserta && !rowForm.value.nomor_identitas) {
+        localError.value = 'Nomor identitas wajib diisi untuk peserta.';
+        return;
+    }
+
     if (isPeserta && ['mahasiswa', 'dosen'].includes(jenisPeserta) && !rowForm.value.program_studi_id) {
         localError.value = 'Program studi wajib dipilih untuk peserta mahasiswa atau dosen.';
+        return;
+    }
+
+    if (isPeserta && jenisPeserta === 'mahasiswa' && !rowForm.value.tahun_mulai) {
+        localError.value = 'Tahun angkatan wajib diisi untuk peserta mahasiswa.';
         return;
     }
 
@@ -299,8 +323,8 @@ function submit() {
                             clearable
                         />
                     </div>
-                    <div>
-                        <BaseFieldLabel>Tahun Mulai</BaseFieldLabel>
+                    <div v-if="rowMemerlukanTahun">
+                        <BaseFieldLabel required>Tahun Angkatan</BaseFieldLabel>
                         <BaseInput v-model="rowForm.tahun_mulai" type="number" />
                     </div>
                 </template>

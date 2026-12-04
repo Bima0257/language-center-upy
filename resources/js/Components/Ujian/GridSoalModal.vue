@@ -100,16 +100,15 @@ const sectionGroups = computed(() => {
         :show="show"
         max-width="2xl"
         :closeable="false"
-        scrollable
         aria-labelledby="soal-grid-modal-title"
     >
         <template #header>
             <BaseModalHeader>
                 <div class="flex items-center justify-between px-6 py-4 shrink-0">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-pastel-purple flex items-center justify-center">
-                            <IconMap :size="20" class="text-secondary" />
-                        </div>
+                        <BaseIconBadge :size="40">
+                            <IconMap :size="20" />
+                        </BaseIconBadge>
                         <div>
                             <h3 id="soal-grid-modal-title" class="text-title-lg font-semibold text-text-heading">Peta Soal</h3>
                             <p class="text-label-md text-text-muted">

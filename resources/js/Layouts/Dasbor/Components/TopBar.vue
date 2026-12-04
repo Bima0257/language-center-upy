@@ -112,6 +112,7 @@ onUnmounted(() => {
                     >
                         <BaseAvatar
                             variant="neutral"
+                            :src="$page.props.auth.user.foto ? '/media/' + $page.props.auth.user.foto : null"
                             :name="$page.props.auth.user.name"
                             :size="40"
                             class="border-2 border-outline-variant cursor-pointer"

@@ -11,6 +11,8 @@ interface SesiUjianRepositoryInterface
 {
     public function findOrFail(string $id): SesiUjian;
 
+    public function temukanHasilUntukPengguna(string $id, string $penggunaId): ?SesiUjian;
+
     public function temukanUntukUpdate(string $id): SesiUjian;
 
     public function temukanDenganJawaban(string $id): ?SesiUjian;
@@ -33,7 +35,24 @@ interface SesiUjianRepositoryInterface
 
     public function ambilSesiAktif(): Collection;
 
+    public function ambilSesiBerjalan(): Collection;
+
     public function terbaruUntukPengguna(string $penggunaId, int $batas = 3): Collection;
+
+    public function sesiUjianUlangUntukPendaftaran(string $penggunaId, string $programTesId): ?SesiUjian;
+
+    public function sesiUntukSlotDanPengguna(string $slotUjianId, string $penggunaId): ?SesiUjian;
+
+    public function temukanDenganSwafoto(string $path): ?SesiUjian;
+
+    public function sesiSudahDimulaiUntukSlot(string $slotUjianId, string $penggunaId, ?string $kecualiSesiId = null): bool;
+
+    public function sesiLayakSertifikat(int $batas = 100): Collection;
+
+    /**
+     * @return array{tryoutSelesai: int, ujianResmiSelesai: int, rataRataSkor: float|null}
+     */
+    public function ringkasanHasilUntukPengguna(string $penggunaId): array;
 
     public function paginateRiwayatUntukPengguna(
         string $penggunaId,
@@ -42,7 +61,29 @@ interface SesiUjianRepositoryInterface
         int $perHalaman = 10,
     ): LengthAwarePaginator;
 
+    public function riwayatUntukPeserta(string $penggunaId): Collection;
+
     public function hitungAktif(): int;
 
     public function hitungDitandaiMenungguTinjauan(): int;
+
+    /**
+     * @return Collection<int, SesiUjian>
+     */
+    public function sesiDitandaiTerbaru(int $batas = 5): Collection;
+
+    /**
+     * @return array<string, int>
+     */
+    public function hitungPerBulan(int $bulan = 6): array;
+
+    /**
+     * @return array{total: int, peserta: int, lulus: int, tidak_lulus: int, persentase: int|null}
+     */
+    public function ringkasanKelulusanResmi(int $bulan = 6): array;
+
+    /**
+     * @return array<string, array{total: int, lulus: int}>
+     */
+    public function hitungKelulusanPerBulan(int $bulan = 6): array;
 }

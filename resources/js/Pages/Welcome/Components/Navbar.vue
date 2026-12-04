@@ -31,7 +31,7 @@ onMounted(() => {
 
 <template>
     <nav v-bind="$attrs" class="bg-surface-white w-full px-4 md:px-app-margin py-4 shadow-xs sticky top-0 z-50">
-        <div class="flex justify-between items-center max-w-7xl mx-auto w-full">
+        <div class="flex justify-between items-center w-full">
             <div class="flex items-center gap-2">
                 <img src="/assets/image/brand/logo-upy.png" alt="UPY Language Test" class="h-10 w-auto object-contain" />
                 <span class="hidden sm:inline text-headline-md font-bold text-text-heading">UPY Language Test</span>
@@ -63,10 +63,16 @@ onMounted(() => {
                         Daftar
                     </Link>
                 </div>
-                <button class="md:hidden p-1 font-semibold" @click="mobileMenuOpen = !mobileMenuOpen">
+                <BaseIconButton
+                    :size="36"
+                    class="md:hidden"
+                    :aria-label="mobileMenuOpen ? 'Tutup menu' : 'Buka menu'"
+                    :aria-expanded="mobileMenuOpen"
+                    @click="mobileMenuOpen = !mobileMenuOpen"
+                >
                     <IconMenu2 v-if="!mobileMenuOpen" class="text-primary" :size="24" />
                     <IconX v-else class="text-primary" :size="24" />
-                </button>
+                </BaseIconButton>
             </div>
         </div>
     </nav>

@@ -1,36 +1,38 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import DropDown from '@/Components/Shared/DropDown.vue';
-import { labelIdentitasPeserta } from '@/constants/jenisPeserta';
-import { IconUpload } from '@tabler/icons-vue';
+import { IconAlertCircle, IconUpload } from '@tabler/icons-vue';
+import BaseButton from '@/Components/Base/BaseButton.vue';
+import BaseFieldLabel from '@/Components/Base/BaseFieldLabel.vue';
+import BaseFormGrid from '@/Components/Base/BaseFormGrid.vue';
+import BaseInfoField from '@/Components/Base/BaseInfoField.vue';
+import BaseInputError from '@/Components/Base/BaseInputError.vue';
+import BaseModal from '@/Components/Base/BaseModal.vue';
+import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
+import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
+import {
+    jenisPesertaIdentitasLabel,
+    jenisPesertaLabel,
+} from '@/constants/jenisPeserta';
 
 const props = defineProps({
     show: { type: Boolean, default: false },
     slotUjian: { type: Object, default: null },
     profil: { type: Object, default: null },
-    fakultas: { type: Array, default: () => [] },
-    programStudi: { type: Array, default: () => [] },
-    prodiTerkunci: { type: Boolean, default: false },
+    profilLengkap: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close', 'saved']);
 
 const registrationForm = useForm({
-    jenis_peserta: '',
-    nomor_identitas: '',
-    institusi: '',
-    fakultas_id: '',
-    program_studi_id: '',
-    tahun_mulai: '',
     bukti_pembayaran: null,
 });
 
-const jenisPeserta = computed(() => registrationForm.jenis_peserta || 'mahasiswa');
-const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenisPeserta.value));
+const jenisPeserta = computed(() => props.profil?.jenis_peserta || null);
+const labelIdentitas = computed(() => jenisPesertaIdentitasLabel[jenisPeserta.value] || 'Identitas');
 const memerlukanInstitusi = computed(() => jenisPeserta.value === 'umum');
+const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenisPeserta.value));
 const memerlukanTahun = computed(() => jenisPeserta.value === 'mahasiswa');
-const labelIdentitas = computed(() => labelIdentitasPeserta(jenisPeserta.value));
 
 function formatDate(date) {
     return date
@@ -38,15 +40,13 @@ function formatDate(date) {
         : '-';
 }
 
+function formatTime(time) {
+    return time ? time.substring(0, 5) : '-';
+}
+
 function resetForm() {
     registrationForm.clearErrors();
     registrationForm.reset();
-    registrationForm.jenis_peserta = props.profil?.jenis_peserta || 'mahasiswa';
-    registrationForm.nomor_identitas = props.profil?.nomor_identitas || '';
-    registrationForm.institusi = props.profil?.institusi || '';
-    registrationForm.fakultas_id = props.profil?.fakultas_id || '';
-    registrationForm.program_studi_id = props.profil?.program_studi_id || '';
-    registrationForm.tahun_mulai = props.profil?.tahun_mulai || '';
 }
 
 watch(
@@ -73,7 +73,7 @@ function selectPaymentProof(event) {
 }
 
 function submitRegistration() {
-    if (!props.slotUjian) return;
+    if (!props.slotUjian || !props.profilLengkap || !registrationForm.bukti_pembayaran) return;
 
     registrationForm.post(route('ujian.pendaftaran.ajukan', props.slotUjian.id), {
         forceFormData: true,
@@ -101,7 +101,7 @@ function submitRegistration() {
                                 {{ props.slotUjian?.tanggal ? formatDate(props.slotUjian.tanggal) : 'Daftar Ujian' }}
                             </h2>
                             <p id="registration-modal-description" class="mt-1 text-body-md text-text-muted">
-                                Upload bukti pembayaran untuk diproses admin.
+                                {{ formatTime(props.slotUjian?.waktu_mulai) }}–{{ formatTime(props.slotUjian?.waktu_selesai) }} WIB
                             </p>
                         </div>
                         <button type="button" class="text-text-muted hover:text-text-heading font-semibold" aria-label="Tutup" @click="emit('close')">&times;</button>
@@ -112,54 +112,81 @@ function submitRegistration() {
 
         <template #default>
             <form id="form-pendaftaran-ujian" class="space-y-5 px-6 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-8" @submit.prevent="submitRegistration">
-                <BaseFormGrid>
-                    <div>
-                        <label class="mb-1.5 block text-label-md font-medium text-text-heading">{{ labelIdentitas }}</label>
-                        <input v-model="registrationForm.nomor_identitas" type="text" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-text-body focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20" />
-                        <p v-if="registrationForm.errors.nomor_identitas" class="mt-1 text-xs text-error-red">{{ registrationForm.errors.nomor_identitas }}</p>
+                <div
+                    v-if="!props.profilLengkap"
+                    class="flex flex-col gap-3 rounded-2xl border border-error-red/30 bg-error-container px-4 py-3.5 text-on-error-container sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <div class="flex items-start gap-2">
+                        <IconAlertCircle :size="20" class="mt-0.5 shrink-0" />
+                        <p class="text-body-md">
+                            Lengkapi data identitas Anda terlebih dahulu sebelum mendaftar ujian.
+                        </p>
                     </div>
-                    <div v-if="memerlukanInstitusi">
-                        <label class="mb-1.5 block text-label-md font-medium text-text-heading">Institusi</label>
-                        <input v-model="registrationForm.institusi" type="text" placeholder="Nama institusi/instansi" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-text-body focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20" />
-                        <p v-if="registrationForm.errors.institusi" class="mt-1 text-xs text-error-red">{{ registrationForm.errors.institusi }}</p>
-                    </div>
-                    <template v-if="memerlukanAkademik">
-                        <DropDown v-model="registrationForm.fakultas_id" :options="props.fakultas" label="Fakultas" option-label="nama" option-value="id" placeholder="Pilih fakultas" :disabled="props.prodiTerkunci" />
-                        <DropDown v-model="registrationForm.program_studi_id" :options="props.programStudi" label="Program Studi" option-label="nama" option-value="id" placeholder="Pilih program studi" :disabled="props.prodiTerkunci" />
-                        <div v-if="memerlukanTahun">
-                            <label class="mb-1.5 block text-label-md font-medium text-text-heading">Tahun Angkatan</label>
-                            <input v-model="registrationForm.tahun_mulai" type="number" min="2000" max="2100" class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-text-body focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20" />
-                            <p v-if="registrationForm.errors.tahun_mulai" class="mt-1 text-xs text-error-red">{{ registrationForm.errors.tahun_mulai }}</p>
-                        </div>
-                    </template>
-                </BaseFormGrid>
-                <p v-if="registrationForm.errors.fakultas_id" class="text-xs text-error-red">{{ registrationForm.errors.fakultas_id }}</p>
-                <p v-if="registrationForm.errors.program_studi_id" class="text-xs text-error-red">{{ registrationForm.errors.program_studi_id }}</p>
-                <p v-if="props.prodiTerkunci" class="rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container">
-                    Program studi terkunci karena Anda sudah memiliki riwayat ujian. Hubungi admin untuk perubahan.
-                </p>
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        :href="route('onboarding.verify-identity')"
+                    >
+                        Lengkapi Identitas
+                    </BaseButton>
+                </div>
 
                 <div>
-                    <label class="mb-1.5 block text-label-md font-medium text-text-heading">Bukti Pembayaran</label>
-                    <label class="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-outline-variant px-4 py-4 hover:border-secondary">
+                    <p class="mb-2 text-label-md font-semibold uppercase tracking-wide text-text-muted">Identitas Peserta</p>
+                    <BaseFormGrid>
+                        <BaseInfoField
+                            label="Jenis Peserta"
+                            :value="jenisPeserta ? (jenisPesertaLabel[jenisPeserta] || jenisPeserta) : '-'"
+                        />
+                        <BaseInfoField :label="labelIdentitas" :value="props.profil?.nomor_identitas || '-'" />
+                        <BaseInfoField
+                            v-if="memerlukanInstitusi"
+                            label="Institusi"
+                            :value="props.profil?.institusi || '-'"
+                        />
+                        <template v-if="memerlukanAkademik">
+                            <BaseInfoField label="Fakultas" :value="props.profil?.fakultas || '-'" />
+                            <BaseInfoField label="Program Studi" :value="props.profil?.program_studi || '-'" />
+                            <BaseInfoField
+                                v-if="memerlukanTahun"
+                                label="Tahun Angkatan"
+                                :value="props.profil?.tahun_mulai || '-'"
+                            />
+                        </template>
+                    </BaseFormGrid>
+                    <p class="mt-2 text-label-md text-text-muted">
+                        Data identitas tidak dapat diubah dari form ini. Hubungi admin jika ada kesalahan.
+                    </p>
+                </div>
+
+                <div>
+                    <BaseFieldLabel value="Bukti Pembayaran" />
+                    <label class="mt-1.5 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-outline-variant px-4 py-4 hover:border-secondary">
                         <IconUpload :size="20" class="text-text-muted" />
                         <span class="text-body-md text-text-body">{{ registrationForm.bukti_pembayaran?.name || 'Pilih file JPG, PNG, atau WebP' }}</span>
-                        <input type="file" accept=".jpg,.jpeg,.png,.webp" class="hidden" @change="selectPaymentProof" />
+                        <input type="file" accept=".jpg,.jpeg,.png,.webp" class="hidden" :disabled="!props.profilLengkap" @change="selectPaymentProof" />
                     </label>
                     <p class="mt-1 text-label-md text-text-muted">Maksimal 2MB.</p>
-                    <p v-if="registrationForm.errors.bukti_pembayaran" class="mt-1 text-xs text-error-red">{{ registrationForm.errors.bukti_pembayaran }}</p>
+                    <BaseInputError :message="registrationForm.errors.bukti_pembayaran" />
+                    <BaseInputError :message="registrationForm.errors.identitas" />
                 </div>
             </form>
         </template>
 
         <template #footer>
             <BaseModalFooter>
-                <div class="px-6 pb-3 sm:px-8">
-                    <BaseFormActions
+                <div class="flex flex-wrap items-center justify-end gap-2 px-6 pb-3 sm:px-8">
+                    <BaseButton variant="secondary" size="sm" type="button" @click="emit('close')">
+                        Batal
+                    </BaseButton>
+                    <BaseButton
+                        type="submit"
                         form="form-pendaftaran-ujian"
-                        :processing="registrationForm.processing"
-                        @cancel="emit('close')"
-                    />
+                        size="sm"
+                        :disabled="!props.profilLengkap || !registrationForm.bukti_pembayaran || registrationForm.processing"
+                    >
+                        {{ registrationForm.processing ? 'Mengirim...' : 'Kirim Pendaftaran' }}
+                    </BaseButton>
                 </div>
             </BaseModalFooter>
         </template>

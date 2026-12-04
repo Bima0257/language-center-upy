@@ -1,7 +1,14 @@
 <script setup>
-import { IconArrowLeft, IconArrowRight, IconMap } from '@tabler/icons-vue';
+import { computed, onMounted, onUnmounted } from 'vue';
+import {
+    IconArrowLeft,
+    IconArrowRight,
+    IconCircleCheck,
+    IconFlag,
+    IconMap,
+} from '@tabler/icons-vue';
 
-defineProps({
+const props = defineProps({
     currentQuestionIndex: { type: Number, default: 0 },
     jumlahSoal: { type: Number, default: 0 },
     currentQuestions: { type: Array, default: () => [] },
@@ -11,85 +18,189 @@ defineProps({
     isLastSection: { type: Boolean, default: false },
     allAnswered: { type: Boolean, default: false },
     isFinishing: { type: Boolean, default: false },
+    keyboardDisabled: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['navigate', 'submit', 'finish-section', 'show-grid']);
+
+const finishLabel = computed(() => (
+    props.isLastSection ? 'Selesaikan' : 'Selesaikan Section'
+));
+
+const finishDisabled = computed(() => (
+    !props.isLastSection && (!props.allAnswered || props.isFinishing)
+));
+
+const finishTitle = computed(() => {
+    if (props.isLastSection) return 'Selesaikan ujian';
+
+    if (props.allAnswered) return 'Selesaikan section ini';
+
+    return 'Semua soal pada section ini harus terjawab';
+});
 
 function onBeforeLeaveStrip(el) {
     el.style.left = `${el.offsetLeft}px`;
     el.style.top = `${el.offsetTop}px`;
 }
+
+function handleKeydown(event) {
+    if (props.keyboardDisabled) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    const target = event.target;
+
+    if (
+        target instanceof HTMLElement
+        && (
+            target.isContentEditable
+            || target.closest('input, textarea, select, audio, [contenteditable="true"]')
+        )
+    ) {
+        return;
+    }
+
+    if (event.key === 'ArrowLeft') {
+        if (props.currentQuestionIndex <= 0) return;
+
+        event.preventDefault();
+        emit('navigate', props.currentQuestionIndex - 1);
+        return;
+    }
+
+    if (event.key === 'ArrowRight') {
+        if (props.currentQuestionIndex >= props.jumlahSoal - 1) return;
+
+        event.preventDefault();
+        emit('navigate', props.currentQuestionIndex + 1);
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown));
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
 </script>
 
 <template>
-    <div
-        class="shrink-0 border-t border-outline-variant bg-surface-container-low/60 px-4 py-3.5 min-h-[68px] flex items-center gap-2"
-    >
-        <button
-            @click="emit('navigate', currentQuestionIndex - 1)"
-            :disabled="currentQuestionIndex === 0"
-            class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-label-md font-semibold border border-outline-variant bg-surface-white text-primary hover:bg-surface-container-low transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+    <div class="exam-question-navigation shrink-0 border-t px-2 py-1.5 sm:px-4 sm:py-2">
+        <div
+            class="mx-auto flex w-full max-w-[1480px] flex-col gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-2"
         >
-            <IconArrowLeft :size="14" /> Prev
-        </button>
+            <div class="order-1 flex min-w-0 items-center justify-center gap-1 sm:order-none sm:col-start-2 sm:gap-1">
+                <button
+                    type="button"
+                    aria-label="Soal sebelumnya"
+                    aria-keyshortcuts="ArrowLeft"
+                    title="Soal sebelumnya (←)"
+                    @click="emit('navigate', currentQuestionIndex - 1)"
+                    :disabled="currentQuestionIndex === 0"
+                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto sm:min-w-[88px] sm:px-1.5 sm:text-xs"
+                >
+                    <IconArrowLeft :size="13" />
+                    <span class="hidden sm:inline">Prev</span>
+                </button>
 
-        <TransitionGroup
-            :name="stripAnim"
-            tag="div"
-            class="relative flex items-center gap-1 min-h-[28px]"
-            @before-leave="onBeforeLeaveStrip"
-        >
-            <button
-                v-for="i in visibleNumbers"
-                :key="currentQuestions[i].id"
-                @click="emit('navigate', i)"
-                class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-bold transition-all duration-150 cursor-pointer"
-                :class="[
-                    i === currentQuestionIndex
-                        ? 'bg-secondary text-on-secondary ring-2 ring-secondary/30 scale-105 shadow-xs'
-                        : answers[currentQuestions[i].id] !== undefined
-                            ? 'bg-secondary/10 text-secondary border border-secondary/40 hover:bg-secondary/20'
-                            : 'bg-surface-white text-text-muted border border-outline-variant/60 hover:bg-surface-container-highest'
-                ]"
-            >
-                {{ i + 1 }}
-            </button>
-        </TransitionGroup>
+                <TransitionGroup
+                    :name="stripAnim"
+                    tag="div"
+                    class="exam-number-strip relative flex min-w-0 max-w-[60vw] flex-none items-center justify-center gap-1 overflow-x-auto py-1 sm:max-w-[420px] sm:gap-2"
+                    @before-leave="onBeforeLeaveStrip"
+                >
+                    <button
+                        v-for="i in visibleNumbers"
+                        :key="currentQuestions[i].id"
+                        type="button"
+                        :aria-label="`Buka soal ${i + 1}`"
+                        :aria-current="i === currentQuestionIndex ? 'step' : undefined"
+                        @click="emit('navigate', i)"
+                        class="exam-number-button flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-all duration-150 motion-reduce:transition-none sm:h-9 sm:w-9"
+                        :class="[
+                            i === currentQuestionIndex
+                                ? 'bg-primary text-on-primary border-2 border-primary shadow-xs'
+                                : answers[currentQuestions[i].id] !== undefined
+                                    ? 'bg-secondary/10 text-secondary hover:bg-secondary/20'
+                                    : 'bg-surface-container-lowest text-text-muted hover:bg-surface-container-highest'
+                        ]"
+                    >
+                        {{ i + 1 }}
+                    </button>
+                </TransitionGroup>
 
-        <button
-            v-if="currentQuestionIndex < jumlahSoal - 1"
-            @click="emit('navigate', currentQuestionIndex + 1)"
-            class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all active:scale-95 duration-150"
-        >
-            Next <IconArrowRight :size="14" />
-        </button>
-        <button
-            v-else-if="!isLastSection"
-            @click="emit('finish-section')"
-            :disabled="!allAnswered || isFinishing"
-            :title="allAnswered ? 'Selesaikan section ini' : 'Semua soal pada section ini harus terjawab'"
-            class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all active:scale-95 duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-            Selesaikan Section
-        </button>
-        <button
-            v-else
-            @click="emit('submit')"
-            class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all active:scale-95 duration-150"
-        >
-            Kumpulkan
-        </button>
+                <button
+                    v-if="currentQuestionIndex < jumlahSoal - 1"
+                    type="button"
+                    aria-label="Soal berikutnya"
+                    aria-keyshortcuts="ArrowRight"
+                    title="Soal berikutnya (→)"
+                    @click="emit('navigate', currentQuestionIndex + 1)"
+                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[80px] sm:px-1.5 sm:text-xs"
+                >
+                    <span class="hidden sm:inline">Next</span>
+                    <IconArrowRight :size="13" />
+                </button>
+            </div>
 
-        <button
-            @click="emit('show-grid')"
-            class="ml-auto shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-label-md font-semibold border border-outline-variant bg-surface-white text-text-heading hover:bg-surface-container-low transition-all"
-        >
-            <IconMap :size="14" /> Peta Soal
-        </button>
+            <div class="order-2 flex shrink-0 items-center justify-end gap-1 sm:order-none sm:col-start-3 sm:row-start-1 sm:justify-self-end sm:gap-2">
+                <button
+                    type="button"
+                    aria-label="Buka Peta Soal"
+                    title="Peta Soal"
+                    @click="emit('show-grid')"
+                    class="exam-map-button flex h-10 w-10 shrink-0 items-center gap-2 rounded-full border border-primary bg-primary text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 md:w-auto md:min-w-[108px] md:px-3 font-semibold"
+                >
+                    <IconMap :size="16" />
+                    <span class="hidden md:inline">Peta Soal</span>
+                </button>
+                <button
+                    type="button"
+                    :aria-label="isLastSection ? 'Selesaikan ujian' : 'Selesaikan section'"
+                    :title="finishTitle"
+                    :disabled="finishDisabled"
+                    @click="isLastSection ? emit('submit') : emit('finish-section')"
+                    class="exam-finish-button flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-0 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto sm:px-3"
+                    :class="
+                        finishDisabled
+                            ? 'border border-outline-variant bg-surface-white text-text-muted'
+                            : isLastSection
+                                ? 'bg-accent text-on-accent hover:bg-accent/90'
+                                : 'border border-primary bg-surface-white text-primary hover:bg-primary/5'
+                    "
+                >
+                    <IconCircleCheck v-if="isLastSection" :size="14" />
+                    <IconFlag v-else :size="14" />
+                    <span class="hidden lg:inline">{{ finishLabel }}</span>
+                </button>
+            </div>
+        </div>
     </div>
 </template>
 
 <style scoped>
+.exam-question-navigation {
+    border-color: color-mix(
+        in srgb,
+        var(--color-outline-variant) 72%,
+        transparent
+    );
+    background-color: var(--color-surface-white);
+}
+
+.exam-number-button {
+    border-color: color-mix(
+        in srgb,
+        var(--color-outline-variant) 92%,
+        var(--color-text-muted)
+    );
+}
+
+.exam-number-strip {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.exam-number-strip::-webkit-scrollbar {
+    display: none;
+}
+
 .strip-next-move,
 .strip-prev-move {
     transition: transform 0.25s ease;

@@ -1,10 +1,11 @@
 <script setup>
 import { Head, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { statusPendaftaranLabel, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
+import { slotStatus, slotStatusLabel, slotStatusVariant } from '@/constants/statusSlotUjian';
 import {
     IconBan,
     IconCalendarEvent,
@@ -19,7 +20,9 @@ import {
 const props = defineProps({
     periodeUjian: { type: Array, default: () => [] },
     pendaftaranSaya: { type: Array, default: () => [] },
+    filters: { type: Object, default: () => ({}) },
     profil: { type: Object, default: null },
+    profilLengkap: { type: Boolean, default: false },
     fakultas: { type: Array, default: () => [] },
     programStudi: { type: Array, default: () => [] },
     prodiTerkunci: { type: Boolean, default: false },
@@ -41,48 +44,34 @@ function formatTime(time) {
     return time.substring(0, 5);
 }
 
-function slotStatus(slotUjian) {
-    const now = new Date();
-    const slotDate = new Date(slotUjian.tanggal);
-    const [hours, minutes] = (slotUjian.waktu_mulai || '00:00').split(':').map(Number);
-    slotDate.setHours(hours, minutes, 0, 0);
-
-    const endSlot = new Date(slotDate);
-    const [endHours, endMinutes] = (slotUjian.waktu_selesai || '23:59').split(':').map(Number);
-    endSlot.setHours(endHours, endMinutes, 0, 0);
-
-    if (now >= slotDate && now <= endSlot) return 'active';
-    if (now > endSlot) return 'past';
-
-    return 'upcoming';
-}
-
-function slotStatusLabel(slotUjian) {
-    return { active: 'Berlangsung', past: 'Selesai', upcoming: 'Akan Datang' }[slotStatus(slotUjian)];
-}
-
-function slotStatusVariant(slotUjian) {
-    return {
-        active: 'success',
-        past: 'neutral',
-        upcoming: 'pastel-blue',
-    }[slotStatus(slotUjian)] || 'neutral';
-}
-
 function isActiveRegistration(status) {
     return ['pending', 'approved'].includes(status);
 }
 
-function canRegister(slotUjian) {
+function slotTerisi(slotUjian) {
+    return Number(slotUjian.pendaftaran_disetujui_count || 0)
+        + Number(slotUjian.pendaftaran_pending_count || 0);
+}
+
+function slotPenuh(slotUjian) {
+    return Number(slotUjian.kapasitas_peserta || 0) > 0
+        && slotTerisi(slotUjian) >= Number(slotUjian.kapasitas_peserta);
+}
+
+function canRegister(slotUjian, adaPendaftaranAktifUjian = false) {
     return slotUjian.pendaftaran_terbuka === true
         && slotStatus(slotUjian) === 'upcoming'
+        && !adaPendaftaranAktifUjian
+        && !slotPenuh(slotUjian)
         && !isActiveRegistration(slotUjian.pendaftaran_status);
 }
 
 function canCancelPendaftaran(pendaftaran) {
-    return isActiveRegistration(pendaftaran.status)
-        && pendaftaran.slot_ujian !== null
-        && slotStatus(pendaftaran.slot_ujian) === 'upcoming';
+    if (!isActiveRegistration(pendaftaran.status) || pendaftaran.slot_ujian === null) {
+        return false;
+    }
+
+    return pendaftaran.status === 'pending' || slotStatus(pendaftaran.slot_ujian) === 'upcoming';
 }
 
 function statusIconFor(status) {
@@ -113,22 +102,45 @@ function closeRegistration() {
 }
 
 async function cancelPendaftaran(pendaftaran) {
-    if (!await confirm.confirm('Batalkan pendaftaran pada slot ini?')) return;
+    if (!await confirm.confirm('Batalkan pendaftaran pada jadwal ini?')) return;
 
     router.delete(route('ujian.pendaftaran.batalkan', pendaftaran.id), {
         preserveScroll: true,
     });
 }
 
+const ujianDenganPendaftaranAktif = computed(() => new Set(
+    props.periodeUjian
+        .filter(periode => (periode.slot_ujian || [])
+            .some(slotUjian => isActiveRegistration(slotUjian.pendaftaran_status)))
+        .map(periode => periode.ujian?.id),
+));
+
 const slotTersedia = computed(() =>
-    props.periodeUjian.flatMap((periode) =>
-        (periode.slot_ujian || [])
-            .filter(canRegister)
-            .map((slotUjian) => ({ periode, slotUjian })),
-    ),
+    props.periodeUjian.flatMap((periode) => {
+        const adaPendaftaranAktifUjian = ujianDenganPendaftaranAktif.value.has(periode.ujian?.id);
+
+        return (periode.slot_ujian || [])
+            .filter(slotUjian => canRegister(slotUjian, adaPendaftaranAktifUjian))
+            .map(slotUjian => ({ periode, slotUjian }));
+    }),
 );
 
 const jumlahSlotTersedia = computed(() => slotTersedia.value.length);
+
+onMounted(() => {
+    const slotUjianId = props.filters?.slot_ujian_id;
+
+    if (!slotUjianId) return;
+
+    const slotTerpilih = slotTersedia.value.find(
+        ({ slotUjian }) => slotUjian.id === slotUjianId,
+    );
+
+    if (slotTerpilih) {
+        openRegistration(slotTerpilih.slotUjian);
+    }
+});
 
 const tabs = computed(() => [
     { value: 'dibuka', label: `Pendaftaran Dibuka (${jumlahSlotTersedia.value})` },
@@ -163,11 +175,11 @@ const activeTab = ref(
                             :icon="IconCalendarEvent"
                             :title="periode.ujian?.judul || '-'"
                             :subtitle="`${periode.judul} · ${periode.ujian?.program_tes?.nama || '-'}`"
-                            :status-label="slotStatusLabel(slotUjian)"
-                            :status-variant="slotStatusVariant(slotUjian)"
+                            :status-label="slotPenuh(slotUjian) && slotStatus(slotUjian) === 'upcoming' ? 'Kuota Penuh' : slotStatusLabel(slotUjian)"
+                            :status-variant="slotPenuh(slotUjian) && slotStatus(slotUjian) === 'upcoming' ? 'danger' : slotStatusVariant(slotUjian)"
                             :meta-items="[
-                                { icon: IconCalendarEvent, label: `${formatDate(slotUjian.tanggal)} · ${formatTime(slotUjian.waktu_mulai)}–${formatTime(slotUjian.waktu_selesai)}` },
-                                { icon: IconUsers, label: `Kuota ${slotUjian.pendaftaran_disetujui_count || 0}/${slotUjian.kapasitas_peserta}` },
+                                { icon: IconCalendarEvent, label: `${formatDate(slotUjian.tanggal)} · ${formatTime(slotUjian.waktu_mulai)}–${formatTime(slotUjian.waktu_selesai)} WIB` },
+                                { icon: IconUsers, label: `Kuota ${slotTerisi(slotUjian)}/${slotUjian.kapasitas_peserta}` },
                             ]"
                             :elevated="false"
                         >
@@ -197,7 +209,7 @@ const activeTab = ref(
                             :status-variant="statusPendaftaranVariant(pendaftaran.status)"
                             :status-icon="statusIconFor(pendaftaran.status)"
                             :meta-items="[
-                                { icon: IconCalendarEvent, label: `${formatDate(pendaftaran.slot_ujian?.tanggal)} · ${formatTime(pendaftaran.slot_ujian?.waktu_mulai)}–${formatTime(pendaftaran.slot_ujian?.waktu_selesai)}` },
+                                { icon: IconCalendarEvent, label: `${formatDate(pendaftaran.slot_ujian?.tanggal)} · ${formatTime(pendaftaran.slot_ujian?.waktu_mulai)}–${formatTime(pendaftaran.slot_ujian?.waktu_selesai)} WIB` },
                             ]"
                             :description="pendaftaran.catatan_admin || ''"
                             :description-tone="descriptionToneFor(pendaftaran.status)"
@@ -229,9 +241,7 @@ const activeTab = ref(
             :show="showRegistrationModal"
             :slot-ujian="selectedSlot"
             :profil="props.profil"
-            :fakultas="props.fakultas"
-            :program-studi="props.programStudi"
-            :prodi-terkunci="props.prodiTerkunci"
+            :profil-lengkap="props.profilLengkap"
             @close="closeRegistration"
             @saved="closeRegistration"
         />

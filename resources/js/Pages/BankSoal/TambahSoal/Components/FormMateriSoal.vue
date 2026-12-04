@@ -2,8 +2,8 @@
 import { computed } from 'vue';
 import { IconBook2, IconCheck, IconFileDescription, IconHeadphones } from '@tabler/icons-vue';
 import BaseFieldLabel from '@/Components/Base/BaseFieldLabel.vue';
-import BaseInput from '@/Components/Base/BaseInput.vue';
 import MediaMateriSoal from './MediaMateriSoal.vue';
+import RichTextEditor from '@/Components/Shared/RichTextEditor.vue';
 
 const props = defineProps({
     mode: { type: String, default: 'none' },
@@ -44,11 +44,13 @@ const modeOptions = computed(() => {
 
     return options;
 });
+
+const showModeSelector = computed(() => props.policy?.ketentuan_materi !== 'required');
 </script>
 
 <template>
     <div class="space-y-5">
-        <div>
+        <div v-if="showModeSelector">
             <BaseFieldLabel>Pilih sumber materi</BaseFieldLabel>
             <p class="text-body-md text-text-muted -mt-0.5">
                 Tentukan sumber materi sesuai policy section pada program tes ini.
@@ -63,6 +65,7 @@ const modeOptions = computed(() => {
         </div>
 
         <div
+            v-if="showModeSelector"
             class="grid grid-cols-1 gap-3 md:grid-cols-2"
             role="radiogroup"
             aria-label="Sumber materi soal"
@@ -84,12 +87,13 @@ const modeOptions = computed(() => {
                     :value="option.value"
                     class="sr-only"
                 />
-                <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors"
-                    :class="mode === option.value ? 'bg-secondary text-on-secondary' : 'bg-surface-container-low text-secondary'"
+                <BaseIconBadge
+                    :size="40"
+                    class="transition-colors"
+                    :variant="mode === option.value ? 'solid' : 'pastel'"
                 >
                     <component :is="option.icon" :size="20" stroke="1.8" />
-                </span>
+                </BaseIconBadge>
                 <span class="min-w-0 flex-1 pr-5">
                     <span class="block text-body-md font-semibold text-text-heading">{{ option.title }}</span>
                     <span class="mt-1 block text-label-md leading-relaxed text-text-muted">{{ option.description }}</span>
@@ -119,10 +123,10 @@ const modeOptions = computed(() => {
         >
             <div class="flex flex-col gap-3 border-b border-outline-variant/50 pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div class="flex items-start gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary/15 text-secondary">
+                    <BaseIconBadge :size="40">
                         <IconHeadphones v-if="hasListeningQuestion" :size="20" stroke="1.8" />
                         <IconBook2 v-else :size="20" stroke="1.8" />
-                    </span>
+                    </BaseIconBadge>
                     <div>
                         <h3 class="text-body-md font-semibold text-text-heading">Detail Materi Baru</h3>
                         <p class="mt-1 text-label-md text-text-muted">
@@ -136,13 +140,11 @@ const modeOptions = computed(() => {
             </div>
 
             <div class="mt-5">
-                <BaseFieldLabel for="materi-baru-judul">Judul Materi Soal <span class="text-error-red">*</span></BaseFieldLabel>
-                <BaseInput
-                    id="materi-baru-judul"
+                <BaseFieldLabel>Judul Materi Soal <span class="text-error-red">*</span></BaseFieldLabel>
+                <RichTextEditor
                     v-model="form.materi_baru_judul"
                     placeholder="Contoh: The History of Renewable Energy"
-                    required
-                    :error="!!form.errors.materi_baru_judul"
+                    min-height="80px"
                 />
                 <p v-if="form.errors.materi_baru_judul" class="mt-1.5 text-xs text-error-red">
                     {{ form.errors.materi_baru_judul }}

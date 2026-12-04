@@ -221,15 +221,16 @@ const sizeClasses = {
                         {{ selected ? labelOf(selected) : placeholder }}
                     </span>
                     <span class="flex items-center gap-1 shrink-0">
-                        <button
+                        <BaseIconButton
                             v-if="clearable && selected && !disabled"
-                            type="button"
-                            @click.stop="handleUpdate(null)"
-                            class="text-text-muted hover:text-error-red transition-colors font-semibold"
+                            :size="28"
+                            variant="ghost-danger"
                             title="Hapus pilihan"
+                            aria-label="Hapus pilihan"
+                            @click.stop="handleUpdate(null)"
                         >
                             <IconX :size="14" />
-                        </button>
+                        </BaseIconButton>
                         <IconSelector :size="16" class="text-text-muted" />
                     </span>
                 </ListboxButton>

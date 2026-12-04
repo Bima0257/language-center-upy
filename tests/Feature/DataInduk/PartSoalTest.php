@@ -375,4 +375,82 @@ class PartSoalTest extends TestCase
             'urutan' => 1,
         ])->assertRedirect();
     }
+
+    public function test_part_soal_tidak_dapat_dibuat_pada_section_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Latihan')->firstOrFail();
+        $sectionNonaktif = Section::create([
+            'program_tes_id' => $bankSoal->program_tes_id,
+            'kode' => 'NONAKTIF-99',
+            'nama' => 'Section Nonaktif Uji',
+            'urutan' => 90,
+            'durasi_menit' => 30,
+            'aktif' => false,
+        ]);
+
+        $this->post('/admin/data-induk/part-soal', [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $sectionNonaktif->id,
+            'nama' => 'Part di Section Nonaktif',
+            'aktif' => true,
+        ])->assertSessionHasErrors('section_id');
+
+        $this->assertDatabaseMissing('part_soal', ['nama' => 'Part di Section Nonaktif']);
+    }
+
+    public function test_part_soal_tidak_dapat_dibuat_pada_bank_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)->where('aktif', true)->firstOrFail();
+        $bankSoalNonaktif = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Nonaktif Uji',
+            'aktif' => false,
+        ]);
+
+        $this->post('/admin/data-induk/part-soal', [
+            'bank_soal_id' => $bankSoalNonaktif->id,
+            'section_id' => $section->id,
+            'nama' => 'Part di Bank Nonaktif',
+            'aktif' => true,
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->assertDatabaseMissing('part_soal', ['nama' => 'Part di Bank Nonaktif']);
+    }
+
+    public function test_part_soal_tidak_dapat_dipindah_ke_section_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partSoal = PartSoal::where('nama', 'Reading Part 1')
+            ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
+            ->firstOrFail();
+        $sectionAsalId = $partSoal->section_id;
+
+        $sectionNonaktif = Section::create([
+            'program_tes_id' => $partSoal->bankSoal->program_tes_id,
+            'kode' => 'NONAKTIF-98',
+            'nama' => 'Section Nonaktif Tujuan',
+            'urutan' => 91,
+            'durasi_menit' => 30,
+            'aktif' => false,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partSoal), [
+            'bank_soal_id' => $partSoal->bank_soal_id,
+            'section_id' => $sectionNonaktif->id,
+            'nama' => $partSoal->nama,
+            'petunjuk' => $partSoal->petunjuk,
+            'aktif' => $partSoal->aktif,
+        ])->assertSessionHasErrors('section_id');
+
+        $this->assertDatabaseHas('part_soal', [
+            'id' => $partSoal->id,
+            'section_id' => $sectionAsalId,
+        ]);
+    }
 }

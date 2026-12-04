@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Cms\Providers\CmsModuleServiceProvider;
 use App\Modules\DataInduk\Providers\DataIndukModuleServiceProvider;
 use App\Modules\Identity\Providers\IdentityModuleServiceProvider;
 use App\Modules\Keamanan\Providers\KeamananModuleServiceProvider;
@@ -26,4 +27,5 @@ return [
     DataIndukModuleServiceProvider::class,
     PenggunaModuleServiceProvider::class,
     IdentityModuleServiceProvider::class,
+    CmsModuleServiceProvider::class,
 ];

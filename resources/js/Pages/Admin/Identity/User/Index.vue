@@ -1,9 +1,12 @@
 <script setup>
-import { computed, h, ref } from 'vue';
+import { computed, h, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 import AppTabs from '@/Components/Ui/AppTabs.vue';
+import DetailField from '@/Components/Ui/DetailField.vue';
+import DetailFieldRow from '@/Components/Ui/DetailFieldRow.vue';
+import DetailModalShell from '@/Components/Ui/DetailModalShell.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseCheckboxGroup from '@/Components/Base/BaseCheckboxGroup.vue';
@@ -21,7 +24,7 @@ import {
     jenisPesertaOptions,
     labelIdentitasPeserta,
 } from '@/constants/jenisPeserta';
-import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-vue';
+import { IconEdit, IconEye, IconPlus, IconTrash } from '@tabler/icons-vue';
 
 const props = defineProps({
     users: { type: Object, required: true },
@@ -74,8 +77,87 @@ const tableFilters = computed(() => [
 
 const showForm = ref(false);
 const editingUser = ref(null);
+const showDetail = ref(false);
+const detailUser = ref(null);
 const showRoles = ref(false);
 const selectedRoles = ref([]);
+
+const detailJenisPeserta = computed(() => detailUser.value?.jenis_peserta || null);
+const detailAdalahPeserta = computed(() => (detailUser.value?.role_names || []).includes('peserta'));
+const detailMemerlukanAkademik = computed(
+    () => detailAdalahPeserta.value && ['mahasiswa', 'dosen'].includes(detailJenisPeserta.value),
+);
+const detailMemerlukanInstitusi = computed(
+    () => detailAdalahPeserta.value && detailJenisPeserta.value === 'umum',
+);
+const detailMemerlukanTahun = computed(
+    () => detailAdalahPeserta.value && detailJenisPeserta.value === 'mahasiswa',
+);
+
+const detailRows = computed(() => {
+    const user = detailUser.value;
+
+    if (!user) return [];
+
+    const rows = [
+        [
+            { label: 'Nama', value: tampilNilai(user.name) },
+            { label: 'Username', value: user.username ? `@${user.username}` : '—' },
+        ],
+        [
+            { label: 'Email', value: tampilNilai(user.email) },
+            { label: 'Terakhir Login', value: tampilNilai(user.last_login) },
+        ],
+    ];
+
+    if (!detailAdalahPeserta.value) {
+        rows.push(
+            [{ label: 'Role', type: 'roles' }],
+            [{ label: 'Status Akun', type: 'status-akun' }],
+        );
+
+        return rows;
+    }
+
+    rows.push([
+        {
+            label: 'Jenis Peserta',
+            value: detailJenisPeserta.value
+                ? (jenisPesertaLabel[detailJenisPeserta.value] || detailJenisPeserta.value)
+                : '—',
+        },
+        {
+            label: labelIdentitasPeserta(detailJenisPeserta.value),
+            value: tampilNilai(user.nomor_identitas),
+        },
+    ]);
+
+    if (detailMemerlukanAkademik.value) {
+        rows.push([
+            { label: 'Fakultas', value: tampilNilai(user.fakultas_nama) },
+            { label: 'Program Studi', value: tampilNilai(user.program_studi_nama) },
+        ]);
+    }
+
+    const detailSpesifik = detailMemerlukanTahun.value
+        ? { label: 'Tahun Angkatan', value: tampilNilai(user.tahun_mulai) }
+        : detailMemerlukanInstitusi.value
+            ? { label: 'Institusi', value: tampilNilai(user.institusi) }
+            : null;
+
+    rows.push(
+        [
+            ...(detailSpesifik ? [detailSpesifik] : []),
+            { label: 'Role', type: 'roles' },
+        ],
+        [
+            { label: 'Status Akun', type: 'status-akun' },
+            { label: 'Status Identitas', type: 'status-identitas' },
+        ],
+    );
+
+    return rows;
+});
 
 const form = useForm({
     name: '',
@@ -98,7 +180,21 @@ const isPesertaRole = computed(() => form.role_ids.some(id => roleNames.value[id
 const formJenisPeserta = computed(() => form.jenis_peserta || 'mahasiswa');
 const memerlukanAkademik = computed(() => isPesertaRole.value && ['mahasiswa', 'dosen'].includes(formJenisPeserta.value));
 const memerlukanInstitusi = computed(() => isPesertaRole.value && formJenisPeserta.value === 'umum');
+const memerlukanTahun = computed(() => isPesertaRole.value && formJenisPeserta.value === 'mahasiswa');
 const labelIdentitas = computed(() => labelIdentitasPeserta(formJenisPeserta.value));
+
+watch(() => form.jenis_peserta, (jenisBaru) => {
+    if (jenisBaru === 'umum') {
+        form.program_studi_id = null;
+        form.tahun_mulai = '';
+    } else {
+        form.institusi = '';
+
+        if (jenisBaru === 'dosen') {
+            form.tahun_mulai = '';
+        }
+    }
+});
 
 function switchTab(tab) {
     router.get(route('admin.identity.users.index'), {
@@ -109,6 +205,22 @@ function switchTab(tab) {
 
 function openCreate() {
     router.visit(route('admin.identity.users.create'));
+}
+
+function tampilNilai(value) {
+    return value === null || value === undefined || value === ''
+        ? '—'
+        : value;
+}
+
+function openDetail(user) {
+    detailUser.value = user;
+    showDetail.value = true;
+}
+
+function closeDetail() {
+    showDetail.value = false;
+    detailUser.value = null;
 }
 
 function openEdit(user) {
@@ -178,12 +290,22 @@ const columns = [
 
             if (!isPeserta || !jenis) return '-';
 
-            const labelJenis = jenisPesertaLabel[jenis] || jenis;
-            const nomorIdentitas = user.nomor_identitas || '';
-
-            return h('p', { class: 'text-label-md' }, [
-                h('span', { class: 'font-medium text-text-heading' }, labelJenis),
-                nomorIdentitas ? h('span', { class: 'text-text-muted' }, ` - ${nomorIdentitas}`) : null,
+            return h('div', { class: 'space-y-1' }, [
+                h(
+                    'p',
+                    { class: 'font-medium text-text-heading' },
+                    jenisPesertaLabel[jenis] || jenis,
+                ),
+                h('div', { class: 'flex flex-wrap items-center gap-1' }, [
+                    h(
+                        BaseBadge,
+                        { variant: user.identitas_lengkap ? 'success' : 'warning' },
+                        () => (user.identitas_lengkap ? 'Lengkap' : 'Belum lengkap'),
+                    ),
+                    user.identitas_terkunci
+                        ? h(BaseBadge, { variant: 'neutral' }, () => 'Terkunci')
+                        : null,
+                ]),
             ]);
         },
     },
@@ -231,6 +353,17 @@ const columns = [
         header: 'Aksi',
         meta: { align: 'center' },
         cell: info => h('div', { class: 'flex items-center justify-center gap-1' }, [
+            h(
+                BaseButton,
+                {
+                    variant: 'secondary',
+                    iconOnly: true,
+                    title: 'Detail',
+                    'aria-label': 'Lihat detail pengguna',
+                    onClick: () => openDetail(info.row.original),
+                },
+                () => h(IconEye, { size: 16 }),
+            ),
             h(
                 BaseButton,
                 {
@@ -372,8 +505,8 @@ const visibleColumns = computed(() =>
                         />
                         <BaseInputError :message="form.errors.program_studi_id" />
                     </div>
-                    <div>
-                        <BaseFieldLabel>Tahun Mulai</BaseFieldLabel>
+                    <div v-if="memerlukanTahun">
+                        <BaseFieldLabel>Tahun Angkatan</BaseFieldLabel>
                         <BaseInput v-model="form.tahun_mulai" type="number" />
                         <BaseInputError :message="form.errors.tahun_mulai" />
                     </div>
@@ -390,6 +523,57 @@ const visibleColumns = computed(() =>
                 </div>
             </BaseModalFooter>
         </BaseModal>
+
+        <DetailModalShell
+            :show="showDetail"
+            title="Detail Pengguna"
+            :subtitle="detailUser
+                ? `${detailUser.name}${detailUser.email ? ` · ${detailUser.email}` : ''}`
+                : ''"
+            @close="closeDetail"
+        >
+            <div v-if="detailUser">
+                <DetailFieldRow v-for="(row, rowIndex) in detailRows" :key="rowIndex">
+                    <DetailField
+                        v-for="field in row"
+                        :key="field.label"
+                        :label="field.label"
+                        :value="field.value"
+                    >
+                        <template v-if="field.type === 'roles'">
+                            <div class="flex flex-wrap gap-1.5">
+                                <BaseBadge
+                                    v-for="role in detailUser.roles || []"
+                                    :key="role.id"
+                                    variant="secondary"
+                                >
+                                    {{ role.name }}
+                                </BaseBadge>
+                                <span v-if="!detailUser.roles?.length" class="text-sm text-text-muted">
+                                    —
+                                </span>
+                            </div>
+                        </template>
+                        <template v-else-if="field.type === 'status-akun'">
+                            <BaseBadge :variant="detailUser.status ? 'success' : 'neutral'">
+                                {{ detailUser.status ? 'Aktif' : 'Nonaktif' }}
+                            </BaseBadge>
+                        </template>
+                        <template v-else-if="field.type === 'status-identitas'">
+                            <div class="flex flex-wrap gap-1.5">
+                                <BaseBadge :variant="detailUser.identitas_lengkap ? 'success' : 'warning'">
+                                    {{ detailUser.identitas_lengkap ? 'Identitas lengkap' : 'Identitas belum lengkap' }}
+                                </BaseBadge>
+                                <BaseBadge v-if="detailUser.identitas_terkunci" variant="neutral">
+                                    Terkunci
+                                </BaseBadge>
+                            </div>
+                        </template>
+                        <template v-else>{{ field.value }}</template>
+                    </DetailField>
+                </DetailFieldRow>
+            </div>
+        </DetailModalShell>
 
         <BaseModal :show="showRoles" max-width="md" @close="showRoles = false">
             <BaseModalHeader>

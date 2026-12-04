@@ -14,7 +14,7 @@ class EnsureExamReady
 
         if (! $user || ! $user->profilTerverifikasi()) {
             return to_route('onboarding.verify-identity')
-                ->with('error', 'Verifikasi identitas diperlukan sebelum mengikuti ujian.');
+                ->with('error', 'Lengkapi data identitas Anda sebelum mengikuti ujian.');
         }
 
         return $next($request);

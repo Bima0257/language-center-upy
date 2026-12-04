@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import OnboardingLayout from '@/Layouts/OnboardingLayout.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
@@ -14,6 +14,7 @@ const props = defineProps({
     opsiJenisPeserta: { type: Array, default: () => jenisPesertaOptions },
     bisaPilihJenis: { type: Boolean, default: true },
     prodiTerkunci: { type: Boolean, default: false },
+    identitasTerkunci: { type: Boolean, default: false },
     fakultas: { type: Array, default: () => [] },
     programStudi: { type: Array, default: () => [] },
 });
@@ -32,6 +33,20 @@ const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenis.
 const memerlukanInstitusi = computed(() => jenis.value === 'umum');
 const memerlukanTahun = computed(() => jenis.value === 'mahasiswa');
 const labelIdentitas = computed(() => labelIdentitasPeserta(jenis.value));
+
+watch(jenis, (jenisBaru) => {
+    if (jenisBaru === 'umum') {
+        form.fakultas_id = '';
+        form.program_studi_id = '';
+        form.tahun_mulai = '';
+    } else {
+        form.institusi = '';
+
+        if (jenisBaru === 'dosen') {
+            form.tahun_mulai = '';
+        }
+    }
+});
 
 const bisaSimpan = computed(() => {
     if (!form.nomor_identitas) return false;
@@ -79,9 +94,13 @@ function submit() {
                                 v-model="form.nomor_identitas"
                                 type="text"
                                 :placeholder="`Masukkan ${labelIdentitas}`"
-                                class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-text-body outline-none transition-all placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/10"
+                                :disabled="identitasTerkunci"
+                                class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-text-body outline-none transition-all placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-surface-container-low"
                             />
                             <p v-if="form.errors.nomor_identitas" class="mt-1 text-xs text-error-red">{{ form.errors.nomor_identitas }}</p>
+                            <p v-if="identitasTerkunci" class="mt-2 rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container">
+                                Nomor identitas terkunci karena pendaftaran ujian sudah disetujui. Hubungi admin untuk perubahan.
+                            </p>
                         </div>
 
                         <div v-if="memerlukanInstitusi">
@@ -121,11 +140,11 @@ function submit() {
                                 <p v-if="form.errors.program_studi_id" class="mt-1 text-xs text-error-red">{{ form.errors.program_studi_id }}</p>
                             </div>
                             <p v-if="prodiTerkunci" class="rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container">
-                                Program studi terkunci karena Anda sudah memiliki riwayat ujian. Hubungi admin untuk perubahan.
+                                Program studi terkunci karena pendaftaran ujian sudah disetujui atau ujian sudah diikuti. Hubungi admin untuk perubahan.
                             </p>
-                            <div>
+                            <div v-if="memerlukanTahun">
                                 <label class="mb-1.5 block text-label-md font-medium text-text-heading">
-                                    {{ jenis === 'mahasiswa' ? 'Tahun Angkatan' : 'Tahun Mulai' }}
+                                    Tahun Angkatan
                                 </label>
                                 <input
                                     v-model="form.tahun_mulai"

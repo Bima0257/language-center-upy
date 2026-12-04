@@ -32,10 +32,20 @@ const componentMeta = {
         path: "resources/js/Components/Base/BaseBadge.vue",
         description: "Label ringkas untuk status dan kategori.",
     },
+    BaseCountBadge: {
+        scope: "global",
+        path: "resources/js/Components/Base/BaseCountBadge.vue",
+        description: "Badge angka bulat untuk jumlah total pada tombol.",
+    },
     BaseAvatar: {
         scope: "global",
         path: "resources/js/Components/Base/BaseAvatar.vue",
         description: "Avatar dengan gambar atau inisial otomatis.",
+    },
+    BaseIconBadge: {
+        scope: "global",
+        path: "resources/js/Components/Base/BaseIconBadge.vue",
+        description: "Badge ikon bulat dengan warna pastel konsisten di light dan dark mode.",
     },
     EmptyState: {
         scope: "reusable",
@@ -51,6 +61,11 @@ const componentMeta = {
         scope: "global",
         path: "resources/js/Components/Base/BaseButton.vue",
         description: "Aksi utama dengan variant dan ukuran konsisten.",
+    },
+    BaseIconButton: {
+        scope: "global",
+        path: "resources/js/Components/Base/BaseIconButton.vue",
+        description: "Tombol ikon bulat dengan variant dan state yang konsisten.",
     },
     BaseTambahData: {
         scope: "global",
@@ -222,7 +237,9 @@ const componentGroups = [
         components: [
             "BaseCard",
             "BaseBadge",
+            "BaseCountBadge",
             "BaseAvatar",
+            "BaseIconBadge",
             "EmptyState",
             "StatusBadge",
         ],
@@ -233,6 +250,7 @@ const componentGroups = [
         description: "Kontrol aksi, pilihan, dan navigasi konteks.",
         components: [
             "BaseButton",
+            "BaseIconButton",
             "BaseTambahData",
             "BaseFormActions",
             "BaseBackButton",

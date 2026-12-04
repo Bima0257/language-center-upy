@@ -1,5 +1,6 @@
 <script setup>
 import AudioPlayer from '@/Components/Ujian/AudioPlayer.vue';
+import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
 
 defineProps({
     materiSoal: { type: Object, default: null },
@@ -21,12 +22,14 @@ defineProps({
                         class="bg-pastel-purple text-text-heading px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest mb-4 inline-block"
                         >{{ partSoalLabel || 'Audio' }}</span
                     >
-                    <h1
+                    <RichTextViewer
                         v-if="materiSoal"
-                        class="font-serif text-2xl leading-tight text-text-heading font-bold mb-6"
-                    >
-                        {{ materiSoal.judul }}
-                    </h1>
+                        :content="materiSoal.judul"
+                        variant="title"
+                        role="heading"
+                        aria-level="1"
+                        class="mb-6 font-serif text-2xl leading-tight font-bold"
+                    />
                     <h1
                         v-else
                         class="font-serif text-2xl leading-tight text-text-heading font-bold mb-6"

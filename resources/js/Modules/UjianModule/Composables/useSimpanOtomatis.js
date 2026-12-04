@@ -1,72 +1,275 @@
-import { ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import axios from 'axios';
 
+const RETRY_BASE_MS = 4000;
+const RETRY_MAX_MS = 20000;
+
 export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
+    const storageKey = `ujian:pending-jawaban:${sesiUjianId}`;
+    const pending = ref(bacaPending());
     const lastSaved = ref(null);
     const isSaving = ref(false);
-    const pending = new Map();
-    const inFlight = new Set();
+    const saveError = ref(null);
+    const isOffline = ref(
+        typeof navigator === 'undefined' ? false : !navigator.onLine,
+    );
+
+    const pendingAnswers = computed(() => ({ ...pending.value }));
+    const hasPending = computed(() => Object.keys(pending.value).length > 0);
+
     let debounceTimer = null;
+    let retryTimer = null;
+    let retryDelay = RETRY_BASE_MS;
+    let activeFlush = null;
 
-    function kirim(soalId, answerText) {
-        const request = axios.post(`/ujian/sesi/${sesiUjianId}/jawaban`, {
-            soal_id: soalId,
-            teks_jawaban: answerText,
-        }).then(() => {
-            lastSaved.value = new Date().toLocaleTimeString('id-ID');
-        }).catch(() => {});
+    function bacaPending() {
+        if (typeof window === 'undefined') return {};
 
-        inFlight.add(request);
-        request.finally(() => inFlight.delete(request));
-    }
+        try {
+            const raw = window.localStorage.getItem(storageKey);
 
-    function save(soalId, answerText = null) {
-        pending.set(soalId, answerText);
+            if (!raw) return {};
 
-        if (debounceTimer) clearTimeout(debounceTimer);
+            const parsed = JSON.parse(raw);
 
-        debounceTimer = setTimeout(() => {
-            debounceTimer = null;
-            flush();
-        }, debounceMs);
-    }
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                return {};
+            }
 
-    async function flush() {
-        if (debounceTimer) {
-            clearTimeout(debounceTimer);
-            debounceTimer = null;
-        }
+            const hasil = {};
 
-        while (pending.size > 0 || inFlight.size > 0) {
-            if (pending.size > 0) {
-                const entries = [...pending.entries()];
-                pending.clear();
-                isSaving.value = true;
-
-                for (const [soalId, answerText] of entries) {
-                    kirim(soalId, answerText);
+            for (const [soalId, nilai] of Object.entries(parsed)) {
+                if (nilai === null || typeof nilai === 'string') {
+                    hasil[soalId] = nilai;
                 }
             }
 
-            if (inFlight.size > 0) {
-                await Promise.all([...inFlight]);
-            }
+            return hasil;
+        } catch {
+            return {};
+        }
+    }
+
+    function simpanPending() {
+        if (typeof window === 'undefined') return;
+
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(pending.value));
+        } catch {
+            // localStorage bisa penuh/diblokir; queue tetap hidup di memori.
+        }
+    }
+
+    async function kirim(soalId, answerText) {
+        await axios.post(`/ujian/sesi/${sesiUjianId}/jawaban`, {
+            soal_id: soalId,
+            teks_jawaban: answerText,
+        });
+
+        if (pending.value[soalId] === answerText) {
+            delete pending.value[soalId];
+            simpanPending();
         }
 
-        isSaving.value = false;
+        lastSaved.value = new Date().toLocaleTimeString('id-ID');
     }
 
-    function saveImmediate(soalId, answerText = null) {
-        save(soalId, answerText);
+    function jadwalkanRetry() {
+        if (isOffline.value || retryTimer) return;
 
-        return flush();
+        retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            flush().catch(() => {});
+            retryDelay = Math.min(RETRY_MAX_MS, Math.round(retryDelay * 1.5));
+        }, retryDelay);
     }
+
+    async function jalankanFlush() {
+        if (debounceTimer) {
+            window.clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+
+        if (Object.keys(pending.value).length === 0) {
+            saveError.value = null;
+
+            return;
+        }
+
+        isSaving.value = true;
+        let errorPermanen = null;
+
+        try {
+            while (Object.keys(pending.value).length > 0) {
+                const entries = Object.entries(pending.value);
+                const results = await Promise.allSettled(
+                    entries.map(([soalId, nilai]) => kirim(soalId, nilai)),
+                );
+
+                let gagalSementara = false;
+
+                results.forEach((hasil, index) => {
+                    if (hasil.status === 'fulfilled') return;
+
+                    const [soalId, nilai] = entries[index];
+                    const status = hasil.reason?.response?.status;
+
+                    if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+                        if (pending.value[soalId] === nilai) {
+                            delete pending.value[soalId];
+                            simpanPending();
+                        }
+
+                        errorPermanen = 'Sebagian jawaban tidak dapat disimpan karena waktu/section sudah berakhir.';
+
+                        return;
+                    }
+
+                    gagalSementara = true;
+                });
+
+                if (gagalSementara) {
+                    throw new Error('Jawaban belum tersimpan. Periksa koneksi Anda.');
+                }
+            }
+
+            saveError.value = errorPermanen;
+            retryDelay = RETRY_BASE_MS;
+            lastSaved.value = new Date().toLocaleTimeString('id-ID');
+        } catch (error) {
+            saveError.value = errorPermanen
+                || error?.message
+                || 'Jawaban belum tersimpan.';
+            jadwalkanRetry();
+
+            throw error;
+        } finally {
+            isSaving.value = false;
+        }
+    }
+
+    function flush() {
+        if (debounceTimer) {
+            window.clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+
+        if (activeFlush) return activeFlush;
+
+        activeFlush = jalankanFlush().finally(() => {
+            activeFlush = null;
+        });
+
+        return activeFlush;
+    }
+
+    function save(soalId, answerText = null) {
+        pending.value[soalId] = answerText;
+        simpanPending();
+        saveError.value = null;
+
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+
+        if (isOffline.value) return;
+
+        debounceTimer = window.setTimeout(() => {
+            debounceTimer = null;
+            flush().catch(() => {});
+        }, debounceMs);
+    }
+
+    function retry() {
+        if (retryTimer) {
+            window.clearTimeout(retryTimer);
+            retryTimer = null;
+        }
+
+        return flush().catch(() => {});
+    }
+
+    function ambilCsrfToken() {
+        if (typeof document === 'undefined') return '';
+
+        const meta = document.querySelector('meta[name="csrf-token"]');
+
+        if (meta?.content) return meta.content;
+
+        const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+        return match ? decodeURIComponent(match[1]) : '';
+    }
+
+    function kirimSaatHalamanDitutup() {
+        if (typeof window === 'undefined') return;
+        if (Object.keys(pending.value).length === 0) return;
+
+        const token = ambilCsrfToken();
+
+        for (const [soalId, nilai] of Object.entries(pending.value)) {
+            fetch(`/ujian/sesi/${sesiUjianId}/jawaban`, {
+                method: 'POST',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(token ? { 'X-CSRF-TOKEN': token } : {}),
+                },
+                body: JSON.stringify({
+                    soal_id: soalId,
+                    teks_jawaban: nilai,
+                }),
+            }).catch(() => {});
+        }
+    }
+
+    function tanganiOnline() {
+        isOffline.value = false;
+        retry();
+    }
+
+    function tanganiOffline() {
+        isOffline.value = true;
+    }
+
+    function tanganiVisibilitas() {
+        if (document.visibilityState === 'hidden') {
+            kirimSaatHalamanDitutup();
+        }
+    }
+
+    if (typeof window !== 'undefined') {
+        window.addEventListener('online', tanganiOnline);
+        window.addEventListener('offline', tanganiOffline);
+        window.addEventListener('pagehide', kirimSaatHalamanDitutup);
+        document.addEventListener('visibilitychange', tanganiVisibilitas);
+
+        if (hasPending.value && !isOffline.value) {
+            window.setTimeout(() => retry(), 0);
+        }
+    }
+
+    onUnmounted(() => {
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+        if (retryTimer) window.clearTimeout(retryTimer);
+
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('online', tanganiOnline);
+            window.removeEventListener('offline', tanganiOffline);
+            window.removeEventListener('pagehide', kirimSaatHalamanDitutup);
+            document.removeEventListener('visibilitychange', tanganiVisibilitas);
+        }
+    });
 
     return {
         lastSaved,
         isSaving,
+        isOffline,
+        saveError,
+        hasPending,
+        pendingAnswers,
         save,
-        saveImmediate,
         flush,
+        retry,
     };
 }

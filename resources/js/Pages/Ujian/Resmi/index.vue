@@ -3,8 +3,7 @@ import { computed } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import EmptyState from '@/Components/Shared/EmptyState.vue';
-import InfoUjianResmi from '@/Pages/Ujian/Resmi/Components/InfoUjianResmi.vue';
-import KartuGelombangUjian from '@/Pages/Ujian/Resmi/Components/KartuGelombangUjian.vue';
+import KartuUjianResmi from '@/Pages/Ujian/Resmi/Components/KartuUjianResmi.vue';
 import { slotRelevanUntukPeserta } from '@/constants/statusSlotUjian';
 import { IconCalendarEvent } from '@tabler/icons-vue';
 
@@ -43,16 +42,13 @@ const daftarUjian = computed(() => {
             description="Saat ini belum ada ujian resmi yang berjadwal untuk Anda."
         />
 
-        <div v-else class="space-y-6">
-            <section v-for="grup in daftarUjian" :key="grup.ujian.id" class="space-y-5">
-                <InfoUjianResmi :ujian="grup.ujian" />
-
-                <KartuGelombangUjian
-                    v-for="periode in grup.periode"
-                    :key="periode.id"
-                    :periode="periode"
-                />
-            </section>
+        <div v-else class="space-y-5">
+            <KartuUjianResmi
+                v-for="grup in daftarUjian"
+                :key="grup.ujian.id"
+                :ujian="grup.ujian"
+                :periode="grup.periode"
+            />
         </div>
     </TataLetakDasbor>
 </template>

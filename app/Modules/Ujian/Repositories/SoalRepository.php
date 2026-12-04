@@ -45,11 +45,6 @@ class SoalRepository implements SoalRepositoryInterface
         return Soal::whereKey($id)->whereHas('partUjian')->exists();
     }
 
-    public function temukanDenganRelasi(string $id): ?Soal
-    {
-        return Soal::with(['materiSoal.mediaMateriSoal', 'bankSoal', 'partSoal', 'pembuat', 'pengubah'])->find($id);
-    }
-
     public function create(array $data): Soal
     {
         return Soal::create($data);
@@ -100,6 +95,29 @@ class SoalRepository implements SoalRepositoryInterface
         $soal->delete();
     }
 
+    public function temukanBanyakUntukBank(string $bankId, array $ids): Collection
+    {
+        return Soal::query()
+            ->where('bank_soal_id', $bankId)
+            ->whereIn('id', $ids)
+            ->get();
+    }
+
+    public function hitungDipakaiUjian(array $ids): int
+    {
+        return Soal::query()
+            ->whereIn('id', $ids)
+            ->whereHas('partUjian')
+            ->count();
+    }
+
+    public function deleteBanyak(array $ids): int
+    {
+        return Soal::query()
+            ->whereIn('id', $ids)
+            ->delete();
+    }
+
     public function urutanMaksimumMateriSoal(string $materiId): int
     {
         return Soal::where('materi_soal_id', $materiId)->max('urutan') ?? 0;
@@ -108,6 +126,16 @@ class SoalRepository implements SoalRepositoryInterface
     public function semuaUntukPratinjauBank(string $bankId): Collection
     {
         return Soal::with(['materiSoal.mediaMateriSoal', 'section', 'partSoal'])
+            ->where('bank_soal_id', $bankId)
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function semuaKunciJawabanUntukBank(string $bankId): Collection
+    {
+        return Soal::with(['section:id,nama,urutan', 'partSoal:id,nama,urutan'])
+            ->select(['id', 'bank_soal_id', 'section_id', 'part_soal_id', 'teks_soal', 'kunci_jawaban', 'urutan'])
             ->where('bank_soal_id', $bankId)
             ->orderBy('urutan')
             ->orderBy('id')

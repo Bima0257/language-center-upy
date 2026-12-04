@@ -2,6 +2,7 @@ import {
     IconChartPie,
     IconBooks,
     IconClipboardCheck,
+    IconCircleCheck,
     IconFileDescription,
     IconEyeCheck,
     IconUsers,
@@ -15,8 +16,9 @@ import {
     IconSettings,
     IconBuilding,
     IconSchool,
-    IconChartBar,
     IconPlayerPlay,
+    IconTemplate,
+    IconCarouselHorizontal,
 } from "@tabler/icons-vue";
 
 export function getNav(roles, permissions = []) {
@@ -68,8 +70,26 @@ export function getNav(roles, permissions = []) {
         nav.push(
             { label: "Dasbor", icon: IconChartPie, route: "dasbor" },
             {
-                label: "Master Data",
-                icon: IconFolders,
+                label: "Data Akademik",
+                icon: IconSchool,
+                children: [
+                    {
+                        label: "Fakultas",
+                        icon: IconBuilding,
+                        route: "admin.data-induk.fakultas.daftar",
+                        permission: "admin.data-induk.fakultas.daftar",
+                    },
+                    {
+                        label: "Program Studi",
+                        icon: IconSchool,
+                        route: "admin.data-induk.program-studi.daftar",
+                        permission: "admin.data-induk.program-studi.daftar",
+                    },
+                ],
+            },
+            {
+                label: "Konfigurasi Ujian",
+                icon: IconSettings,
                 children: [
                     {
                         label: "Program Tes",
@@ -84,16 +104,10 @@ export function getNav(roles, permissions = []) {
                         permission: "admin.data-induk.section.daftar",
                     },
                     {
-                        label: "Fakultas",
-                        icon: IconBuilding,
-                        route: "admin.data-induk.fakultas.daftar",
-                        permission: "admin.data-induk.fakultas.daftar",
-                    },
-                    {
-                        label: "Jurusan",
-                        icon: IconSchool,
-                        route: "admin.data-induk.program-studi.daftar",
-                        permission: "admin.data-induk.program-studi.daftar",
+                        label: "Aturan Penilaian",
+                        icon: IconSettings,
+                        route: "admin.data-induk.aturan-penilaian.daftar",
+                        permission: "admin.data-induk.aturan-penilaian.daftar",
                     },
                     {
                         label: "Interpretasi Skor",
@@ -101,24 +115,12 @@ export function getNav(roles, permissions = []) {
                         route: "admin.data-induk.interpretasi-skor.daftar",
                         permission: "admin.data-induk.interpretasi-skor.daftar",
                     },
-                    {
-                        label: "Aturan Penilaian",
-                        icon: IconSettings,
-                        route: "admin.data-induk.aturan-penilaian.daftar",
-                        permission: "admin.data-induk.aturan-penilaian.daftar",
-                    },
                 ],
             },
             {
-                label: "Soal",
+                label: "Materi & Soal",
                 icon: IconBooks,
                 children: [
-                    {
-                        label: "Bank Soal Manager",
-                        icon: IconFolders,
-                        route: "pustaka-soal.bank-soal.daftar",
-                        permission: "pustaka-soal.bank-soal.daftar",
-                    },
                     {
                         label: "Part Soal",
                         icon: IconListDetails,
@@ -127,15 +129,15 @@ export function getNav(roles, permissions = []) {
                     },
                     {
                         label: "Bank Soal",
-                        icon: IconBooks,
-                        route: "pustaka-soal.daftar",
-                        permission: "pustaka-soal.daftar",
+                        icon: IconFolders,
+                        route: "pustaka-soal.bank-soal.daftar",
+                        permission: "pustaka-soal.bank-soal.daftar",
                     },
                 ],
             },
             {
-                label: "Manajemen Ujian",
-                icon: IconFileDescription,
+                label: "Pelaksanaan Ujian",
+                icon: IconClipboardCheck,
                 children: [
                     {
                         label: "Daftar Ujian",
@@ -150,16 +152,22 @@ export function getNav(roles, permissions = []) {
                         permission: "admin.demo-ujian.daftar",
                     },
                     {
-                        label: "Penjadwalan",
+                        label: "Penjadwalan Ujian",
                         icon: IconCalendarEvent,
                         route: "admin.periode-ujian.daftar",
                         permission: "admin.periode-ujian.daftar",
                     },
                     {
-                        label: "Pendaftaran Ujian",
+                        label: "Periode Pendaftaran",
                         icon: IconUsers,
                         route: "admin.pendaftaran-ujian.daftar",
                         permission: "admin.pendaftaran-ujian.daftar",
+                    },
+                    {
+                        label: "Approval Pendaftaran",
+                        icon: IconCircleCheck,
+                        route: "admin.pendaftaran-ujian.approval",
+                        permission: "admin.pendaftaran-ujian.approval",
                     },
                     {
                         label: "Peserta Ujian",
@@ -167,30 +175,54 @@ export function getNav(roles, permissions = []) {
                         route: "admin.pendaftaran-ujian.peserta-semua",
                         permission: "admin.pendaftaran-ujian.peserta-semua",
                     },
+                    {
+                        label: "Monitoring Ujian",
+                        icon: IconEyeCheck,
+                        route: "pengawas.dasbor",
+                        permission: "pengawas.dasbor",
+                        matchPrefixes: ["pengawas.sesi"],
+                    },
                 ],
             },
             {
-                label: "Sertifikat",
-                icon: IconCertificate,
-                route: "admin.sertifikat.daftar",
-                permission: "admin.sertifikat.daftar",
-            },
-            {
-                label: "Dasbor Pengawas",
-                icon: IconEyeCheck,
-                route: "pengawas.dasbor",
-                permission: "pengawas.dasbor",
-                matchPrefixes: ["pengawas.sesi"],
-            },
-            {
-                label: "Manajemen Pengguna",
-                icon: IconUsers,
+                label: "Hasil & Laporan",
+                icon: IconReport,
                 children: [
                     {
-                        label: "Pengguna",
-                        icon: IconUsers,
-                        route: "admin.identity.users.index",
-                        permission: "admin.identity.users.index",
+                        label: "Sertifikat",
+                        icon: IconCertificate,
+                        route: "admin.sertifikat.daftar",
+                        permission: "admin.sertifikat.daftar",
+                    },
+                    {
+                        label: "Laporan Sesi",
+                        icon: IconReport,
+                        route: "admin.laporan.sesi",
+                        permission: "admin.laporan.sesi",
+                    },
+                ],
+            },
+            {
+                label: "CMS",
+                icon: IconTemplate,
+                children: [
+                    {
+                        label: "Hero Carousel",
+                        icon: IconCarouselHorizontal,
+                        route: "admin.cms.hero-carousel.daftar",
+                        permission: "admin.cms.hero-carousel.daftar",
+                    },
+                ],
+            },
+            {
+                label: "Sistem",
+                icon: IconSettings,
+                children: [
+                    {
+                        label: "Permission",
+                        icon: IconCategory,
+                        route: "admin.identity.permissions.index",
+                        permission: "admin.identity.permissions.index",
                     },
                     {
                         label: "Role",
@@ -199,43 +231,30 @@ export function getNav(roles, permissions = []) {
                         permission: "admin.identity.roles.index",
                     },
                     {
-                        label: "Permission",
+                        label: "Pengguna",
+                        icon: IconUsers,
+                        route: "admin.identity.users.index",
+                        permission: "admin.identity.users.index",
+                    },
+                    {
+                        label: "Pengaturan",
+                        icon: IconSettings,
+                        route: "admin.pengaturan.daftar",
+                        permission: "admin.pengaturan.daftar",
+                    },
+                    {
+                        label: "Catatan Aktivitas",
+                        icon: IconHistory,
+                        route: "admin.catatan-aktivitas.daftar",
+                        permission: "admin.catatan-aktivitas.daftar",
+                    },
+                    {
+                        label: "Pratinjau Komponen",
                         icon: IconCategory,
-                        route: "admin.identity.permissions.index",
-                        permission: "admin.identity.permissions.index",
+                        route: "admin.komponen.daftar",
+                        permission: "admin.komponen.daftar",
                     },
                 ],
-            },
-            {
-                label: "Log Aktivitas",
-                icon: IconHistory,
-                route: "admin.catatan-aktivitas.daftar",
-                permission: "admin.catatan-aktivitas.daftar",
-            },
-            {
-                label: "Analitik",
-                icon: IconChartBar,
-                route: "admin.analitik.daftar",
-                permission: "admin.analitik.daftar",
-            },
-            {
-                label: "Pengaturan",
-                icon: IconSettings,
-                route: "admin.pengaturan.daftar",
-                permission: "admin.pengaturan.daftar",
-            },
-            {
-                label: "Pratinjau Komponen",
-                icon: IconCategory,
-                route: "admin.komponen.daftar",
-                permission: "admin.komponen.daftar",
-            },
-            {
-                label: "Laporan",
-                icon: IconReport,
-                route: "admin.laporan.sesi",
-                permission: "admin.laporan.sesi",
-                matchPrefixes: ["admin.laporan.sesi"],
             },
         );
     }

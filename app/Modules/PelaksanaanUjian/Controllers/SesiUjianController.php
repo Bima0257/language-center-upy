@@ -13,6 +13,8 @@ use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
+use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
+use App\Modules\DataInduk\Services\LayananSertifikat;
 use App\Modules\Keamanan\Actions\CatatPelanggaran;
 use App\Modules\PelaksanaanUjian\Actions\Keaktifan;
 use App\Modules\PelaksanaanUjian\Actions\MulaiSesiUjian;
@@ -21,6 +23,8 @@ use App\Modules\PelaksanaanUjian\Actions\SerahkanUjian;
 use App\Modules\PelaksanaanUjian\Actions\SimpanJawaban;
 use App\Modules\PelaksanaanUjian\DTOs\HasilWaktuUjian;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
+use App\Modules\PelaksanaanUjian\Services\DetektorPerangkat;
+use App\Modules\PelaksanaanUjian\Services\LayananHasilUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananWaktuUjian;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
@@ -41,9 +45,13 @@ class SesiUjianController extends Controller
         private Keaktifan $keaktifan,
         private CatatPelanggaran $catatPelanggaran,
         private LayananPelaksanaanUjian $layananPelaksanaan,
+        private LayananHasilUjian $layananHasil,
         private LayananPendaftaranUjian $layananPendaftaran,
         private LayananWaktuUjian $layananWaktu,
         private SesiUjianRepositoryInterface $sesiRepo,
+        private SertifikatRepositoryInterface $sertifikatRepo,
+        private LayananSertifikat $layananSertifikat,
+        private DetektorPerangkat $detektorPerangkat,
     ) {}
 
     public function tersedia(): Response
@@ -90,14 +98,47 @@ class SesiUjianController extends Controller
 
     public function sertifikat(): Response
     {
-        $sertifikat = Sertifikat::whereHas('sesiUjian', fn ($q) => $q->where('pengguna_id', auth()->id()))
-            ->with(['sesiUjian.ujian', 'sesiUjian.slotUjian.periodeUjian.ujian'])
-            ->orderByDesc('diterbitkan_pada')
-            ->get();
-
         return Inertia::render('Ujian/Sertifikat/index', [
-            'sertifikat' => $sertifikat,
+            'sertifikat' => $this->layananSertifikat->daftarUntukPengguna((string) auth()->id()),
         ]);
+    }
+
+    public function detailSertifikat(Sertifikat $sertifikat): Response
+    {
+        $sertifikat = $this->sertifikatRepo->temukanDenganRelasi($sertifikat->id);
+
+        abort_if(
+            $sertifikat === null
+            || $sertifikat->sesiUjian->pengguna_id !== auth()->id(),
+            404,
+        );
+
+        return Inertia::render('Ujian/Sertifikat/Detail', [
+            'sertifikat' => $this->layananSertifikat->dataTampilan($sertifikat),
+            'backUrl' => route('ujian.sertifikat'),
+        ]);
+    }
+
+    public function hasil(SesiUjian $sesiUjian): Response|RedirectResponse
+    {
+        /** @var Pengguna $pengguna */
+        $pengguna = auth()->user();
+
+        $sesi = $this->sesiRepo->temukanHasilUntukPengguna($sesiUjian->id, $pengguna->id);
+
+        abort_if($sesi === null, 404);
+
+        if ($sesi->hasilDibatalkan()) {
+            return to_route('ujian.riwayat')
+                ->with('error', 'Hasil ujian ini telah dibatalkan oleh pengawas.');
+        }
+
+        if ($sesi->status !== StatusSesi::SUBMITTED) {
+            return to_route('ujian.kerjakan', $sesi->id)
+                ->with('error', 'Ujian belum diselesaikan.');
+        }
+
+        return Inertia::render('Ujian/Hasil/index', $this->layananHasil->data($sesi));
     }
 
     public function pemeriksaanAwal(SlotUjian $slotUjian): Response|RedirectResponse
@@ -132,11 +173,11 @@ class SesiUjianController extends Controller
         return to_route('ujian.kerjakan', ['sesiUjian' => $hasil->sesiId]);
     }
 
-    public function mulai(SlotUjian $slotUjian): RedirectResponse
+    public function mulai(Request $request, SlotUjian $slotUjian): RedirectResponse
     {
-        $tervalidasi = request()->validate([
-            'jenis_perangkat' => ['required', 'in:desktop,mobile,tablet'],
-            'agen_pengguna_perangkat' => ['required', 'string', 'max:1000'],
+        $request->validate([
+            'platform_perangkat' => ['nullable', 'string', 'max:50'],
+            'max_touch_points' => ['nullable', 'integer', 'min:0', 'max:100'],
             'swafoto' => [
                 'required',
                 'image',
@@ -146,17 +187,19 @@ class SesiUjianController extends Controller
             ],
         ]);
 
-        if (in_array($tervalidasi['jenis_perangkat'], ['mobile', 'tablet'])) {
-            return back()->with('error', 'Ujian hanya dapat diakses dari laptop atau komputer. HP dan tablet tidak diperbolehkan.');
+        $jenisPerangkat = $this->detektorPerangkat->jenis($request);
+
+        if ($jenisPerangkat !== 'desktop') {
+            return back()->with('error', 'Ujian resmi hanya dapat dikerjakan dari laptop atau komputer. HP dan tablet tidak diperbolehkan.');
         }
 
         try {
             $hasil = $this->mulaiSesi->execute(
                 penggunaId: auth()->id(),
                 slotUjianId: $slotUjian->id,
-                jenisPerangkat: $tervalidasi['jenis_perangkat'],
-                agenPenggunaPerangkat: $tervalidasi['agen_pengguna_perangkat'],
-                swafoto: request()->file('swafoto'),
+                jenisPerangkat: $jenisPerangkat,
+                agenPenggunaPerangkat: (string) ($request->userAgent() ?? ''),
+                swafoto: $request->file('swafoto'),
             );
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
@@ -240,23 +283,18 @@ class SesiUjianController extends Controller
         $sesiTerkini = $sesiUjian->fresh();
 
         if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
-            return to_route('dasbor')->with('success', 'Ujian sudah disubmit sebelumnya.');
+            return to_route('ujian.hasil', $sesiUjian->id)
+                ->with('success', 'Ujian sudah disubmit sebelumnya.');
         }
 
         try {
-            $hasil = $this->serahkanUjian->execute($sesiUjian->id);
+            $this->serahkanUjian->execute($sesiUjian->id);
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        $statusKelulusan = $hasil->lulus ? 'Lulus' : 'Tidak Lulus';
-        $labelTingkat = $hasil->labelTingkat !== null ? ' — '.$hasil->labelTingkat : '';
-
-        return to_route('dasbor')
-            ->with(
-                'success',
-                "Ujian berhasil disubmit. Total skor: {$hasil->skorTotal}/{$hasil->skorTotalMaksimum}{$labelTingkat} ({$statusKelulusan})",
-            );
+        return to_route('ujian.hasil', $sesiUjian->id)
+            ->with('success', 'Ujian berhasil dikumpulkan.');
     }
 
     public function keaktifan(SesiUjian $sesiUjian): JsonResponse

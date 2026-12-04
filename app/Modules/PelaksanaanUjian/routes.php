@@ -11,11 +11,16 @@ Route::middleware(['auth', 'verified', 'route.permission'])
         Route::get('/riwayat', [SesiUjianController::class, 'riwayat'])->name('riwayat');
         Route::get('/jadwal', [SesiUjianController::class, 'jadwal'])->name('jadwal');
         Route::get('/sertifikat', [SesiUjianController::class, 'sertifikat'])->name('sertifikat');
+        Route::get('/sertifikat/{sertifikat}', [SesiUjianController::class, 'detailSertifikat'])
+            ->whereUuid('sertifikat')
+            ->name('sertifikat.detail');
         Route::post('/tryout/{ujian}/mulai', [SesiUjianController::class, 'mulaiTryout'])->name('tryout.mulai');
         Route::get('/slot/{slotUjian}/pemeriksaan-awal', [SesiUjianController::class, 'pemeriksaanAwal'])->name('pemeriksaan-awal');
         Route::post('/slot/{slotUjian}/mulai', [SesiUjianController::class, 'mulai'])->name('mulai');
 
-        Route::middleware('exam.session.active')->group(function () {
+        Route::get('/sesi/{sesiUjian}/hasil', [SesiUjianController::class, 'hasil'])->name('hasil');
+
+        Route::middleware(['exam.session.active', 'exam.desktop'])->group(function () {
             Route::get('/sesi/{sesiUjian}/{partUjian?}', [SesiUjianController::class, 'kerjakan'])->name('kerjakan');
             Route::post('/sesi/{sesiUjian}/jawaban', [SesiUjianController::class, 'simpanJawaban'])->name('simpan-jawaban');
             Route::post('/sesi/{sesiUjian}/selesaikan-part', [SesiUjianController::class, 'selesaikanPart'])->name('selesaikan-part');

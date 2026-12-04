@@ -17,7 +17,7 @@ class TinjauPendaftaranUjianRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'catatan_admin' => ['nullable', 'string', 'max:2000'],
+            'catatan_admin' => ['nullable', 'string', 'max:16000'],
         ];
     }
 }

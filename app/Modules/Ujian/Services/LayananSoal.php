@@ -70,21 +70,6 @@ class LayananSoal
         ];
     }
 
-    public function dataUbah(Soal $soal): array
-    {
-        $soalDenganRelasi = $this->soalRepo->temukanDenganRelasi($soal->id);
-        $materiSoalAktif = $soalDenganRelasi?->materiSoal;
-
-        return [
-            'soal' => $soalDenganRelasi,
-            'bankSoal' => $this->bankSoalRepo->semuaAktifBerurutan(),
-            'opsiSection' => $this->opsiSection($soalDenganRelasi?->bankSoal?->program_tes_id),
-            'partSoal' => $this->partSoalRepo->semuaAktifBerurutan(),
-            'materiSoal' => $materiSoalAktif !== null ? [$materiSoalAktif] : [],
-            'kebijakanMateriSoal' => $this->kebijakanMateri->semuaUntukFrontend(),
-        ];
-    }
-
     public function dataDaftar(array $filter): array
     {
         $bankSoalId = $filter['bank_soal_id'] ?? null;
@@ -182,6 +167,57 @@ class LayananSoal
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function dataKunciJawaban(string $bankSoalId): array
+    {
+        $bankSoal = $this->bankSoalRepo->find($bankSoalId);
+
+        if ($bankSoal === null) {
+            throw (new ModelNotFoundException)->setModel(BankSoal::class, [$bankSoalId]);
+        }
+
+        $soal = $this->soalRepo->semuaKunciJawabanUntukBank($bankSoal->id)
+            ->sortBy(function (Soal $item): string {
+                $urutanPart = $item->partSoal === null ? 999 : $item->partSoal->urutan;
+
+                return sprintf(
+                    '%03d-%03d-%03d-%s',
+                    $item->section->urutan,
+                    $urutanPart,
+                    $item->urutan,
+                    $item->id,
+                );
+            })
+            ->values();
+
+        $nomor = 0;
+
+        return [
+            'bank' => [
+                'id' => $bankSoal->id,
+                'nama' => $bankSoal->nama,
+            ],
+            'soal' => $soal
+                ->map(function (Soal $item) use (&$nomor): array {
+                    $nomor++;
+
+                    return [
+                        'nomor' => $nomor,
+                        'id' => $item->id,
+                        'section_id' => $item->section_id,
+                        'section_nama' => $item->section->nama,
+                        'part_soal_id' => $item->part_soal_id,
+                        'part_nama' => $item->partSoal === null ? 'Soal Standalone' : $item->partSoal->nama,
+                        'teks_soal' => $item->teks_soal,
+                        'kunci_jawaban' => $item->kunci_jawaban,
+                    ];
+                })
+                ->all(),
+        ];
+    }
+
     public function simpanPustaka(array $validated, ?Request $request): int
     {
         $storedFiles = [];
@@ -191,9 +227,10 @@ class LayananSoal
                 $bankSoalId = $validated['bank_soal_id'];
                 $this->pastikanBankBelumDipakai($bankSoalId);
                 $materiId = $validated['materi_soal_id'] ?? null;
+                $judulMateriBaru = $this->bersihkanJudulMateriBaru($validated['materi_baru_judul'] ?? null);
 
-                if (! $materiId && ! empty($validated['materi_baru_judul'])) {
-                    $materi = $this->buatMateriDariRequest($validated, $request, $storedFiles);
+                if (! $materiId && $judulMateriBaru !== null) {
+                    $materi = $this->buatMateriDariRequest($validated, $judulMateriBaru, $request, $storedFiles);
                     $materiId = $materi->id;
                 }
 
@@ -252,6 +289,19 @@ class LayananSoal
             }
 
             throw $e;
+        }
+
+        $bankSoal = $this->bankSoalRepo->find($validated['bank_soal_id']);
+
+        if ($bankSoal !== null) {
+            activity()
+                ->performedOn($bankSoal)
+                ->event('created')
+                ->withProperties([
+                    'jumlah' => $count,
+                    'materi_soal_id' => $validated['materi_soal_id'] ?? null,
+                ])
+                ->log('Soal dibuat');
         }
 
         return $count;
@@ -419,6 +469,7 @@ class LayananSoal
             'pilihan_b' => $soal->pilihan_b,
             'pilihan_c' => $soal->pilihan_c,
             'pilihan_d' => $soal->pilihan_d,
+            'kunci_jawaban' => $soal->kunci_jawaban,
             'urutan' => $soal->urutan,
             'nomor_global' => $nomorGlobal,
             'materiSoal' => $soal->materiSoal,
@@ -456,6 +507,12 @@ class LayananSoal
         $data = $validated;
         $data['pengubah_id'] = auth()->id();
         $this->soalRepo->update($soal, $data);
+
+        activity()
+            ->performedOn($soal)
+            ->event('updated')
+            ->withProperties(['changed_fields' => array_keys($validated)])
+            ->log('Soal diperbarui');
     }
 
     public function hapus(Soal $soal): void
@@ -463,6 +520,56 @@ class LayananSoal
         $this->pastikanSoalBelumDikunci($soal);
 
         $this->soalRepo->delete($soal);
+
+        activity()
+            ->performedOn($soal)
+            ->event('deleted')
+            ->withProperties(['bank_soal_id' => $soal->bank_soal_id])
+            ->log('Soal dihapus');
+    }
+
+    /**
+     * @param  array<string>  $soalIds
+     */
+    public function hapusMassal(string $bankSoalId, array $soalIds): int
+    {
+        if ($this->bankSoalRepo->digunakanDalamUjian($bankSoalId)) {
+            throw ValidationException::withMessages([
+                'bank_soal_id' => 'Soal tidak bisa dihapus karena bank soal sudah digunakan di ujian.',
+            ]);
+        }
+
+        $jumlahDitemukan = $this->soalRepo
+            ->temukanBanyakUntukBank($bankSoalId, $soalIds)
+            ->count();
+
+        if ($jumlahDitemukan !== count($soalIds)) {
+            throw ValidationException::withMessages([
+                'soal_ids' => 'Beberapa soal tidak ditemukan pada bank soal ini.',
+            ]);
+        }
+
+        if ($this->soalRepo->hitungDipakaiUjian($soalIds) > 0) {
+            throw ValidationException::withMessages([
+                'soal_ids' => 'Soal tidak bisa dihapus karena sudah digunakan di ujian.',
+            ]);
+        }
+
+        DB::transaction(function () use ($soalIds): void {
+            $this->soalRepo->deleteBanyak($soalIds);
+        });
+
+        $bankSoal = $this->bankSoalRepo->find($bankSoalId);
+
+        if ($bankSoal !== null) {
+            activity()
+                ->performedOn($bankSoal)
+                ->event('deleted')
+                ->withProperties(['jumlah' => count($soalIds)])
+                ->log('Soal massal dihapus');
+        }
+
+        return count($soalIds);
     }
 
     public function simpan(array $validated): void
@@ -477,10 +584,16 @@ class LayananSoal
             $this->pastikanKebijakanMateriSoal($validated);
             $this->pastikanMateriSatuGrup([$validated]);
 
-            $this->soalRepo->create(array_merge(
+            $soal = $this->soalRepo->create(array_merge(
                 $validated,
                 ['pembuat_id' => auth()->id()]
             ));
+
+            activity()
+                ->performedOn($soal)
+                ->event('created')
+                ->withProperties(['bank_soal_id' => $soal->bank_soal_id])
+                ->log('Soal dibuat');
         });
     }
 
@@ -500,6 +613,12 @@ class LayananSoal
             $validated,
             ['pengubah_id' => auth()->id()]
         ));
+
+        activity()
+            ->performedOn($soal)
+            ->event('updated')
+            ->withProperties(['changed_fields' => array_keys($validated)])
+            ->log('Soal diperbarui');
     }
 
     public function memilikiDuplikatDalam(array $items, callable $ambilKunci): bool
@@ -509,11 +628,11 @@ class LayananSoal
         return count($keys) !== count(array_unique($keys));
     }
 
-    private function buatMateriDariRequest(array $validated, ?Request $request, array &$berkasTersimpan): MateriSoal
+    private function buatMateriDariRequest(array $validated, string $judul, ?Request $request, array &$berkasTersimpan): MateriSoal
     {
         $materi = $this->materiSoalRepo->create([
             'bank_soal_id' => $validated['bank_soal_id'],
-            'judul' => $validated['materi_baru_judul'],
+            'judul' => $judul,
             'isi_teks' => ! empty($validated['materi_baru_isi_teks'])
                 ? Purifier::clean($validated['materi_baru_isi_teks'])
                 : null,
@@ -530,6 +649,22 @@ class LayananSoal
         );
 
         return $materi;
+    }
+
+    private function bersihkanJudulMateriBaru(?string $judul): ?string
+    {
+        if ($judul === null) {
+            return null;
+        }
+
+        $bersih = Purifier::clean($judul);
+        $teks = html_entity_decode(strip_tags($bersih), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        if (trim(str_replace("\u{00A0}", ' ', $teks)) === '') {
+            return null;
+        }
+
+        return $bersih;
     }
 
     private function pastikanKonteksSoal(

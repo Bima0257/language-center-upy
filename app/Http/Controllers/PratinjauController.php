@@ -121,6 +121,7 @@ class PratinjauController extends Controller
                     $soalId,
                 ),
                 'manageUrl' => route('pustaka-soal.daftar', ['bank_soal_id' => $bankSoalId]),
+                'showAnswerKey' => true,
             ]);
         }
 
@@ -324,7 +325,7 @@ class PratinjauController extends Controller
                 'id' => "gen-listening-{$partIndex}",
                 'judul' => self::LISTENING_TITLES[$partName] ?? 'Audio Materi',
                 'isi_teks' => null,
-                'url_gambar' => 'assets/image/default-passage.png',
+                'url_gambar' => 'assets/image/placeholder/default-passage.png',
                 'url_audio' => 'assets/audio/demo.mp3',
                 'memiliki_audio' => true,
                 'memiliki_gambar' => true,
@@ -344,7 +345,7 @@ class PratinjauController extends Controller
             'id' => "gen-reading-{$partIndex}",
             'judul' => $source['judul'],
             'isi_teks' => implode('', $paragraphs),
-            'url_gambar' => 'assets/image/default-passage.png',
+            'url_gambar' => 'assets/image/placeholder/default-passage.png',
             'url_audio' => null,
             'memiliki_audio' => false,
             'memiliki_gambar' => true,

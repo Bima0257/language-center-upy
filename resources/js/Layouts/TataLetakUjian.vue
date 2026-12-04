@@ -1,5 +1,5 @@
 <script setup>
-import TimerDisplay from '@/Layouts/Ujian/Components/TimerDisplay.vue';
+import RingkasanWaktuUjian from '@/Layouts/Ujian/Components/RingkasanWaktuUjian.vue';
 import ConfirmDialog from '@/Components/Shared/ConfirmDialog.vue';
 import { IconMoon, IconSun } from '@tabler/icons-vue';
 
@@ -14,6 +14,8 @@ defineProps({
     totalRemainingSeconds: { type: Number, default: 0 },
     totalMinutes: { type: Number, default: 0 },
     totalSeconds: { type: Number, default: 0 },
+    sectionDurationSeconds: { type: Number, default: 0 },
+    totalDurationSeconds: { type: Number, default: 0 },
     showTotalTimer: { type: Boolean, default: false },
     totalIsWarning: { type: Boolean, default: false },
     totalIsDanger: { type: Boolean, default: false },
@@ -37,10 +39,10 @@ defineEmits(['toggle-theme']);
             class="fixed inset-x-0 top-0 z-50 flex items-center"
             :class="[
                 compactHeader
-                    ? 'h-14 gap-3 px-4 sm:px-5'
+                    ? 'h-14 px-4 sm:px-5'
                     : largeHeader
-                        ? 'h-20 gap-5 px-6'
-                        : 'h-16 gap-5 px-6',
+                        ? 'h-20 px-6'
+                        : 'h-16 px-6',
                 surfaceHeader
                     ? 'exam-header-surface'
                     : primaryHeader
@@ -52,68 +54,57 @@ defineEmits(['toggle-theme']);
                             : 'bg-primary-container',
             ]"
         >
-            <slot name="header">
-                <div class="flex items-center gap-3 min-w-0">
-                    <template v-if="showTimer">
-                        <TimerDisplay
-                            :remaining="remainingSeconds"
-                            :minutes="minutes"
-                            :seconds="seconds"
-                            :is-warning="isWarning"
-                            :is-danger="isDanger"
+            <div
+                class="mx-auto flex w-full max-w-[1480px] items-center"
+                :class="compactHeader ? 'gap-3' : 'gap-5'"
+            >
+                <slot name="header">
+                    <div class="flex min-w-0 flex-1 items-center">
+                        <span
+                            class="truncate font-body-md text-body-md font-bold"
+                            :class="softHeader || surfaceHeader ? 'text-text-heading' : 'text-on-primary-container'"
+                        >{{ title }}</span>
+                    </div>
+                    <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                        <RingkasanWaktuUjian
+                            v-if="showTimer"
+                            :section-remaining-seconds="remainingSeconds"
+                            :section-duration-seconds="sectionDurationSeconds"
+                            :total-remaining-seconds="totalRemainingSeconds"
+                            :total-duration-seconds="totalDurationSeconds"
+                            :section-is-warning="isWarning"
+                            :section-is-danger="isDanger"
+                            :total-is-warning="totalIsWarning"
+                            :total-is-danger="totalIsDanger"
+                            :show-total="showTotalTimer"
                             :theme="softHeader || surfaceHeader ? 'light' : 'dark'"
                         />
                         <div
-                            v-if="showTotalTimer"
-                            class="flex flex-col items-start leading-none"
-                            :class="[
-                                softHeader || surfaceHeader ? 'text-text-heading' : 'text-on-primary-container',
-                                totalIsDanger ? 'text-error-red' : totalIsWarning ? 'text-warning' : '',
-                            ]"
-                            title="Sisa waktu total ujian"
+                            class="flex items-center gap-2 text-label-md"
+                            :class="softHeader || surfaceHeader ? 'text-text-muted' : 'text-on-primary-container/80'"
                         >
-                            <span class="text-xs font-semibold uppercase tracking-wider opacity-70">Total</span>
-                            <span class="font-mono text-label-md font-bold tabular-nums tracking-wide">
-                                {{ String(totalMinutes).padStart(2, '0') }}:{{ String(totalSeconds).padStart(2, '0') }}
-                            </span>
+                            <span
+                                class="w-2 h-2 rounded-full bg-success inline-block animate-pulse"
+                            ></span>
+                            <span class="hidden sm:inline">{{ sesiUjian.pengguna?.name || 'Peserta' }}</span>
                         </div>
-                        <div
-                            class="h-6 w-px"
-                            :class="softHeader || surfaceHeader ? 'bg-outline-variant/60' : 'bg-on-primary-container/20'"
-                        ></div>
-                    </template>
-                    <span
-                        class="truncate font-body-md text-body-md font-bold"
-                        :class="softHeader || surfaceHeader ? 'text-text-heading' : 'text-on-primary-container'"
-                    >{{ title }}</span
-                    >
-                </div>
-                <div class="ml-auto flex items-center gap-3">
-                    <div
-                        class="flex items-center gap-2 text-label-md"
-                        :class="softHeader || surfaceHeader ? 'text-text-muted' : 'text-on-primary-container/80'"
-                    >
-                        <span
-                            class="w-2 h-2 rounded-full bg-success inline-block animate-pulse"
-                        ></span>
-                        <span>{{ sesiUjian.pengguna?.name || 'Peserta' }}</span>
+                        <button
+                            v-if="showThemeToggle"
+                            type="button"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 font-semibold"
+                            :class="softHeader || surfaceHeader
+                                ? 'text-text-muted hover:bg-surface-container-high hover:text-text-heading'
+                                : 'text-on-primary-container/80 hover:bg-on-primary-container/10'"
+                            :aria-label="themeMode === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'"
+                            :title="themeMode === 'dark' ? 'Mode terang' : 'Mode gelap'"
+                            @click="$emit('toggle-theme')"
+                        >
+                            <IconSun v-if="themeMode === 'dark'" :size="19" />
+                            <IconMoon v-else :size="19" />
+                        </button>
                     </div>
-                    <button
-                        v-if="showThemeToggle"
-                        type="button"
-                        class="inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 font-semibold"
-                        :class="softHeader || surfaceHeader
-                            ? 'text-text-muted hover:bg-surface-container-high hover:text-text-heading'
-                            : 'text-on-primary-container/80 hover:bg-on-primary-container/10'"
-                        :aria-label="themeMode === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'"
-                        :title="themeMode === 'dark' ? 'Mode terang' : 'Mode gelap'"
-                        @click="$emit('toggle-theme')"
-                    >
-                        <IconSun v-if="themeMode === 'dark'" :size="19" />
-                        <IconMoon v-else :size="19" />
-                    </button>
-                </div>
-            </slot>
+                </slot>
+            </div>
         </header>
         <main
             class="h-screen overflow-hidden flex flex-col"

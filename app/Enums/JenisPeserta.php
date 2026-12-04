@@ -25,4 +25,31 @@ enum JenisPeserta: string
             self::UMUM => 'NIK',
         };
     }
+
+    public function memerlukanAkademik(): bool
+    {
+        return in_array($this, [self::MAHASISWA, self::DOSEN], true);
+    }
+
+    public function memerlukanTahun(): bool
+    {
+        return $this === self::MAHASISWA;
+    }
+
+    public function memerlukanInstitusi(): bool
+    {
+        return $this === self::UMUM;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function fieldIdentitas(): array
+    {
+        return match ($this) {
+            self::MAHASISWA => ['nomor_identitas', 'fakultas_id', 'program_studi_id', 'tahun_mulai'],
+            self::DOSEN => ['nomor_identitas', 'fakultas_id', 'program_studi_id'],
+            self::UMUM => ['nomor_identitas', 'institusi'],
+        };
+    }
 }

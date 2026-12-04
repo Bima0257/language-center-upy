@@ -7,9 +7,8 @@ use App\Models\Pengguna;
 use App\Modules\DataInduk\Repositories\Contracts\FakultasRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
-use App\Services\ImageCompressionService;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LayananOrientasi
 {
@@ -17,7 +16,6 @@ class LayananOrientasi
         private PenggunaRepositoryInterface $penggunaRepo,
         private FakultasRepositoryInterface $fakultasRepo,
         private ProgramStudiRepositoryInterface $programStudiRepo,
-        private ImageCompressionService $imageCompression,
     ) {}
 
     public function dataVerifikasiIdentitas(Pengguna $pengguna): array
@@ -38,8 +36,8 @@ class LayananOrientasi
                 ])
                 ->all(),
             'bisaPilihJenis' => $profil === null,
-            'prodiTerkunci' => $pengguna->sudahMemakaiUjian(),
-            'sudahUnggah' => $pengguna->profilTerverifikasi(),
+            'prodiTerkunci' => $profil !== null && $pengguna->sudahMemakaiUjian(),
+            'identitasTerkunci' => $profil?->identitas_terkunci_pada !== null,
             'profil' => $profil ? [
                 'jenis_peserta' => $profil->jenis_peserta->value,
                 'nomor_identitas' => $profil->nomor_identitas,
@@ -54,46 +52,57 @@ class LayananOrientasi
     public function unggahIdentitas(
         Pengguna $pengguna,
         array $data,
-        ?UploadedFile $fotoIdentitas,
-        ?UploadedFile $foto,
     ): void {
+        DB::transaction(function () use ($pengguna, $data): void {
+            $penggunaTerkunci = $this->penggunaRepo->temukanUntukUpdate($pengguna->id);
+
+            $this->terapkanIdentitas($penggunaTerkunci, $data);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function terapkanIdentitas(Pengguna $pengguna, array $data): void
+    {
         $this->pastikanProdiTidakBerubahSaatTerkunci($pengguna, $data);
 
         $profil = $pengguna->profilPeserta;
         $jenisPeserta = $profil !== null
             ? $profil->jenis_peserta
             : (JenisPeserta::tryFrom((string) ($data['jenis_peserta'] ?? '')) ?? JenisPeserta::MAHASISWA);
-        $memerlukanAkademik = in_array($jenisPeserta, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true);
+        $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
+
+        $nomorIdentitas = $data['nomor_identitas'] ?? $profil?->nomor_identitas;
+
+        if ($profil?->identitas_terkunci_pada !== null
+            && $nomorIdentitas !== $profil->nomor_identitas) {
+            throw ValidationException::withMessages([
+                'nomor_identitas' => 'Nomor identitas tidak dapat diubah setelah pendaftaran disetujui. Hubungi admin.',
+            ]);
+        }
 
         $dataProfil = [
-            'nomor_identitas' => $data['nomor_identitas'],
-            'institusi' => filled($data['institusi'] ?? null) ? $data['institusi'] : $profil?->institusi,
+            'nomor_identitas' => $nomorIdentitas,
+            'institusi' => $jenisPeserta->memerlukanInstitusi()
+                ? ($data['institusi'] ?? $profil?->institusi)
+                : null,
             'fakultas_id' => $memerlukanAkademik ? ($data['fakultas_id'] ?? null) : null,
             'program_studi_id' => $memerlukanAkademik ? ($data['program_studi_id'] ?? null) : null,
-            'tahun_mulai' => $data['tahun_mulai'] ?? $profil?->tahun_mulai,
+            'tahun_mulai' => $jenisPeserta->memerlukanTahun()
+                ? ($data['tahun_mulai'] ?? $profil?->tahun_mulai)
+                : null,
         ];
 
         if ($profil === null) {
             $dataProfil['jenis_peserta'] = $jenisPeserta->value;
         }
 
-        if ($fotoIdentitas !== null) {
-            if ($profil !== null && $profil->foto_identitas) {
-                Storage::disk('public')->delete($profil->foto_identitas);
-            }
-
-            $dataProfil['foto_identitas'] = $this->imageCompression->storeCompressed($fotoIdentitas, 'identities');
-        }
-
         $this->penggunaRepo->perbaruiProfilPeserta($pengguna, $dataProfil);
-
-        if ($foto !== null) {
-            if ($pengguna->foto) {
-                Storage::disk('public')->delete($pengguna->foto);
-            }
-
-            $this->penggunaRepo->update($pengguna, ['foto' => $this->imageCompression->storeCompressed($foto, 'photos')]);
-        }
+        $this->penggunaRepo->sinkronkanProgramStudi(
+            $pengguna,
+            $memerlukanAkademik ? $dataProfil['program_studi_id'] : null,
+        );
     }
 
     /**
@@ -119,7 +128,7 @@ class LayananOrientasi
             : $profil->fakultas_id;
 
         if ($prodiBaru !== $profil->program_studi_id || $fakultasBaru !== $profil->fakultas_id) {
-            throw new \RuntimeException('Program studi tidak dapat diubah setelah Anda mengikuti ujian. Hubungi admin.');
+            throw new \RuntimeException('Program studi tidak dapat diubah setelah pendaftaran disetujui atau ujian diikuti. Hubungi admin.');
         }
     }
 }

@@ -3,9 +3,11 @@
 namespace App\Http\Requests;
 
 use App\Models\Pengguna;
+use App\Models\ProgramStudi;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -16,6 +18,15 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        $pengguna = $this->user();
+        $profil = $pengguna?->profilPeserta;
+        $adalahPeserta = $pengguna?->hasRole('peserta') ?? false;
+        $jenisPeserta = $profil?->jenis_peserta;
+        $wajibIdentitas = $adalahPeserta && $profil !== null && $profil->identitas_terkunci_pada === null;
+        $memerlukanAkademik = $jenisPeserta?->memerlukanAkademik() ?? false;
+        $memerlukanInstitusi = $jenisPeserta?->memerlukanInstitusi() ?? false;
+        $memerlukanTahun = $jenisPeserta?->memerlukanTahun() ?? false;
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -24,8 +35,71 @@ class ProfileUpdateRequest extends FormRequest
                 'lowercase',
                 'email',
                 'max:255',
-                Rule::unique(Pengguna::class)->ignore($this->user()->id),
+                Rule::unique(Pengguna::class)->ignore($pengguna?->id),
+            ],
+            'nomor_telepon' => ['nullable', 'string', 'max:20'],
+            'nomor_identitas' => [
+                $wajibIdentitas ? 'required' : 'nullable',
+                'string',
+                'max:30',
+                Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
+            ],
+            'institusi' => [
+                Rule::requiredIf($wajibIdentitas && $memerlukanInstitusi),
+                'nullable',
+                'string',
+                'max:150',
+            ],
+            'fakultas_id' => [
+                Rule::requiredIf($wajibIdentitas && $memerlukanAkademik),
+                'nullable',
+                'uuid',
+                Rule::exists('fakultas', 'id')->where('aktif', true),
+            ],
+            'program_studi_id' => [
+                Rule::requiredIf($wajibIdentitas && $memerlukanAkademik),
+                'nullable',
+                'uuid',
+                Rule::exists('program_studi', 'id')->where('aktif', true),
+            ],
+            'tahun_mulai' => [
+                Rule::requiredIf($wajibIdentitas && $memerlukanTahun),
+                'nullable',
+                'integer',
+                'min:2000',
+                'max:'.(date('Y') + 1),
             ],
         ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $fakultasId = $this->input('fakultas_id');
+            $programStudiId = $this->input('program_studi_id');
+
+            if (! filled($fakultasId) || ! filled($programStudiId)) {
+                return;
+            }
+
+            $programStudiCocok = ProgramStudi::query()
+                ->whereKey($programStudiId)
+                ->where('fakultas_id', $fakultasId)
+                ->exists();
+
+            if (! $programStudiCocok) {
+                $validator->errors()->add(
+                    'program_studi_id',
+                    'Program studi tidak sesuai dengan fakultas yang dipilih.',
+                );
+            }
+        }];
     }
 }

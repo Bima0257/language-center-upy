@@ -30,10 +30,10 @@ const verificationLinkSent = computed(
             </p>
         </header>
 
-        <div class="flex items-center gap-4 bg-pastel-blue/40 rounded-2xl p-5 mb-6">
-            <div class="w-12 h-12 bg-primary-container rounded-xl flex items-center justify-center shrink-0">
-                <IconMail class="text-on-primary-container" :size="22" stroke="1.5" />
-            </div>
+        <div class="flex items-center gap-4 bg-surface-container-low rounded-2xl p-5 mb-6">
+            <BaseIconBadge :size="48">
+                <IconMail :size="22" stroke="1.5" />
+            </BaseIconBadge>
             <div>
                 <p class="text-label-md font-medium text-text-heading">Cek Email Anda</p>
                 <p class="text-body-md text-text-muted">Link verifikasi sudah dikirim ke email Anda</p>

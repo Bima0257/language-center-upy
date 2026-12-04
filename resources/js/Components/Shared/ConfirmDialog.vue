@@ -19,9 +19,9 @@ const state = getState();
             <BaseModalHeader>
                 <div class="px-6 py-4">
                     <div class="flex items-start gap-4">
-                        <div class="w-10 h-10 rounded-full bg-warning-container flex items-center justify-center shrink-0">
-                            <IconAlertTriangle :size="20" class="text-warning" />
-                        </div>
+                        <BaseIconBadge :size="40" variant="warning">
+                            <IconAlertTriangle :size="20" />
+                        </BaseIconBadge>
                         <div class="flex-1 min-w-0">
                             <h3 id="confirm-dialog-title" class="text-title-lg text-text-heading font-semibold mb-1">
                                 {{ state.type === 'confirm' ? 'Konfirmasi' : 'Catatan' }}

@@ -1,11 +1,8 @@
 <script setup>
-import { IconX } from '@tabler/icons-vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
-import BaseButton from '@/Components/Base/BaseButton.vue';
-import BaseInfoField from '@/Components/Base/BaseInfoField.vue';
-import BaseModal from '@/Components/Base/BaseModal.vue';
-import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
-import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
+import DetailField from '@/Components/Ui/DetailField.vue';
+import DetailFieldRow from '@/Components/Ui/DetailFieldRow.vue';
+import DetailModalShell from '@/Components/Ui/DetailModalShell.vue';
 import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
 
 defineProps({
@@ -24,58 +21,43 @@ function ujianLabel(programTes) {
 </script>
 
 <template>
-    <BaseModal
+    <DetailModalShell
         :show="show"
-        max-width="2xl"
-        aria-labelledby="detail-program-tes-title"
+        title="Detail Program Tes"
+        :subtitle="programTes?.nama || ''"
         @close="emit('close')"
     >
-        <template #header>
-            <BaseModalHeader>
-                <div class="px-8 py-4">
-                    <div class="flex items-center justify-between gap-4">
-                        <h2 id="detail-program-tes-title" class="text-headline-md font-bold text-text-heading">Detail Program Tes</h2>
-                        <button type="button" aria-label="Tutup detail program tes" class="p-2 text-text-muted transition-colors hover:text-primary font-semibold" @click="emit('close')">
-                            <IconX :size="20" />
-                        </button>
-                    </div>
-                </div>
-            </BaseModalHeader>
-        </template>
-        <template #default>
-            <div v-if="programTes" class="space-y-5 px-8 pb-8 pt-6">
-                <div class="flex flex-wrap items-center gap-3">
-                    <h3 class="text-title-lg font-semibold text-text-heading">{{ programTes.nama }}</h3>
+        <div v-if="programTes">
+            <DetailFieldRow>
+                <DetailField label="Kode" :value="programTes.kode || '—'" />
+                <DetailField label="Maks. Strikes" :value="programTes.batas_pelanggaran ?? 3" />
+            </DetailFieldRow>
+            <DetailFieldRow>
+                <DetailField label="Section" :value="programTes.section_count ?? 0" />
+                <DetailField label="Bank Soal" :value="programTes.bank_soal_count ?? 0" />
+            </DetailFieldRow>
+            <DetailFieldRow>
+                <DetailField label="Ujian" :value="ujianLabel(programTes)" />
+                <DetailField label="Aturan Penilaian" :value="programTes.aturan_penilaian_count ?? 0" />
+            </DetailFieldRow>
+            <DetailFieldRow>
+                <DetailField label="Interpretasi Skor" :value="programTes.interpretasi_skor_count ?? 0" />
+                <DetailField label="Status Aktif">
                     <BaseBadge :variant="programTes.aktif ? 'success' : 'neutral'">
                         {{ programTes.aktif ? 'Aktif' : 'Nonaktif' }}
                     </BaseBadge>
-                </div>
+                </DetailField>
+            </DetailFieldRow>
 
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <BaseInfoField label="Kode" :value="programTes.kode || '-'" />
-                    <BaseInfoField label="Maks. Strikes" :value="programTes.batas_pelanggaran ?? 3" />
-                    <BaseInfoField label="Section" :value="programTes.section_count ?? 0" />
-                    <BaseInfoField label="Bank Soal" :value="programTes.bank_soal_count ?? 0" />
-                    <BaseInfoField label="Ujian" :value="ujianLabel(programTes)" />
-                    <BaseInfoField label="Aturan Penilaian" :value="programTes.aturan_penilaian_count ?? 0" />
-                    <BaseInfoField label="Interpretasi Skor" :value="programTes.interpretasi_skor_count ?? 0" />
-                </div>
-
-                <div>
-                    <p class="text-label-md font-medium text-text-heading">Deskripsi</p>
-                    <div class="mt-2 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3">
-                        <RichTextViewer v-if="programTes.deskripsi" :content="programTes.deskripsi" />
-                        <p v-else class="text-body-md text-text-muted">Belum ada deskripsi.</p>
-                    </div>
-                </div>
-            </div>
-        </template>
-        <template #footer>
-            <BaseModalFooter>
-                <div class="flex justify-end px-8 py-4">
-                    <BaseButton variant="secondary" size="sm" @click="emit('close')">Tutup</BaseButton>
-                </div>
-            </BaseModalFooter>
-        </template>
-    </BaseModal>
+            <section class="pt-3">
+                <p class="text-xs text-text-muted">Deskripsi</p>
+                <RichTextViewer
+                    v-if="programTes.deskripsi"
+                    :content="programTes.deskripsi"
+                    class="mt-1 text-sm leading-relaxed text-text-body"
+                />
+                <p v-else class="mt-1 text-sm text-text-muted">Belum ada deskripsi.</p>
+            </section>
+        </div>
+    </DetailModalShell>
 </template>

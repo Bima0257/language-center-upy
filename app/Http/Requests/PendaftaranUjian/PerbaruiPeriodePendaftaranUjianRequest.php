@@ -3,6 +3,8 @@
 namespace App\Http\Requests\PendaftaranUjian;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Validator;
 
 class PerbaruiPeriodePendaftaranUjianRequest extends FormRequest
 {
@@ -18,10 +20,31 @@ class PerbaruiPeriodePendaftaranUjianRequest extends FormRequest
     {
         return [
             'nama' => ['required', 'string', 'max:255'],
-            'dibuka_pada' => ['required', 'date'],
-            'ditutup_pada' => ['required', 'date', 'after:dibuka_pada'],
+            'tanggal_dibuka' => ['required', 'date'],
+            'jam_dibuka' => ['required', 'date_format:H:i'],
+            'tanggal_ditutup' => ['required', 'date', 'after_or_equal:tanggal_dibuka'],
+            'jam_ditutup' => ['required', 'date_format:H:i'],
             'aktif' => ['required', 'boolean'],
             'catatan' => ['nullable', 'string', 'max:16000'],
         ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $dibuka = Carbon::parse($this->input('tanggal_dibuka').' '.$this->input('jam_dibuka'));
+            $ditutup = Carbon::parse($this->input('tanggal_ditutup').' '.$this->input('jam_ditutup'));
+
+            if ($ditutup->lessThanOrEqualTo($dibuka)) {
+                $validator->errors()->add('jam_ditutup', 'Waktu tutup harus setelah waktu buka.');
+            }
+        }];
     }
 }

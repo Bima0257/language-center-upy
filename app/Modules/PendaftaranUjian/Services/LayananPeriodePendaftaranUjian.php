@@ -94,6 +94,14 @@ class LayananPeriodePendaftaranUjian
             throw new \RuntimeException('Periode pendaftaran hanya tersedia untuk ujian resmi.');
         }
 
+        if (! $periodeUjian->aktif || ! $periodeUjian->ujian->aktif) {
+            throw new \RuntimeException('Periode ujian dan ujian harus aktif sebelum membuat periode pendaftaran.');
+        }
+
+        if (! $this->ujianRepo->memilikiSoal($periodeUjian->ujian)) {
+            throw new \RuntimeException('Ujian belum memiliki soal sehingga periode pendaftaran tidak dapat dibuat.');
+        }
+
         if ($this->periodePendaftaranRepo->temukanUntukPeriodeUjian($data['periode_ujian_id']) !== null) {
             throw new \RuntimeException('Periode ujian tersebut sudah memiliki periode pendaftaran.');
         }
@@ -103,6 +111,18 @@ class LayananPeriodePendaftaranUjian
 
     public function perbarui(PeriodePendaftaranUjian $periodePendaftaran, array $data): PeriodePendaftaranUjian
     {
+        $tanggalBerubah = $data['tanggal_dibuka'] !== $periodePendaftaran->tanggal_dibuka->toDateString()
+            || $data['jam_dibuka'] !== substr((string) $periodePendaftaran->jam_dibuka, 0, 5)
+            || $data['tanggal_ditutup'] !== $periodePendaftaran->tanggal_ditutup->toDateString()
+            || $data['jam_ditutup'] !== substr((string) $periodePendaftaran->jam_ditutup, 0, 5);
+        $aktifBerubah = (bool) $data['aktif'] !== (bool) $periodePendaftaran->aktif;
+        $memilikiRiwayat = $this->pendaftaranRepo->memilikiUntukPeriodeUjian($periodePendaftaran->periode_ujian_id)
+            || $this->penjadwalanRepo->memilikiSesiUntukPeriodeUjian($periodePendaftaran->periode_ujian_id);
+
+        if ($memilikiRiwayat && ($tanggalBerubah || $aktifBerubah)) {
+            throw new \RuntimeException('Periode pendaftaran tidak dapat diubah karena sudah memiliki pendaftaran atau sesi.');
+        }
+
         return $this->periodePendaftaranRepo->perbarui($periodePendaftaran, $data);
     }
 

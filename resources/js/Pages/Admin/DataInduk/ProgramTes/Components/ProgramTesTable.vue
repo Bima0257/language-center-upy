@@ -23,6 +23,7 @@ function stripHtml(html) {
 function canDelete(row) {
     return !(
         row.bank_soal_count > 0
+        || row.section_count > 0
         || row.ujian_count > 0
         || row.aturan_penilaian_count > 0
         || row.interpretasi_skor_count > 0

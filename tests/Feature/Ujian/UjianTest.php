@@ -10,7 +10,9 @@ use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\Soal;
+use App\Models\SoalPartUjian;
 use App\Models\Ujian;
+use App\Modules\Ujian\Services\LayananUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -37,6 +39,99 @@ class UjianTest extends TestCase
         ]);
 
         return $pengguna;
+    }
+
+    private function ujianTanpaJadwal(): Ujian
+    {
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+
+        return app(LayananUjian::class)->buatDenganPart([
+            'program_tes_id' => $programTes->id,
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Ujian Tanpa Jadwal',
+            'deskripsi' => 'Ujian untuk pengujian part tanpa jadwal.',
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 120,
+            'aktif' => true,
+        ]);
+    }
+
+    private function partMembacaTanpaJadwal(): PartUjian
+    {
+        $ujian = $this->ujianTanpaJadwal();
+        $section = Section::where('program_tes_id', $ujian->program_tes_id)
+            ->where('nama', 'Reading')
+            ->firstOrFail();
+
+        return $ujian->partUjian()->where('section_id', $section->id)->firstOrFail();
+    }
+
+    public function test_part_ujian_tidak_dapat_dihapus_jika_ujian_sudah_punya_jadwal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = $this->ujianTanpaJadwal();
+        $ujian->update(['aktif' => false]);
+        $partUjian = PartUjian::where('ujian_id', $ujian->id)->firstOrFail();
+
+        PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Part Terkunci',
+            'tanggal_mulai' => now()->addDays(120)->toDateString(),
+            'tanggal_selesai' => now()->addDays(122)->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $this->delete(route('admin.ujian.part.hapus', [$ujian->id, $partUjian->id]))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('part_ujian', ['id' => $partUjian->id]);
+    }
+
+    public function test_sinkronisasi_part_tidak_dapat_dilakukan_jika_ujian_sudah_punya_jadwal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = $this->ujianTanpaJadwal();
+        $ujian->update(['aktif' => false]);
+
+        PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Sinkronisasi Terkunci',
+            'tanggal_mulai' => now()->addDays(120)->toDateString(),
+            'tanggal_selesai' => now()->addDays(122)->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $this->post(route('admin.ujian.sinkronkan-part', $ujian))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+    }
+
+    public function test_pembuatan_ujian_resmi_tanpa_soal_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Soal Tanpa Soal',
+            'aktif' => true,
+        ]);
+
+        $this->post('/admin/ujian', [
+            'program_tes_id' => $programTes->id,
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Ujian Resmi Tanpa Soal',
+            'mode' => 'official',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->assertDatabaseMissing('ujian', ['judul' => 'Ujian Resmi Tanpa Soal']);
     }
 
     public function test_tamu_diarahkan_ke_login(): void
@@ -121,6 +216,39 @@ class UjianTest extends TestCase
             'judul' => 'Try Out EPT Diperbarui',
             'durasi_menit' => 120,
         ]);
+    }
+
+    public function test_ujian_tidak_dapat_dinonaktifkan_jika_sudah_memiliki_jadwal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Dengan Jadwal',
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+        PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Ujian Dengan Jadwal',
+            'tanggal_mulai' => now()->addDays(10)->toDateString(),
+            'tanggal_selesai' => now()->addDays(12)->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $this->put(route('admin.ujian.perbarui', $ujian), [
+            'program_tes_id' => $ujian->program_tes_id,
+            'judul' => $ujian->judul,
+            'mode' => $ujian->mode->value,
+            'lingkup' => $ujian->lingkup->value,
+            'durasi_menit' => $ujian->durasi_menit,
+            'aktif' => false,
+        ])->assertSessionHasErrors('aktif');
+
+        $this->assertTrue($ujian->fresh()->aktif);
     }
 
     public function test_deskripsi_ujian_diperbarui_sebagai_html_tersanitasi(): void
@@ -294,7 +422,20 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $ujian = Ujian::whereHas('partUjian')->firstOrFail();
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+
+        $ujian = app(LayananUjian::class)->buatDenganPart([
+            'program_tes_id' => $programTes->id,
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Ujian Sinkronisasi Detail',
+            'deskripsi' => 'Ujian untuk test sinkronisasi detail.',
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 120,
+            'aktif' => true,
+        ]);
+
         $ujian->update(['aktif' => false]);
         $partUjian = PartUjian::where('ujian_id', $ujian->id)->firstOrFail();
         $soalId = $partUjian->soalPartUjian()->value('soal_id');
@@ -321,25 +462,43 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $partUjian = PartUjian::where('judul', 'Reading Section')->firstOrFail();
+        $partUjian = $this->partMembacaTanpaJadwal();
         $partUjian->ujian->update(['aktif' => false]);
-        $barisSoal = $partUjian->soalPartUjian()->with('soal')->orderBy('urutan')->get();
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get();
         $soalIds = $barisSoal->pluck('soal_id')->all();
-        $urutanSoal = [];
-        $nomor = 1;
+        $kelompok = $barisSoal
+            ->groupBy(fn (SoalPartUjian $baris): string => (string) ($baris->soal->part_soal_id ?? 'none'))
+            ->first(fn ($items): bool => $items->count() >= 2);
 
-        foreach ($barisSoal->groupBy(fn ($baris): string => (string) ($baris->soal?->part_soal_id ?? 'none')) as $kelompok) {
-            foreach ($kelompok->reverse() as $baris) {
-                $urutanSoal[] = [
-                    'soal_id' => $baris->soal_id,
-                    'nomor' => $nomor++,
-                ];
+        $this->assertNotNull($kelompok);
+
+        $urutanSoal = $barisSoal
+            ->values()
+            ->map(fn ($baris, int $indeks): array => [
+                'soal_id' => $baris->soal_id,
+                'nomor' => $indeks + 1,
+            ])
+            ->all();
+        $idKelompok = $kelompok->pluck('soal_id')->all();
+        $idDibalik = array_reverse($idKelompok);
+        $posisi = [];
+
+        foreach ($urutanSoal as $indeks => $item) {
+            if (in_array($item['soal_id'], $idKelompok, true)) {
+                $posisi[] = $indeks;
             }
+        }
+
+        foreach ($posisi as $indeks => $posisiSoal) {
+            $urutanSoal[$posisiSoal]['soal_id'] = $idDibalik[$indeks];
         }
 
         $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
             'urutan_soal' => $urutanSoal,
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertSame(
             collect($urutanSoal)->pluck('soal_id')->all(),
@@ -352,7 +511,7 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $partUjian = PartUjian::where('judul', 'Reading Section')->firstOrFail();
+        $partUjian = $this->partMembacaTanpaJadwal();
         $partUjian->ujian->update(['aktif' => false]);
         $partIds = PartSoal::where('bank_soal_id', $partUjian->bank_soal_id)
             ->where('section_id', $partUjian->section_id)
@@ -364,10 +523,13 @@ class UjianTest extends TestCase
         $this->assertGreaterThanOrEqual(2, count($partIds));
         $this->assertGreaterThanOrEqual(2, count($soalIds));
 
-        Soal::whereKey($soalIds[0])->update(['part_soal_id' => $partIds[1]]);
+        $soalPertama = Soal::findOrFail($soalIds[0]);
+        $partBaru = collect($partIds)->first(fn (string $id): bool => $id !== $soalPertama->part_soal_id);
+        $this->assertNotNull($partBaru);
 
-        $urutanSoal = $soalIds;
-        [$urutanSoal[0], $urutanSoal[1]] = [$urutanSoal[1], $urutanSoal[0]];
+        Soal::whereKey($soalIds[0])->update(['part_soal_id' => $partBaru]);
+
+        $urutanSoal = array_reverse($soalIds);
         $payload = [];
 
         foreach ($urutanSoal as $indeks => $soalId) {
@@ -394,11 +556,11 @@ class UjianTest extends TestCase
         $partUjian = PartUjian::where('judul', 'Reading Section')->firstOrFail();
         $partUjian->ujian->update(['aktif' => true]);
 
-        $urutanSoal = $partUjian->soalPartUjian()
+        $urutanSoal = SoalPartUjian::where('part_ujian_id', $partUjian->id)
             ->orderBy('urutan')
             ->get()
             ->values()
-            ->map(fn ($baris, int $indeks): array => [
+            ->map(fn (SoalPartUjian $baris, int $indeks): array => [
                 'soal_id' => $baris->soal_id,
                 'nomor' => $indeks + 1,
             ])
@@ -535,7 +697,7 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $ujian = Ujian::whereHas('partUjian')->first();
+        $ujian = $this->ujianTanpaJadwal();
         $ujian->update(['aktif' => false]);
         $sectionMembaca = Section::where('nama', 'Reading')->first();
 
@@ -564,7 +726,7 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $ujian = Ujian::whereHas('partUjian')->first();
+        $ujian = $this->ujianTanpaJadwal();
         $ujian->update(['aktif' => false]);
 
         $before = $ujian->partUjian()->count();
@@ -578,7 +740,7 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $ujian = Ujian::whereHas('partUjian')->where('aktif', true)->firstOrFail();
+        $ujian = $this->ujianTanpaJadwal();
 
         $this->post(route('admin.ujian.sinkronkan-part', $ujian))
             ->assertRedirect()

@@ -22,9 +22,9 @@ defineEmits(['close', 'back']);
             <BaseModalHeader>
                 <div class="px-8 py-4">
                     <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 bg-warning-container rounded-full flex items-center justify-center shrink-0">
-                            <IconAlertTriangle class="text-warning" :size="24" />
-                        </div>
+                        <BaseIconBadge :size="48" variant="warning">
+                            <IconAlertTriangle :size="24" />
+                        </BaseIconBadge>
                         <div class="flex-1">
                             <h3 id="violation-modal-title" class="text-title-lg font-semibold text-text-heading mb-1">Peringatan Ke-{{ strike }}</h3>
                             <p class="text-text-body text-body-md">{{ message || 'Aktivitas mencurigakan terdeteksi.' }}</p>
@@ -37,9 +37,9 @@ defineEmits(['close', 'back']);
                                 Kembali ke Ujian
                             </button>
                         </div>
-                        <button type="button" aria-label="Tutup peringatan" @click="$emit('close')" class="text-text-muted hover:text-text-heading transition-colors shrink-0 font-semibold">
+                        <BaseIconButton :size="36" aria-label="Tutup peringatan" @click="$emit('close')">
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>

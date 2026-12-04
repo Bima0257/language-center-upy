@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\JenisPeserta;
+use App\Enums\StatusPendaftaranUjian;
 use Database\Factories\PenggunaFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -37,13 +38,15 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $google_id
  * @property string|null $avatar_google
  * @property string|null $remember_token
- * @property bool $terverifikasi
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read ProfilPeserta|null $profilPeserta
  * @property-read Collection<int, ProgramStudi> $programStudis
  * @property-read Collection<int, SesiUjian> $sesiUjian
  * @property-read Collection<int, PendaftaranUjian> $pendaftaranUjian
+ * @property-read int $jumlah_pendaftaran
+ * @property-read int $jumlah_ujian_diikuti
+ * @property-read int $jumlah_hasil_ujian
  */
 #[Fillable(['name', 'username', 'email', 'password', 'nomor_telepon', 'foto', 'aktif', 'status', 'last_login', 'google_id', 'avatar_google', 'email_verified_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -57,8 +60,6 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
     }
 
     protected $table = 'users';
-
-    protected $appends = ['terverifikasi'];
 
     protected function casts(): array
     {
@@ -161,11 +162,6 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
         };
     }
 
-    public function getTerverifikasiAttribute(): bool
-    {
-        return $this->profilTerverifikasi();
-    }
-
     public function adalahPesertaUjian(): bool
     {
         return $this->hasRole('peserta');
@@ -173,7 +169,15 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
 
     public function sudahMemakaiUjian(): bool
     {
-        return $this->sesiUjian()->exists() || $this->pendaftaranUjian()->exists();
+        return $this->sesiUjian()
+            ->whereNotNull('slot_ujian_id')
+            ->exists()
+            || $this->pendaftaranUjian()
+                ->whereIn('status', [
+                    StatusPendaftaranUjian::APPROVED,
+                    StatusPendaftaranUjian::EXPIRED,
+                ])
+                ->exists();
     }
 
     public function batalkanSesiLain(): void

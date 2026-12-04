@@ -10,11 +10,13 @@
     "license": "MIT",
     "require": {
         "php": "^8.3,<8.5",
+        "endroid/qr-code": "^6.1",
         "inertiajs/inertia-laravel": "^2.0",
         "intervention/image-laravel": "^4.1",
         "laravel/framework": "^13.8",
         "laravel/socialite": "^5.28",
         "laravel/tinker": "^3.0",
+        "maatwebsite/excel": "^4.0",
         "mews/purifier": "^3.4",
         "spatie/laravel-activitylog": "^4.12",
         "spatie/laravel-permission": "^8.3",

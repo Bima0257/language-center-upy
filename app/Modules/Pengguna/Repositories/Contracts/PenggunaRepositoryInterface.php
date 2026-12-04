@@ -5,7 +5,6 @@ namespace App\Modules\Pengguna\Repositories\Contracts;
 use App\Models\Pengguna;
 use App\Models\ProfilPeserta;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 
 interface PenggunaRepositoryInterface
 {
@@ -23,11 +22,13 @@ interface PenggunaRepositoryInterface
 
     public function findOrFail(string $id): Pengguna;
 
+    public function muatProfilLengkap(Pengguna $pengguna): Pengguna;
+
     public function temukanUntukUpdate(string $id): Pengguna;
 
-    public function penggunaMenungguVerifikasi(): Collection;
-
     public function memilikiProfilDenganProgramStudi(string $programStudiId): bool;
+
+    public function memilikiPenggunaDenganProgramStudi(string $programStudiId): bool;
 
     public function temukanDenganEmail(string $email): ?Pengguna;
 
@@ -36,6 +37,10 @@ interface PenggunaRepositoryInterface
     public function buatProfilPeserta(Pengguna $pengguna, array $data): ProfilPeserta;
 
     public function perbaruiProfilPeserta(Pengguna $pengguna, array $data): ProfilPeserta;
+
+    public function sinkronkanProgramStudi(Pengguna $pengguna, ?string $programStudiId): void;
+
+    public function kunciIdentitas(Pengguna $pengguna): void;
 
     public function update(Pengguna $pengguna, array $data): Pengguna;
 }

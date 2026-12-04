@@ -17,8 +17,6 @@ interface SoalRepositoryInterface
 
     public function digunakanDalamUjian(string $id): bool;
 
-    public function temukanDenganRelasi(string $id): ?Soal;
-
     public function create(array $data): Soal;
 
     public function buatBanyak(array $baris): void;
@@ -40,12 +38,33 @@ interface SoalRepositoryInterface
 
     public function delete(Soal $soal): void;
 
+    /**
+     * @param  array<string>  $ids
+     * @return Collection<int, Soal>
+     */
+    public function temukanBanyakUntukBank(string $bankId, array $ids): Collection;
+
+    /**
+     * @param  array<string>  $ids
+     */
+    public function hitungDipakaiUjian(array $ids): int;
+
+    /**
+     * @param  array<string>  $ids
+     */
+    public function deleteBanyak(array $ids): int;
+
     public function urutanMaksimumMateriSoal(string $materiId): int;
 
     /**
      * @return Collection<int, Soal>
      */
     public function semuaUntukPratinjauBank(string $bankId): Collection;
+
+    /**
+     * @return Collection<int, Soal>
+     */
+    public function semuaKunciJawabanUntukBank(string $bankId): Collection;
 
     /**
      * @return Collection<int, Soal>

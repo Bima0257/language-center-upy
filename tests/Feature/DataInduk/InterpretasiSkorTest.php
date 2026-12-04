@@ -82,7 +82,7 @@ class InterpretasiSkorTest extends TestCase
         $this->put("/admin/data-induk/interpretasi-skor/{$interpretasiSkor->id}", [
             'skema_penilaian_id' => $skema->id,
             'program_tes_id' => $programTes->id,
-            'skor_minimum' => 381,
+            'skor_minimum' => 380,
             'skor_maksimum' => 400,
             'tingkat_cefr' => 'B2',
             'label_tingkat' => 'Excellent Updated',
@@ -92,7 +92,7 @@ class InterpretasiSkorTest extends TestCase
 
         $this->assertDatabaseHas('interpretasi_skor', [
             'id' => $interpretasiSkor->id,
-            'skor_minimum' => 381,
+            'skor_minimum' => 380,
             'label_tingkat' => 'Excellent Updated',
             'deskripsi' => '<p>Updated description</p>',
         ]);
@@ -110,7 +110,7 @@ class InterpretasiSkorTest extends TestCase
         $this->put("/admin/data-induk/interpretasi-skor/{$interpretasiSkor->id}", [
             'skema_penilaian_id' => $skema->id,
             'program_tes_id' => $programTes->id,
-            'skor_minimum' => 381,
+            'skor_minimum' => 380,
             'skor_maksimum' => 400,
             'tingkat_cefr' => 'B2',
             'label_tingkat' => 'Excellent Updated',
@@ -134,7 +134,7 @@ class InterpretasiSkorTest extends TestCase
             'skema_penilaian_id' => $skema->id,
             'interpretasi_skor' => [
                 [
-                    'skor_minimum' => 550,
+                    'skor_minimum' => 401,
                     'skor_maksimum' => 599,
                     'tingkat_cefr' => 'C1',
                     'label_tingkat' => 'Advanced HTML',
@@ -145,7 +145,7 @@ class InterpretasiSkorTest extends TestCase
         ])->assertRedirect();
 
         $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)
-            ->where('skor_minimum', 550)
+            ->where('skor_minimum', 401)
             ->firstOrFail();
 
         $this->assertStringContainsString('<em>Advanced</em>', (string) $interpretasiSkor->deskripsi);
@@ -172,6 +172,68 @@ class InterpretasiSkorTest extends TestCase
         ])->assertSessionHasErrors('skor_maksimum');
     }
 
+    public function test_rentang_interpretasi_overlap_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $skema = $this->skema($programTes);
+        $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)
+            ->where('skor_minimum', 360)
+            ->firstOrFail();
+
+        $this->put("/admin/data-induk/interpretasi-skor/{$interpretasiSkor->id}", [
+            'skema_penilaian_id' => $skema->id,
+            'program_tes_id' => $programTes->id,
+            'skor_minimum' => 360,
+            'skor_maksimum' => 381,
+            'tingkat_cefr' => 'B2-',
+            'label_tingkat' => 'Very Good',
+            'lulus' => true,
+        ])->assertSessionHasErrors('skor_maksimum');
+
+        $this->assertDatabaseHas('interpretasi_skor', [
+            'id' => $interpretasiSkor->id,
+            'skor_maksimum' => 379,
+        ]);
+    }
+
+    public function test_hapus_interpretasi_yang_membuat_gap_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $skema = $this->skema($programTes);
+        $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)
+            ->where('skor_minimum', 240)
+            ->firstOrFail();
+
+        $this->delete("/admin/data-induk/interpretasi-skor/{$interpretasiSkor->id}")
+            ->assertSessionHasErrors('interpretasi_skor');
+
+        $this->assertDatabaseHas('interpretasi_skor', ['id' => $interpretasiSkor->id]);
+    }
+
+    public function test_interpretasi_skor_baru_harus_berurutan(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $skema = $this->skema($programTes);
+
+        $this->post('/admin/data-induk/interpretasi-skor', [
+            'skema_penilaian_id' => $skema->id,
+            'program_tes_id' => $programTes->id,
+            'skor_minimum' => 500,
+            'skor_maksimum' => 550,
+            'tingkat_cefr' => 'C1',
+            'label_tingkat' => 'Advanced',
+            'lulus' => true,
+        ])->assertSessionHasErrors('skor_maksimum');
+
+        $this->assertDatabaseMissing('interpretasi_skor', [
+            'skema_penilaian_id' => $skema->id,
+            'skor_minimum' => 500,
+        ]);
+    }
+
     public function test_peran_tanpa_izin_tidak_dapat_memperbarui_interpretasi_skor(): void
     {
         $this->masukSebagai('peserta');
@@ -181,7 +243,7 @@ class InterpretasiSkorTest extends TestCase
         $this->put("/admin/data-induk/interpretasi-skor/{$interpretasiSkor->id}", [
             'skema_penilaian_id' => $skema->id,
             'program_tes_id' => $skema->program_tes_id,
-            'skor_minimum' => 381,
+            'skor_minimum' => 380,
             'skor_maksimum' => 400,
             'tingkat_cefr' => 'B2',
             'label_tingkat' => 'Unauthorized',

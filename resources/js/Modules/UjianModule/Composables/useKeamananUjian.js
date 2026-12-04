@@ -6,8 +6,10 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
     const isFullscreen = ref(false);
     const strikeCount = ref(0);
     let heartbeatTimer = null;
+    let abaikanPelanggaranFullscreen = false;
 
     function activate() {
+        isFullscreen.value = Boolean(document.fullscreenElement);
         enterFullscreen();
         addListeners();
         startHeartbeat();
@@ -19,9 +21,26 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
     }
 
     function enterFullscreen() {
-        if (document.documentElement.requestFullscreen) {
-            document.documentElement.requestFullscreen().catch(() => {});
+        if (document.fullscreenElement) {
+            isFullscreen.value = true;
+            return;
         }
+
+        if (typeof document.documentElement.requestFullscreen !== 'function') {
+            return;
+        }
+
+        document.documentElement.requestFullscreen()
+            .then(() => {
+                isFullscreen.value = true;
+            })
+            .catch(() => {
+                isFullscreen.value = false;
+            });
+    }
+
+    function setAbaikanPelanggaranFullscreen(nilai) {
+        abaikanPelanggaranFullscreen = Boolean(nilai);
     }
 
     function logViolation(type, metadata = {}) {
@@ -44,11 +63,15 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
     }
 
     function handleFullscreenChange() {
-        if (!document.fullscreenElement) {
-            violations.value.push({ type: 'fullscreen_exit', time: Date.now() });
-            logViolation('fullscreen_exit');
-            enterFullscreen();
+        isFullscreen.value = Boolean(document.fullscreenElement);
+
+        if (document.fullscreenElement || abaikanPelanggaranFullscreen) {
+            return;
         }
+
+        violations.value.push({ type: 'fullscreen_exit', time: Date.now() });
+        logViolation('fullscreen_exit');
+        enterFullscreen();
     }
 
     function handleKeydown(e) {
@@ -58,6 +81,10 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
             e.preventDefault();
             logViolation('devtools');
         }
+    }
+
+    function preventContextMenu(e) {
+        e.preventDefault();
     }
 
     function startHeartbeat() {
@@ -75,14 +102,14 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
     function addListeners() {
         document.addEventListener('visibilitychange', handleVisibilityChange);
         document.addEventListener('fullscreenchange', handleFullscreenChange);
-        document.addEventListener('contextmenu', (e) => e.preventDefault());
+        document.addEventListener('contextmenu', preventContextMenu);
         document.addEventListener('keydown', handleKeydown);
     }
 
     function removeListeners() {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         document.removeEventListener('fullscreenchange', handleFullscreenChange);
-        document.removeEventListener('contextmenu', (e) => e.preventDefault());
+        document.removeEventListener('contextmenu', preventContextMenu);
         document.removeEventListener('keydown', handleKeydown);
     }
 
@@ -94,6 +121,8 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
         strikeCount,
         activate,
         deactivate,
+        enterFullscreen,
+        setAbaikanPelanggaranFullscreen,
         logViolation,
     };
 }

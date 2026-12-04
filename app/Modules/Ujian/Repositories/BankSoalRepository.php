@@ -13,7 +13,7 @@ class BankSoalRepository implements BankSoalRepositoryInterface
         return BankSoal::with(['programTes' => fn ($query) => $query->withCount([
             'section as section_aktif_count' => fn ($sectionQuery) => $sectionQuery->where('aktif', true),
         ])])
-            ->withCount(['soal', 'partUjian'])
+            ->withCount(['soal', 'partUjian', 'partSoal', 'materiSoal'])
             ->when($programTesId !== null, fn ($query) => $query->where('program_tes_id', $programTesId))
             ->orderBy('nama')
             ->get();

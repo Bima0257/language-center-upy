@@ -175,4 +175,168 @@ class KelolaPenggunaTest extends TestCase
 
         $this->assertTrue(Hash::check('password', $mahasiswa->fresh()->password));
     }
+
+    public function test_superadmin_dapat_membuat_pengguna_mahasiswa_dengan_tahun_angkatan(): void
+    {
+        $this->masukSebagai('superadmin');
+        $rolePeserta = Role::findByName('peserta');
+        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+
+        $this->post(route('admin.identity.users.store'), [
+            'name' => 'Mahasiswa Baru',
+            'username' => 'mahasiswa-baru',
+            'email' => 'mahasiswa-baru@toefl.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'status' => true,
+            'role_ids' => [$rolePeserta->id],
+            'jenis_peserta' => 'mahasiswa',
+            'nomor_identitas' => 'NIM-999002',
+            'program_studi_id' => $programStudi->id,
+            'tahun_mulai' => 2023,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('profil_peserta', [
+            'jenis_peserta' => 'mahasiswa',
+            'nomor_identitas' => 'NIM-999002',
+            'tahun_mulai' => 2023,
+            'institusi' => null,
+        ]);
+    }
+
+    public function test_superadmin_tidak_dapat_membuat_peserta_tanpa_nomor_identitas(): void
+    {
+        $this->masukSebagai('superadmin');
+        $rolePeserta = Role::findByName('peserta');
+        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+
+        $this->post(route('admin.identity.users.store'), [
+            'name' => 'Tanpa Identitas',
+            'username' => 'tanpa-identitas',
+            'email' => 'tanpa-identitas@toefl.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'status' => true,
+            'role_ids' => [$rolePeserta->id],
+            'jenis_peserta' => 'mahasiswa',
+            'program_studi_id' => $programStudi->id,
+            'tahun_mulai' => 2023,
+        ])->assertSessionHasErrors('nomor_identitas');
+
+        $this->assertDatabaseMissing('users', ['email' => 'tanpa-identitas@toefl.test']);
+    }
+
+    public function test_nomor_identitas_peserta_harus_unik(): void
+    {
+        $this->masukSebagai('superadmin');
+        $rolePeserta = Role::findByName('peserta');
+        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+
+        $data = [
+            'name' => 'Peserta Unik',
+            'username' => 'peserta-unik',
+            'email' => 'peserta-unik@toefl.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'status' => true,
+            'role_ids' => [$rolePeserta->id],
+            'jenis_peserta' => 'mahasiswa',
+            'nomor_identitas' => '2200010001',
+            'program_studi_id' => $programStudi->id,
+            'tahun_mulai' => 2023,
+        ];
+
+        $this->post(route('admin.identity.users.store'), $data)->assertSessionHasErrors('nomor_identitas');
+    }
+
+    public function test_peserta_umum_tidak_menyimpan_prodi_dan_tahun(): void
+    {
+        $this->masukSebagai('superadmin');
+        $rolePeserta = Role::findByName('peserta');
+        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+
+        $this->post(route('admin.identity.users.store'), [
+            'name' => 'Umum Dengan Prodi',
+            'username' => 'umum-dengan-prodi',
+            'email' => 'umum-dengan-prodi@toefl.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'status' => true,
+            'role_ids' => [$rolePeserta->id],
+            'jenis_peserta' => 'umum',
+            'nomor_identitas' => 'NIK-999002',
+            'institusi' => 'Instansi Umum',
+            'program_studi_id' => $programStudi->id,
+            'tahun_mulai' => 2020,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('profil_peserta', [
+            'jenis_peserta' => 'umum',
+            'nomor_identitas' => 'NIK-999002',
+            'institusi' => 'Instansi Umum',
+            'fakultas_id' => null,
+            'program_studi_id' => null,
+            'tahun_mulai' => null,
+        ]);
+    }
+
+    public function test_peserta_dosen_tidak_menyimpan_tahun(): void
+    {
+        $this->masukSebagai('superadmin');
+        $rolePeserta = Role::findByName('peserta');
+        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+
+        $this->post(route('admin.identity.users.store'), [
+            'name' => 'Dosen Dengan Tahun',
+            'username' => 'dosen-dengan-tahun',
+            'email' => 'dosen-dengan-tahun@toefl.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'status' => true,
+            'role_ids' => [$rolePeserta->id],
+            'jenis_peserta' => 'dosen',
+            'nomor_identitas' => 'NIDN-999002',
+            'program_studi_id' => $programStudi->id,
+            'tahun_mulai' => 2015,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('profil_peserta', [
+            'jenis_peserta' => 'dosen',
+            'nomor_identitas' => 'NIDN-999002',
+            'tahun_mulai' => null,
+        ]);
+    }
+
+    public function test_daftar_pengguna_memakai_prodi_profil_untuk_peserta(): void
+    {
+        $this->masukSebagai('superadmin');
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+
+        $peserta->programStudis()->detach();
+
+        $page = $this->get('/admin/identity/users?tab=peserta&f_program_studi_id='.$programStudi->id.'&per_page=50')
+            ->assertOk()
+            ->inertiaPage();
+
+        $baris = collect($page['props']['users']['data'])
+            ->firstWhere('email', 'peserta@toefl.test');
+
+        $this->assertNotNull($baris);
+        $this->assertSame($programStudi->nama, $baris['program_studi_nama']);
+    }
+
+    public function test_daftar_peserta_dapat_disaring_per_jenis_peserta(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $page = $this->get('/admin/identity/users?tab=peserta&f_jenis_peserta=dosen&per_page=50')
+            ->assertOk()
+            ->inertiaPage();
+
+        $baris = collect($page['props']['users']['data']);
+
+        $this->assertTrue($baris->contains(fn (array $user): bool => $user['email'] === 'dosen@toefl.test'));
+        $this->assertTrue($baris->every(fn (array $user): bool => $user['jenis_peserta'] === 'dosen'));
+    }
 }

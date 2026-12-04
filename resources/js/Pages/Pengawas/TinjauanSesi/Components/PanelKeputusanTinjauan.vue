@@ -1,66 +1,132 @@
 <script setup>
+import { computed } from 'vue';
+import BaseBadge from '@/Components/Base/BaseBadge.vue';
+import BaseButton from '@/Components/Base/BaseButton.vue';
+import BaseCard from '@/Components/Base/BaseCard.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
 
 const props = defineProps({
     sesiUjian: { type: Object, required: true },
     form: { type: Object, required: true },
+    canReview: { type: Boolean, default: false },
+    canCorrect: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['submit']);
+const emit = defineEmits(['submit', 'open-koreksi']);
 
 const reviewOptions = [
-    { id: 'sah', name: '✅ Sah' },
-    { id: 'ujian_ulang', name: '🔄 Ujian Ulang' },
-    { id: 'dibatalkan', name: '❌ Dibatalkan' },
+    { id: 'sah', name: 'Sah' },
+    { id: 'ujian_ulang', name: 'Ujian Ulang' },
+    { id: 'dibatalkan', name: 'Dibatalkan' },
 ];
 
-const reviewStatusColors = {
-    sah: 'bg-success-container text-on-success-container',
-    ujian_ulang: 'bg-warning-container text-on-warning-container',
-    dibatalkan: 'bg-error-container text-on-error-container',
+const reviewStatusLabels = {
+    sah: 'Sah',
+    ujian_ulang: 'Ujian Ulang',
+    dibatalkan: 'Dibatalkan',
 };
 
+const reviewStatusVariants = {
+    sah: 'success',
+    ujian_ulang: 'warning',
+    dibatalkan: 'danger',
+};
+
+const sudahDitinjau = computed(() => Boolean(props.sesiUjian.ditinjau_pada));
+const bisaDitinjau = computed(() => Boolean(
+    props.sesiUjian.ditandai
+    && ['submitted', 'terminated'].includes(props.sesiUjian.status),
+));
+
 function formatDateTime(value) {
-    return value ? new Date(value).toLocaleString('id-ID') : '';
+    if (!value) return '-';
+
+    return new Date(value).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
 }
 </script>
 
 <template>
-    <BaseCard class="h-fit sticky top-24">
-        <h2 class="text-title-lg font-semibold text-text-heading mb-4">Keputusan Tinjauan</h2>
-        <form @submit.prevent="emit('submit')" class="space-y-4">
-            <BaseFormGrid>
-                <div>
-                    <DropDown
-                        v-model="props.form.status_tinjauan"
-                        :options="reviewOptions"
-                        label="Status"
-                        placeholder="Pilih keputusan"
-                        option-label="name"
-                        option-value="id"
-                    />
-                </div>
-                <div class="sm:col-span-2">
-                    <label class="text-label-md font-medium text-text-heading block mb-2">Catatan</label>
-                    <BaseTextarea v-model="props.form.catatan_tinjauan" rows="5"
-                                  placeholder="Alasan dan detail keputusan..." />
-                </div>
-                <BaseButton type="submit" :disabled="props.form.processing" size="xl" class="w-full sm:col-span-2">
-                    {{ props.form.processing ? 'Menyimpan...' : 'Simpan Keputusan' }}
-                </BaseButton>
-            </BaseFormGrid>
+    <BaseCard padding="p-4" class="h-full">
+        <h2 class="mb-3 text-title-lg font-semibold text-text-heading">Keputusan Tinjauan</h2>
+
+        <form
+            v-if="!sudahDitinjau && bisaDitinjau && canReview"
+            class="space-y-3"
+            @submit.prevent="emit('submit')"
+        >
+            <div>
+                <DropDown
+                    v-model="form.status_tinjauan"
+                    :options="reviewOptions"
+                    label="Status"
+                    placeholder="Pilih keputusan"
+                    option-label="name"
+                    option-value="id"
+                />
+                <p v-if="form.errors.status_tinjauan" class="mt-1 text-xs text-error-red">
+                    {{ form.errors.status_tinjauan }}
+                </p>
+            </div>
+
+            <div>
+                <label class="mb-1.5 block text-label-md font-medium text-text-heading">Catatan</label>
+                <BaseTextarea
+                    v-model="form.catatan_tinjauan"
+                    rows="4"
+                    placeholder="Alasan dan detail keputusan..."
+                />
+                <p v-if="form.errors.catatan_tinjauan" class="mt-1 text-xs text-error-red">
+                    {{ form.errors.catatan_tinjauan }}
+                </p>
+            </div>
+
+            <BaseButton type="submit" :disabled="form.processing" class="w-full">
+                {{ form.processing ? 'Menyimpan...' : 'Simpan Keputusan' }}
+            </BaseButton>
         </form>
 
-        <div v-if="props.sesiUjian.status_tinjauan" class="mt-6 pt-6 border-t border-outline-variant/30">
-            <h3 class="text-label-md font-medium text-text-heading mb-2">Hasil Tinjauan</h3>
-            <span class="inline-block px-3 py-1 rounded-full text-label-md font-medium"
-                  :class="reviewStatusColors[props.sesiUjian.status_tinjauan] || 'bg-neutral-container text-on-neutral-container'">
-                {{ props.sesiUjian.status_tinjauan }}
-            </span>
-            <p v-if="props.sesiUjian.catatan_tinjauan" class="text-text-body text-text-body text-body-md mt-2">{{ props.sesiUjian.catatan_tinjauan }}</p>
-            <p v-if="props.sesiUjian.peninjau_id" class="text-text-muted text-label-md mt-2">
-                Oleh: {{ props.sesiUjian.peninjau?.name }} — {{ formatDateTime(props.sesiUjian.ditinjau_pada) }}
+        <p
+            v-else-if="!sudahDitinjau"
+            class="rounded-xl bg-warning-container/40 px-3 py-2.5 text-label-md text-on-warning-container"
+        >
+            <template v-if="!bisaDitinjau">
+                Sesi ini hanya dapat ditinjau setelah selesai atau dihentikan dan ditandai untuk tinjauan.
+            </template>
+            <template v-else>
+                Anda tidak memiliki izin menyimpan keputusan tinjauan.
+            </template>
+        </p>
+
+        <div v-if="sudahDitinjau" class="space-y-2 border-t border-outline-variant/30 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-label-md font-medium text-text-heading">Hasil Tinjauan</h3>
+                <BaseBadge :variant="reviewStatusVariants[sesiUjian.status_tinjauan] || 'neutral'">
+                    {{ reviewStatusLabels[sesiUjian.status_tinjauan] || sesiUjian.status_tinjauan }}
+                </BaseBadge>
+            </div>
+            <p v-if="sesiUjian.catatan_tinjauan" class="text-label-md leading-relaxed text-text-body">
+                {{ sesiUjian.catatan_tinjauan }}
             </p>
+            <p v-if="sesiUjian.peninjau_id" class="text-label-md text-text-muted">
+                Oleh: {{ sesiUjian.peninjau?.name || '-' }} — {{ formatDateTime(sesiUjian.ditinjau_pada) }}
+            </p>
+
+            <BaseButton
+                v-if="canCorrect"
+                type="button"
+                variant="secondary"
+                size="sm"
+                class="w-full"
+                @click="emit('open-koreksi')"
+            >
+                Koreksi Keputusan
+            </BaseButton>
         </div>
     </BaseCard>
 </template>

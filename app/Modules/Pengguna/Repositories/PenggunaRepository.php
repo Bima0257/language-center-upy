@@ -7,7 +7,6 @@ use App\Models\ProfilPeserta;
 use App\Models\Role;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 
 class PenggunaRepository implements PenggunaRepositoryInterface
 {
@@ -90,23 +89,37 @@ class PenggunaRepository implements PenggunaRepositoryInterface
         return Pengguna::with('profilPeserta')->findOrFail($id);
     }
 
+    public function muatProfilLengkap(Pengguna $pengguna): Pengguna
+    {
+        return Pengguna::query()
+            ->with([
+                'roles:id,name',
+                'profilPeserta.fakultas:id,nama',
+                'profilPeserta.programStudi:id,nama',
+            ])
+            ->withCount([
+                'pendaftaranUjian as jumlah_pendaftaran',
+                'sesiUjian as jumlah_ujian_diikuti' => fn ($query) => $query->whereNotNull('dimulai_pada'),
+                'sesiUjian as jumlah_hasil_ujian' => fn ($query) => $query->whereNotNull('skor_total'),
+            ])
+            ->findOrFail($pengguna->id);
+    }
+
     public function temukanUntukUpdate(string $id): Pengguna
     {
         return Pengguna::with('profilPeserta')->lockForUpdate()->findOrFail($id);
     }
 
-    public function penggunaMenungguVerifikasi(): Collection
-    {
-        return Pengguna::role('peserta')
-            ->whereHas('profilPeserta', fn ($q) => $q->whereNotNull('foto_identitas'))
-            ->with(['profilPeserta.fakultas', 'profilPeserta.programStudi'])
-            ->select(['id', 'name', 'email', 'foto', 'created_at'])
-            ->get();
-    }
-
     public function memilikiProfilDenganProgramStudi(string $programStudiId): bool
     {
         return ProfilPeserta::where('program_studi_id', $programStudiId)->exists();
+    }
+
+    public function memilikiPenggunaDenganProgramStudi(string $programStudiId): bool
+    {
+        return Pengguna::query()
+            ->whereHas('programStudis', fn ($query) => $query->where('program_studi_id', $programStudiId))
+            ->exists();
     }
 
     public function temukanDenganEmail(string $email): ?Pengguna
@@ -135,6 +148,24 @@ class PenggunaRepository implements PenggunaRepositoryInterface
         $profil->update($data);
 
         return $profil->fresh();
+    }
+
+    public function sinkronkanProgramStudi(Pengguna $pengguna, ?string $programStudiId): void
+    {
+        $pengguna->programStudis()->sync(
+            filled($programStudiId) ? [$programStudiId] : [],
+        );
+    }
+
+    public function kunciIdentitas(Pengguna $pengguna): void
+    {
+        $profil = $pengguna->profilPeserta;
+
+        if ($profil === null || $profil->identitas_terkunci_pada !== null) {
+            return;
+        }
+
+        $profil->update(['identitas_terkunci_pada' => now()]);
     }
 
     public function update(Pengguna $pengguna, array $data): Pengguna

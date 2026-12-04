@@ -22,6 +22,7 @@ class LayananPartUjian
     public function buat(Ujian $ujian, array $data): PartUjian
     {
         $this->pastikanUjianTidakAktif($ujian);
+        $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         return $this->partRepo->create([...$data, 'ujian_id' => $ujian->id]);
     }
@@ -39,6 +40,7 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanUjianTidakAktif($ujian);
+        $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         return $this->partRepo->update($part, $data);
     }
@@ -47,6 +49,7 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanUjianTidakAktif($ujian);
+        $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         $this->partRepo->delete($part);
     }
@@ -55,6 +58,7 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanUjianTidakAktif($ujian);
+        $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         DB::transaction(function () use ($part, $urutanPartSoal, $urutanSoal) {
             if (! empty($urutanPartSoal)) {
@@ -88,6 +92,7 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanUjianTidakAktif($ujian);
+        $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         $this->pastikanNomorUnik($urutan, 'urutan');
         $this->pastikanSoalDalamPart($part, $urutan, 'urutan');
@@ -105,6 +110,7 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanUjianTidakAktif($ujian);
+        $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         $partSoalIds = $this->partSoalRepo->idDenganBankDanSection($part->bank_soal_id, $part->section_id);
 
@@ -251,6 +257,13 @@ class LayananPartUjian
     {
         if ($ujian->aktif) {
             throw new \RuntimeException('Ujian aktif tidak dapat diubah. Nonaktifkan ujian terlebih dahulu.');
+        }
+    }
+
+    private function pastikanBelumPunyaJadwalAtauSesi(Ujian $ujian): void
+    {
+        if ($ujian->periodeUjian()->exists() || $ujian->sesiUjian()->exists()) {
+            throw new \RuntimeException('Part ujian tidak dapat diubah karena ujian sudah memiliki jadwal atau sesi.');
         }
     }
 }

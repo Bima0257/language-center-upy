@@ -103,22 +103,30 @@ class IdentityService implements IdentityContract
             ->all();
     }
 
-    public function createUser(array $data): Pengguna
+    public function createUser(array $data, bool $catatAktivitas = true): Pengguna
     {
         $roles = $this->rolesFromIds($data['role_ids'] ?? []);
         $this->guardRoleSelection($roles);
 
         $status = (bool) ($data['status'] ?? true);
         $jenisPeserta = JenisPeserta::tryFrom((string) ($data['jenis_peserta'] ?? '')) ?? JenisPeserta::MAHASISWA;
-        $memerlukanAkademik = in_array($jenisPeserta, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true);
+        $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
         $programStudiId = $data['program_studi_id'] ?? null;
         $memilikiRolePeserta = $roles->contains('name', 'peserta');
+
+        if ($memilikiRolePeserta && blank($data['nomor_identitas'] ?? null)) {
+            throw new \RuntimeException('Nomor identitas wajib diisi untuk peserta.');
+        }
 
         if ($memilikiRolePeserta && $memerlukanAkademik && blank($programStudiId)) {
             throw new \RuntimeException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
         }
 
-        if ($memilikiRolePeserta && $jenisPeserta === JenisPeserta::UMUM && blank($data['institusi'] ?? null)) {
+        if ($memilikiRolePeserta && $jenisPeserta->memerlukanTahun() && blank($data['tahun_mulai'] ?? null)) {
+            throw new \RuntimeException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
+        }
+
+        if ($memilikiRolePeserta && $jenisPeserta->memerlukanInstitusi() && blank($data['institusi'] ?? null)) {
             throw new \RuntimeException('Institusi wajib diisi untuk peserta umum.');
         }
 
@@ -126,7 +134,7 @@ class IdentityService implements IdentityContract
             ? ProgramStudi::query()->find($programStudiId)
             : null;
 
-        return DB::transaction(function () use ($data, $roles, $status, $jenisPeserta, $programStudi, $memilikiRolePeserta): Pengguna {
+        return DB::transaction(function () use ($data, $roles, $status, $jenisPeserta, $programStudi, $memilikiRolePeserta, $memerlukanAkademik, $catatAktivitas): Pengguna {
             $pengguna = Pengguna::create([
                 'name' => $data['name'],
                 'username' => $data['username'],
@@ -138,20 +146,40 @@ class IdentityService implements IdentityContract
             ]);
 
             $pengguna->syncRoles($roles->pluck('name')->all());
-            $this->syncUserProgramStudi($pengguna, $programStudi?->id);
+            $this->syncUserProgramStudi(
+                $pengguna,
+                $memilikiRolePeserta
+                    ? ($memerlukanAkademik ? $programStudi?->id : null)
+                    : $programStudi?->id,
+            );
 
             if ($memilikiRolePeserta) {
                 $this->penggunaRepo->buatProfilPeserta($pengguna, [
                     'jenis_peserta' => $jenisPeserta->value,
                     'nomor_identitas' => $data['nomor_identitas'] ?? null,
-                    'institusi' => $data['institusi'] ?? null,
-                    'fakultas_id' => $programStudi?->fakultas_id,
-                    'program_studi_id' => $programStudi?->id,
-                    'tahun_mulai' => $data['tahun_mulai'] ?? null,
+                    'institusi' => $jenisPeserta->memerlukanInstitusi() ? ($data['institusi'] ?? null) : null,
+                    'fakultas_id' => $memerlukanAkademik ? $programStudi?->fakultas_id : null,
+                    'program_studi_id' => $memerlukanAkademik ? $programStudi?->id : null,
+                    'tahun_mulai' => $jenisPeserta->memerlukanTahun() ? ($data['tahun_mulai'] ?? null) : null,
                 ]);
             }
 
-            return $pengguna->fresh(['roles', 'programStudis', 'profilPeserta']);
+            $pengguna = $pengguna->fresh(['roles', 'programStudis', 'profilPeserta']);
+
+            if ($catatAktivitas) {
+                activity()
+                    ->performedOn($pengguna)
+                    ->event('created')
+                    ->withProperties([
+                        'name' => $pengguna->name,
+                        'email' => $pengguna->email,
+                        'roles' => $roles->pluck('name')->all(),
+                        'status' => $status,
+                    ])
+                    ->log('Pengguna dibuat');
+            }
+
+            return $pengguna;
         });
     }
 
@@ -160,11 +188,16 @@ class IdentityService implements IdentityContract
         return DB::transaction(function () use ($users): int {
             foreach ($users as $index => $user) {
                 try {
-                    $this->createUser($user);
+                    $this->createUser($user, false);
                 } catch (\Throwable $exception) {
                     throw new \RuntimeException('Baris '.($index + 1).': '.$exception->getMessage());
                 }
             }
+
+            activity()
+                ->event('created')
+                ->withProperties(['jumlah' => count($users)])
+                ->log('Pengguna massal dibuat');
 
             return count($users);
         });
@@ -210,7 +243,7 @@ class IdentityService implements IdentityContract
             $jenisDariRequest = JenisPeserta::tryFrom((string) ($data['jenis_peserta'] ?? ''));
             $jenisPeserta = $jenisDariRequest
                 ?? ($profil !== null ? $profil->jenis_peserta : JenisPeserta::MAHASISWA);
-            $memerlukanAkademik = in_array($jenisPeserta, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true);
+            $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
             $programStudiId = array_key_exists('program_studi_id', $data)
                 ? $data['program_studi_id']
                 : $profil?->program_studi_id;
@@ -219,29 +252,39 @@ class IdentityService implements IdentityContract
                 : null;
 
             if ($memilikiRolePeserta) {
+                $nomorIdentitas = array_key_exists('nomor_identitas', $data)
+                    ? $data['nomor_identitas']
+                    : $profil?->nomor_identitas;
+                $institusi = array_key_exists('institusi', $data)
+                    ? $data['institusi']
+                    : $profil?->institusi;
+                $tahunMulai = array_key_exists('tahun_mulai', $data)
+                    ? $data['tahun_mulai']
+                    : $profil?->tahun_mulai;
+
+                if (blank($nomorIdentitas)) {
+                    throw new \RuntimeException('Nomor identitas wajib diisi untuk peserta.');
+                }
+
                 if ($memerlukanAkademik && blank($programStudiId)) {
                     throw new \RuntimeException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
                 }
 
-                $institusi = array_key_exists('institusi', $data)
-                    ? $data['institusi']
-                    : $profil?->institusi;
-
-                if ($jenisPeserta === JenisPeserta::UMUM && blank($institusi)) {
+                if ($jenisPeserta->memerlukanInstitusi() && blank($institusi)) {
                     throw new \RuntimeException('Institusi wajib diisi untuk peserta umum.');
+                }
+
+                if ($jenisPeserta->memerlukanTahun() && blank($tahunMulai)) {
+                    throw new \RuntimeException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
                 }
 
                 $dataProfil = [
                     'jenis_peserta' => $jenisPeserta->value,
-                    'nomor_identitas' => array_key_exists('nomor_identitas', $data)
-                        ? $data['nomor_identitas']
-                        : $profil?->nomor_identitas,
-                    'institusi' => $institusi,
+                    'nomor_identitas' => $nomorIdentitas,
+                    'institusi' => $jenisPeserta->memerlukanInstitusi() ? $institusi : null,
                     'fakultas_id' => $memerlukanAkademik ? $programStudi?->fakultas_id : null,
                     'program_studi_id' => $memerlukanAkademik ? $programStudi?->id : null,
-                    'tahun_mulai' => array_key_exists('tahun_mulai', $data)
-                        ? $data['tahun_mulai']
-                        : $profil?->tahun_mulai,
+                    'tahun_mulai' => $jenisPeserta->memerlukanTahun() ? $tahunMulai : null,
                 ];
 
                 if ($profil === null) {
@@ -255,7 +298,19 @@ class IdentityService implements IdentityContract
                 $this->syncUserProgramStudi($pengguna, $data['program_studi_id']);
             }
 
-            return $pengguna->fresh(['roles', 'programStudis', 'profilPeserta']);
+            $pengguna = $pengguna->fresh(['roles', 'programStudis', 'profilPeserta']);
+
+            activity()
+                ->performedOn($pengguna)
+                ->event('updated')
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                    'roles' => $pengguna->getRoleNames()->all(),
+                    'status' => $pengguna->status,
+                ])
+                ->log('Pengguna diperbarui');
+
+            return $pengguna;
         });
     }
 
@@ -274,6 +329,16 @@ class IdentityService implements IdentityContract
         }
 
         DB::transaction(function () use ($pengguna): void {
+            activity()
+                ->performedOn($pengguna)
+                ->event('deleted')
+                ->withProperties([
+                    'name' => $pengguna->name,
+                    'email' => $pengguna->email,
+                    'roles' => $pengguna->getRoleNames()->all(),
+                ])
+                ->log('Pengguna dihapus');
+
             $pengguna->roles()->detach();
             $pengguna->programStudis()->detach();
             $pengguna->delete();
@@ -394,7 +459,18 @@ class IdentityService implements IdentityContract
 
             $this->syncRoleAccess($role, $parentIds, $data);
 
-            return $role->fresh(['parents', 'permissions', 'deniedPermissions']);
+            $role = $role->fresh(['parents', 'permissions', 'deniedPermissions']);
+
+            activity()
+                ->performedOn($role)
+                ->event('created')
+                ->withProperties([
+                    'name' => $role->name,
+                    'parents' => $role->parents->pluck('name')->all(),
+                ])
+                ->log('Role dibuat');
+
+            return $role;
         });
     }
 
@@ -426,7 +502,18 @@ class IdentityService implements IdentityContract
 
             $this->syncRoleAccess($role, $parentIds, $data);
 
-            return $role->fresh(['parents', 'permissions', 'deniedPermissions']);
+            $role = $role->fresh(['parents', 'permissions', 'deniedPermissions']);
+
+            activity()
+                ->performedOn($role)
+                ->event('updated')
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                    'name' => $role->name,
+                ])
+                ->log('Role diperbarui');
+
+            return $role;
         });
     }
 
@@ -443,6 +530,12 @@ class IdentityService implements IdentityContract
         if ($role->users()->exists() || $role->children()->exists()) {
             throw new \RuntimeException('Role masih digunakan pengguna atau memiliki role turunan.');
         }
+
+        activity()
+            ->performedOn($role)
+            ->event('deleted')
+            ->withProperties(['name' => $role->name])
+            ->log('Role dihapus');
 
         $role->delete();
     }
@@ -732,7 +825,9 @@ class IdentityService implements IdentityContract
             ->with([
                 'roles:id,name',
                 'programStudis:id,nama',
-                'profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas,institusi,fakultas_id,program_studi_id,tahun_mulai,terverifikasi',
+                'profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas,institusi,fakultas_id,program_studi_id,tahun_mulai,identitas_terkunci_pada',
+                'profilPeserta.fakultas:id,nama',
+                'profilPeserta.programStudi:id,nama',
             ])
             ->whereDoesntHave('roles', fn (Builder $roleQuery) => $roleQuery->where('name', 'superadmin'))
             ->when($search !== '', function (Builder $query) use ($search): void {
@@ -750,10 +845,15 @@ class IdentityService implements IdentityContract
                 'users.status',
                 (string) $status === 'true',
             ))
-            ->when(filled($programStudiId), fn (Builder $query) => $query->whereHas(
-                'programStudis',
-                fn (Builder $programStudiQuery) => $programStudiQuery->where('program_studi_id', $programStudiId),
-            ))
+            ->when(filled($programStudiId), fn (Builder $query) => $query->where(function (Builder $query) use ($programStudiId): void {
+                $query->whereHas(
+                    'profilPeserta',
+                    fn (Builder $profilQuery) => $profilQuery->where('program_studi_id', $programStudiId),
+                )->orWhereHas(
+                    'programStudis',
+                    fn (Builder $programStudiQuery) => $programStudiQuery->where('program_studi_id', $programStudiId),
+                );
+            }))
             ->when(filled($jenisPeserta), fn (Builder $query) => $query->whereHas(
                 'profilPeserta',
                 fn (Builder $profilQuery) => $profilQuery->where('jenis_peserta', $jenisPeserta),
@@ -887,11 +987,17 @@ class IdentityService implements IdentityContract
             'nomor_identitas' => $pengguna->profilPeserta?->nomor_identitas,
             'institusi' => $pengguna->profilPeserta?->institusi,
             'fakultas_id' => $pengguna->profilPeserta?->fakultas_id,
+            'fakultas_nama' => $pengguna->profilPeserta?->fakultas?->nama,
             'tahun_mulai' => $pengguna->profilPeserta?->tahun_mulai,
             'program_studi_id' => $pengguna->profilPeserta !== null
                 ? $pengguna->profilPeserta->program_studi_id
                 : $pengguna->programStudis->first()?->id,
-            'program_studi_nama' => $pengguna->programStudis->first()?->nama,
+            'program_studi_nama' => $pengguna->profilPeserta?->programStudi->nama
+                ?? $pengguna->programStudis->first()?->nama,
+            'identitas_lengkap' => $pengguna->hasRole('peserta')
+                ? $pengguna->profilTerverifikasi()
+                : true,
+            'identitas_terkunci' => $pengguna->profilPeserta?->identitas_terkunci_pada !== null,
         ];
     }
 

@@ -1,11 +1,9 @@
 <script setup>
 import { computed, h } from 'vue';
-import { router } from '@inertiajs/vue3';
 import { IconEye } from '@tabler/icons-vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
-import { statusPendaftaranVariant } from '@/constants/statusPendaftaran';
 
 const props = defineProps({
     ringkasanUjian: { type: Object, required: true },
@@ -14,6 +12,8 @@ const props = defineProps({
     tableKey: { type: String, default: 'admin-pendaftaran-ujian-peserta-semua-ringkasan' },
     title: { type: String, default: 'Ringkasan Peserta per Ujian' },
     detailUrl: { type: Function, required: true },
+    approvalMode: { type: Boolean, default: false },
+    emptyMessage: { type: String, default: 'Tidak ada data.' },
 });
 
 const initialFilters = computed(() => {
@@ -26,65 +26,68 @@ const initialFilters = computed(() => {
     );
 });
 
-function openDetail(row) {
-    router.get(props.detailUrl(row.id));
+function modeLabel(mode) {
+    return mode === 'tryout' ? 'Try Out' : 'Ujian Resmi';
 }
 
-function statusItems(row) {
-    return [
-        ['pending', 'Menunggu', row.pendingCount],
-        ['approved', 'Disetujui', row.approvedCount],
-        ['rejected', 'Ditolak', row.rejectedCount],
-        ['cancelled', 'Dibatalkan', row.cancelledCount],
-    ];
+function modeVariant(mode) {
+    return mode === 'tryout' ? 'pastel-blue' : 'pastel';
 }
 
-const columns = computed(() => [
-    {
-        id: 'ujian',
-        header: 'Ujian',
-        enableSorting: false,
-        cell: info => {
-            const row = info.row.original;
+const detailLabel = computed(() => (props.approvalMode ? 'Tinjau approval' : 'Lihat peserta'));
 
-            return h('div', [
-                h('p', { class: 'font-semibold text-text-heading' }, row.judul || '-'),
-                h('p', { class: 'text-label-md text-text-muted' }, row.programTesNama || '-'),
-                h(
-                    'div',
-                    { class: 'mt-1' },
-                    [
-                        h(
-                            BaseBadge,
-                            { variant: row.mode === 'tryout' ? 'pastel-blue' : 'pastel' },
-                            () => (row.mode === 'tryout' ? 'Try Out' : 'Ujian Resmi'),
-                        ),
-                    ],
-                ),
-            ]);
+const columns = computed(() => {
+    const items = [
+        {
+            id: 'ujian',
+            header: 'Ujian',
+            enableSorting: false,
+            cell: info => h('p', { class: 'font-semibold text-text-heading' }, info.row.original.judul || '-'),
         },
-    },
-    {
-        accessorKey: 'jumlahPendaftaran',
-        header: 'Jumlah Pendaftaran',
-        enableSorting: false,
-        cell: info => h('span', { class: 'font-semibold text-text-heading' }, info.getValue() ?? 0),
-    },
-    {
-        id: 'status',
-        header: 'Status',
-        enableSorting: false,
-        cell: info => h(
-            'div',
-            { class: 'flex flex-wrap items-center gap-1' },
-            statusItems(info.row.original).map(([status, label, count]) => h(
+    ];
+
+    if (props.approvalMode) {
+        items.push({
+            accessorKey: 'programTesNama',
+            header: 'Program Tes',
+            enableSorting: false,
+            cell: info => h('p', { class: 'text-body-md text-text-body' }, info.getValue() || '-'),
+        });
+    }
+
+    items.push(
+        {
+            accessorKey: 'mode',
+            header: 'Tipe Ujian',
+            enableSorting: false,
+            cell: info => h(
                 BaseBadge,
-                { variant: statusPendaftaranVariant(status) },
-                () => `${label} ${count ?? 0}`,
-            )),
-        ),
-    },
-    {
+                { variant: modeVariant(info.getValue()) },
+                () => modeLabel(info.getValue()),
+            ),
+        },
+        {
+            accessorKey: 'jumlahPendaftaran',
+            header: 'Jumlah Pendaftaran',
+            enableSorting: false,
+            cell: info => h('span', { class: 'font-semibold text-text-heading' }, info.getValue() ?? 0),
+        },
+    );
+
+    if (props.approvalMode) {
+        items.push({
+            accessorKey: 'pendingCount',
+            header: 'Menunggu',
+            enableSorting: false,
+            cell: info => h(
+                BaseBadge,
+                { variant: 'warning' },
+                () => `${info.getValue() ?? 0} menunggu`,
+            ),
+        });
+    }
+
+    items.push({
         id: 'actions',
         header: 'Aksi',
         meta: { align: 'center' },
@@ -94,13 +97,15 @@ const columns = computed(() => [
                 href: props.detailUrl(info.row.original.id),
                 variant: 'secondary',
                 iconOnly: true,
-                title: 'Lihat peserta',
-                'aria-label': 'Lihat peserta',
+                title: detailLabel.value,
+                'aria-label': detailLabel.value,
             },
             () => h(IconEye, { size: 16 }),
         ),
-    },
-]);
+    });
+
+    return items;
+});
 </script>
 
 <template>
@@ -115,9 +120,9 @@ const columns = computed(() => [
         server-side
         :server-total-rows="ringkasanUjian.total ?? 0"
         :reload-only="['ringkasanUjian', 'filters']"
-        :row-click="openDetail"
         searchable
         search-placeholder="Cari ujian atau program tes..."
         :title="title"
+        :empty-message="emptyMessage"
     />
 </template>

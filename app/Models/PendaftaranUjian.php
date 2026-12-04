@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property string $slot_ujian_id
+ * @property string|null $retake_dari_sesi_id
  * @property string $pengguna_id
  * @property StatusPendaftaranUjian $status
  * @property string|null $lokasi_bukti_pembayaran
@@ -26,11 +27,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read SlotUjian $slotUjian
+ * @property-read SesiUjian|null $retakeDariSesi
  * @property-read Pengguna $pengguna
  * @property-read Pengguna|null $diprosesOleh
  */
 #[Fillable([
     'slot_ujian_id',
+    'retake_dari_sesi_id',
     'pengguna_id',
     'status',
     'lokasi_bukti_pembayaran',
@@ -59,6 +62,11 @@ class PendaftaranUjian extends Model
     public function slotUjian(): BelongsTo
     {
         return $this->belongsTo(SlotUjian::class, 'slot_ujian_id', 'id');
+    }
+
+    public function retakeDariSesi(): BelongsTo
+    {
+        return $this->belongsTo(SesiUjian::class, 'retake_dari_sesi_id', 'id');
     }
 
     public function pengguna(): BelongsTo

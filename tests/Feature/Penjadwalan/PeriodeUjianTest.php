@@ -2,11 +2,17 @@
 
 namespace Tests\Feature\Penjadwalan;
 
+use App\Enums\StatusPendaftaranUjian;
+use App\Models\BankSoal;
+use App\Models\PartUjian;
+use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
+use App\Models\Section;
 use App\Models\SesiUjian;
 use App\Models\SlotUjian;
+use App\Models\Soal;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -30,6 +36,26 @@ class PeriodeUjianTest extends TestCase
             'lingkup' => 'umum',
             'durasi_menit' => 60,
             'aktif' => true,
+        ]);
+
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+        $section = Section::where('program_tes_id', $this->ujianResmi->program_tes_id)
+            ->where('nama', 'Reading')
+            ->firstOrFail();
+        $soal = Soal::where('bank_soal_id', $bankSoal->id)
+            ->where('section_id', $section->id)
+            ->firstOrFail();
+        $part = PartUjian::create([
+            'ujian_id' => $this->ujianResmi->id,
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'judul' => 'Reading Section',
+            'urutan' => 1,
+            'jumlah_soal' => 1,
+        ]);
+        $part->soalPartUjian()->create([
+            'soal_id' => $soal->id,
+            'urutan' => 1,
         ]);
 
         PeriodeUjian::create([
@@ -229,6 +255,44 @@ class PeriodeUjianTest extends TestCase
         ));
     }
 
+    public function test_periode_tidak_dapat_dibuat_untuk_ujian_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = $this->ujian();
+        $ujian->update(['aktif' => false]);
+
+        $this->post("/admin/ujian/{$ujian->id}/periode-ujian", $this->atributPeriode([
+            'judul' => 'Periode Ujian Nonaktif',
+            'tanggal_mulai' => now()->addDays(200)->toDateString(),
+            'tanggal_selesai' => now()->addDays(202)->toDateString(),
+        ]))->assertRedirect()->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('periode_ujian', ['judul' => 'Periode Ujian Nonaktif']);
+    }
+
+    public function test_periode_tidak_dapat_dibuat_untuk_ujian_tanpa_soal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::create([
+            'program_tes_id' => $this->ujian()->program_tes_id,
+            'judul' => 'Ujian Tanpa Soal Periode',
+            'mode' => 'official',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+
+        $this->post("/admin/ujian/{$ujian->id}/periode-ujian", $this->atributPeriode([
+            'judul' => 'Periode Ujian Tanpa Soal',
+            'tanggal_mulai' => now()->addDays(210)->toDateString(),
+            'tanggal_selesai' => now()->addDays(212)->toDateString(),
+        ]))->assertRedirect()->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('periode_ujian', ['judul' => 'Periode Ujian Tanpa Soal']);
+    }
+
     public function test_admin_dapat_mengakses_halaman_tambah(): void
     {
         $this->masukSebagai('admin');
@@ -253,7 +317,7 @@ class PeriodeUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $periodeUjian = PeriodeUjian::first();
+        $periodeUjian = PeriodeUjian::where('ujian_id', $this->ujian()->id)->firstOrFail();
 
         $this->put("/admin/periode-ujian/{$periodeUjian->id}", [
             'judul' => $periodeUjian->judul,
@@ -264,6 +328,33 @@ class PeriodeUjianTest extends TestCase
 
         $this->assertDatabaseHas('periode_ujian', [
             'id' => $periodeUjian->id,
+            'aktif' => false,
+        ]);
+    }
+
+    public function test_admin_dapat_menonaktifkan_periode_dengan_tanggal_tumpang_tindih(): void
+    {
+        $this->masukSebagai('admin');
+
+        $periodePertama = PeriodeUjian::where('ujian_id', $this->ujian()->id)->firstOrFail();
+
+        $periodeKedua = PeriodeUjian::create([
+            'ujian_id' => $this->ujian()->id,
+            'judul' => 'Periode Tumpang Tindih',
+            'tanggal_mulai' => $periodePertama->tanggal_mulai->copy()->addDay(),
+            'tanggal_selesai' => $periodePertama->tanggal_selesai->copy()->addDay(),
+            'aktif' => true,
+        ]);
+
+        $this->put("/admin/periode-ujian/{$periodeKedua->id}", [
+            'judul' => $periodeKedua->judul,
+            'tanggal_mulai' => $periodeKedua->tanggal_mulai->format('Y-m-d'),
+            'tanggal_selesai' => $periodeKedua->tanggal_selesai->format('Y-m-d'),
+            'aktif' => false,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('periode_ujian', [
+            'id' => $periodeKedua->id,
             'aktif' => false,
         ]);
     }
@@ -283,6 +374,36 @@ class PeriodeUjianTest extends TestCase
             'ujian_id' => $this->ujian()->id,
             'judul' => 'Gelombang Baru',
         ]);
+    }
+
+    public function test_update_periode_menolak_tanggal_tumpang_tindih(): void
+    {
+        $this->masukSebagai('admin');
+
+        $periodePertama = PeriodeUjian::where('ujian_id', $this->ujian()->id)->firstOrFail();
+
+        $periodeKedua = PeriodeUjian::create([
+            'ujian_id' => $this->ujian()->id,
+            'judul' => 'Periode Bebas',
+            'tanggal_mulai' => now()->addDays(60)->toDateString(),
+            'tanggal_selesai' => now()->addDays(62)->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $tanggalMulaiAwal = $periodeKedua->tanggal_mulai->toDateString();
+        $tanggalSelesaiAwal = $periodeKedua->tanggal_selesai->toDateString();
+
+        $this->put("/admin/periode-ujian/{$periodeKedua->id}", [
+            'judul' => $periodeKedua->judul,
+            'tanggal_mulai' => $periodePertama->tanggal_mulai->format('Y-m-d'),
+            'tanggal_selesai' => $periodePertama->tanggal_selesai->format('Y-m-d'),
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $periodeKedua->refresh();
+
+        $this->assertSame($tanggalMulaiAwal, $periodeKedua->tanggal_mulai->toDateString());
+        $this->assertSame($tanggalSelesaiAwal, $periodeKedua->tanggal_selesai->toDateString());
     }
 
     public function test_admin_dapat_mengakses_halaman_periode(): void
@@ -352,6 +473,121 @@ class PeriodeUjianTest extends TestCase
             $jumlahSlotAwal,
             SlotUjian::where('periode_ujian_id', $periodeUjian->id)->count(),
         );
+    }
+
+    public function test_periode_tidak_dapat_diubah_tanggal_jika_sudah_ada_slot(): void
+    {
+        $this->masukSebagai('admin');
+
+        $periodeUjian = PeriodeUjian::create([
+            'ujian_id' => $this->ujian()->id,
+            'judul' => 'Periode Dengan Slot',
+            'tanggal_mulai' => now()->addDays(80)->toDateString(),
+            'tanggal_selesai' => now()->addDays(82)->toDateString(),
+            'aktif' => true,
+        ]);
+        SlotUjian::create([
+            'periode_ujian_id' => $periodeUjian->id,
+            'tanggal' => now()->addDays(81)->toDateString(),
+            'waktu_mulai' => '09:00:00',
+            'waktu_selesai' => '11:00:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+
+        $tanggalAwal = $periodeUjian->tanggal_mulai->toDateString();
+
+        $this->put("/admin/periode-ujian/{$periodeUjian->id}", [
+            'judul' => $periodeUjian->judul,
+            'tanggal_mulai' => now()->addDays(90)->toDateString(),
+            'tanggal_selesai' => now()->addDays(92)->toDateString(),
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame($tanggalAwal, $periodeUjian->fresh()->tanggal_mulai->toDateString());
+    }
+
+    public function test_slot_tidak_dapat_diubah_jika_sudah_ada_pendaftaran(): void
+    {
+        $this->masukSebagai('admin');
+
+        $periodeUjian = PeriodeUjian::create([
+            'ujian_id' => $this->ujian()->id,
+            'judul' => 'Periode Slot Terisi',
+            'tanggal_mulai' => now()->addDays(100)->toDateString(),
+            'tanggal_selesai' => now()->addDays(102)->toDateString(),
+            'aktif' => true,
+        ]);
+        $slotUjian = SlotUjian::create([
+            'periode_ujian_id' => $periodeUjian->id,
+            'tanggal' => now()->addDays(101)->toDateString(),
+            'waktu_mulai' => '09:00:00',
+            'waktu_selesai' => '11:00:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        PendaftaranUjian::create([
+            'slot_ujian_id' => $slotUjian->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusPendaftaranUjian::APPROVED,
+            'lokasi_bukti_pembayaran' => 'payments/slot.png',
+        ]);
+
+        $tanggalAwal = $slotUjian->tanggal->toDateString();
+
+        $this->put("/admin/periode-ujian/slot/{$slotUjian->id}", [
+            'tanggal' => now()->addDays(102)->toDateString(),
+            'waktu_mulai' => '10:00',
+            'waktu_selesai' => '12:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame($tanggalAwal, $slotUjian->fresh()->tanggal->toDateString());
+    }
+
+    public function test_slot_tidak_dapat_dinonaktifkan_jika_masih_ada_pendaftaran_pending(): void
+    {
+        $this->masukSebagai('admin');
+
+        $periodeUjian = PeriodeUjian::create([
+            'ujian_id' => $this->ujian()->id,
+            'judul' => 'Periode Slot Pending',
+            'tanggal_mulai' => now()->addDays(100)->toDateString(),
+            'tanggal_selesai' => now()->addDays(102)->toDateString(),
+            'aktif' => true,
+        ]);
+        $slotUjian = SlotUjian::create([
+            'periode_ujian_id' => $periodeUjian->id,
+            'tanggal' => now()->addDays(101)->toDateString(),
+            'waktu_mulai' => '09:00:00',
+            'waktu_selesai' => '11:00:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        PendaftaranUjian::create([
+            'slot_ujian_id' => $slotUjian->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusPendaftaranUjian::PENDING,
+            'lokasi_bukti_pembayaran' => 'payments/slot-pending.png',
+        ]);
+
+        $this->put("/admin/periode-ujian/slot/{$slotUjian->id}", [
+            'tanggal' => now()->addDays(101)->toDateString(),
+            'waktu_mulai' => '09:00',
+            'waktu_selesai' => '11:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => false,
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertTrue($slotUjian->fresh()->aktif);
     }
 
     public function test_admin_tidak_dapat_menghapus_periode_dengan_slot(): void

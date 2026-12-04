@@ -7,19 +7,31 @@ const emit = defineEmits(['submit']);
 </script>
 
 <template>
-    <div class="bg-surface-white rounded-2xl p-6 shadow-soft border border-error-red/30">
-        <h2 class="text-title-lg font-semibold text-error-red mb-4">Hentikan Sesi</h2>
-        <form @submit.prevent="emit('submit')" class="space-y-4">
-            <BaseFormGrid>
-                <div class="sm:col-span-2">
-                    <label class="text-label-md font-medium text-text-heading block mb-2">Alasan</label>
-                    <BaseTextarea v-model="props.form.alasan" rows="2" required
-                                  placeholder="Alasan penghentian..." error />
-                </div>
-                <BaseButton type="submit" :disabled="props.form.processing" variant="danger" size="xl" class="w-full sm:col-span-2">
-                    {{ props.form.processing ? 'Memproses...' : 'Hentikan Sesi' }}
-                </BaseButton>
-            </BaseFormGrid>
+    <div class="rounded-2xl border border-error-red/30 bg-surface-white p-4 shadow-soft">
+        <h2 class="mb-3 text-label-md font-semibold uppercase tracking-wider text-error-red">
+            Hentikan Sesi
+        </h2>
+        <form class="space-y-3" @submit.prevent="emit('submit')">
+            <div>
+                <label class="mb-1.5 block text-label-md font-medium text-text-heading">Alasan</label>
+                <BaseTextarea
+                    v-model="props.form.alasan"
+                    rows="2"
+                    required
+                    placeholder="Alasan penghentian..."
+                />
+                <p v-if="props.form.errors.alasan" class="mt-1 text-xs text-error-red">
+                    {{ props.form.errors.alasan }}
+                </p>
+            </div>
+            <BaseButton
+                type="submit"
+                :disabled="props.form.processing"
+                variant="danger"
+                class="w-full"
+            >
+                {{ props.form.processing ? 'Memproses...' : 'Hentikan Sesi' }}
+            </BaseButton>
         </form>
     </div>
 </template>

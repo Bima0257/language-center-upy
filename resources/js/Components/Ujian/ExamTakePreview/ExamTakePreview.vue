@@ -2,8 +2,10 @@
 import TataLetakUjian from "@/Layouts/TataLetakUjian.vue";
 import TimerDisplay from "@/Layouts/Ujian/Components/TimerDisplay.vue";
 import GridSoalModal from "@/Components/Ujian/GridSoalModal.vue";
+import ExamNavigationCard from "@/Components/Ujian/ExamNavigationCard.vue";
 import ExamIntroState from "@/Components/Ujian/ExamTakePreview/ExamIntroState.vue";
 import QuestionPartIntroState from "@/Components/Ujian/ExamTakePreview/QuestionPartIntroState.vue";
+import SectionSummaryState from "@/Components/Ujian/ExamTakePreview/SectionSummaryState.vue";
 import ReadingQuestionPane from "@/Components/Ujian/ExamTakePreview/ReadingQuestionPane.vue";
 import ListeningQuestionPane from "@/Components/Ujian/ExamTakePreview/ListeningQuestionPane.vue";
 import QuestionPreviewPane from "@/Components/Ujian/ExamTakePreview/QuestionPreviewPane.vue";
@@ -27,11 +29,14 @@ const props = defineProps({
     initialSoalId: { type: String, default: null },
     demo: { type: Boolean, default: false },
     skorUrl: { type: String, default: null },
+    showAnswerKey: { type: Boolean, default: false },
 });
 
 // ============================================================
 // FLOW ENGINE
-// steps: [{kind:'intro'}, {kind:'section', block}, {kind:'partSoal', block}, {kind:'soal', block}, ...]
+// steps: [{kind:'intro'}, {kind:'partSoal', block}, {kind:'soal', block},
+//         {kind:'sectionSummary', block}, ...]
+// sectionSummary hanya dipakai pada mode demo (demo: true).
 // ============================================================
 
 function partKey(block) {
@@ -46,11 +51,24 @@ function partKey(block) {
     return `${kodeSection}:${kunciPart}`;
 }
 
+function pendekkanNamaPart(namaSection, namaPart) {
+    const section = String(namaSection || "");
+    const part = String(namaPart || "");
+
+    if (!section || !part) return part;
+
+    const awalan = `${section} `;
+
+    if (!part.toLowerCase().startsWith(awalan.toLowerCase())) return part;
+
+    return part.slice(awalan.length).trim() || part;
+}
+
 const steps = computed(() => {
     const list = [{ kind: "intro" }];
     let lastPartKey = null;
 
-    for (const block of props.blocks) {
+    props.blocks.forEach((block, index) => {
         const currentPartKey = partKey(block);
 
         if (currentPartKey !== lastPartKey) {
@@ -59,7 +77,15 @@ const steps = computed(() => {
         }
 
         list.push({ kind: "soal", block });
-    }
+
+        if (!props.demo) return;
+
+        const nextBlock = props.blocks[index + 1];
+
+        if (!nextBlock || nextBlock.section?.kode !== block.section?.kode) {
+            list.push({ kind: "sectionSummary", block });
+        }
+    });
 
     return list;
 });
@@ -69,6 +95,7 @@ const subIndex = ref(0);
 const showGridModal = ref(false);
 const previewTheme = ref("light");
 const isFullscreen = ref(false);
+const answers = ref({});
 let previousDarkTheme = false;
 
 function togglePreviewTheme() {
@@ -139,55 +166,114 @@ const currentBlock = computed(() =>
 
 const activeSectionCode = computed(
     () =>
-        currentBlock.value?.section?.kode ||
+        currentStep.value.block?.section?.kode ||
         props.blocks[0]?.section?.kode ||
         "",
 );
 
-const sectionTabs = computed(() => {
-    const seen = new Set();
+const sectionStatsByCode = computed(() => {
+    const stats = new Map();
 
-    return props.blocks
-        .filter((block) => {
-            const code = block.section?.kode;
-            if (!code || seen.has(code)) return false;
+    for (const block of props.blocks) {
+        const kode = block.section?.kode;
 
-            seen.add(code);
-            return true;
-        })
-        .map((block) => ({
-            value: block.section.kode,
-            label: block.section.nama,
-        }));
+        if (!kode) continue;
+
+        if (!stats.has(kode)) {
+            stats.set(kode, {
+                kode,
+                nama: block.section?.nama || "Section",
+                total: 0,
+                answered: 0,
+                parts: new Map(),
+            });
+        }
+
+        const sectionStat = stats.get(kode);
+        const kunciPart = partKey(block);
+
+        if (!sectionStat.parts.has(kunciPart)) {
+            sectionStat.parts.set(kunciPart, {
+                key: kunciPart,
+                nama: pendekkanNamaPart(
+                    block.section?.nama,
+                    block.partSoal?.nama || "Part Soal",
+                ),
+                total: 0,
+                answered: 0,
+            });
+        }
+
+        const partStat = sectionStat.parts.get(kunciPart);
+
+        for (const soal of block.soal || []) {
+            sectionStat.total += 1;
+            partStat.total += 1;
+
+            if (answers.value[soal.id] !== undefined) {
+                sectionStat.answered += 1;
+                partStat.answered += 1;
+            }
+        }
+    }
+
+    return stats;
 });
 
+const sectionOrder = computed(() => [...sectionStatsByCode.value.keys()]);
+
+function isSectionComplete(kode) {
+    const stats = sectionStatsByCode.value.get(kode);
+
+    if (!stats) return false;
+
+    return stats.total === 0 || stats.answered >= stats.total;
+}
+
+function isSectionUnlocked(kode) {
+    if (!props.demo) return true;
+
+    const urutan = sectionOrder.value;
+    const index = urutan.indexOf(kode);
+
+    if (index <= 0) return true;
+
+    return urutan
+        .slice(0, index)
+        .every((kodeSebelumnya) => isSectionComplete(kodeSebelumnya));
+}
+
+const activeSectionStats = computed(
+    () => sectionStatsByCode.value.get(activeSectionCode.value) || null,
+);
+
+const activeSectionName = computed(
+    () => activeSectionStats.value?.nama || "Section",
+);
+
+const activeSectionIndex = computed(() => {
+    const index = sectionOrder.value.indexOf(activeSectionCode.value);
+
+    return index >= 0 ? index : 0;
+});
+
+const activeSectionAnswered = computed(
+    () => activeSectionStats.value?.answered || 0,
+);
+
+const activeSectionTotal = computed(
+    () => activeSectionStats.value?.total || 0,
+);
+
 const partTabs = computed(() => {
-    const seen = new Set();
+    const stats = sectionStatsByCode.value.get(activeSectionCode.value);
 
-    return props.blocks
-        .filter((block) => block.section?.kode === activeSectionCode.value)
-        .filter((block) => {
-            const key = partKey(block);
-            if (seen.has(key)) return false;
+    if (!stats) return [];
 
-            seen.add(key);
-            return true;
-        })
-        .map((block) => {
-            const sectionName = block.section?.nama || "";
-            const partName = block.partSoal?.nama || "Part Soal";
-
-            return {
-                value: partKey(block),
-                label:
-                    sectionName &&
-                    partName
-                        .toLowerCase()
-                        .startsWith(`${sectionName.toLowerCase()} `)
-                        ? partName.slice(sectionName.length).trim()
-                        : partName,
-            };
-        });
+    return [...stats.parts.values()].map((part) => ({
+        value: part.key,
+        label: part.nama,
+    }));
 });
 
 const activePartValue = computed(() =>
@@ -220,8 +306,25 @@ const globalNumber = computed(() =>
     isQuestions.value ? (currentBlock.value.nomorMulai + subIndex.value) : 0,
 );
 
+const activeSectionStartNumber = computed(() => {
+    const firstBlock = props.blocks.find(
+        (block) => block.section?.kode === activeSectionCode.value,
+    );
+
+    return firstBlock?.nomorMulai ?? 1;
+});
+
+const currentSectionQuestionNumber = computed(() =>
+    isQuestions.value
+        ? globalNumber.value - activeSectionStartNumber.value + 1
+        : 0,
+);
+
 const totalAllQuestions = computed(() =>
-    props.blocks.reduce((sum, b) => sum + b.jumlahSoal, 0),
+    [...sectionStatsByCode.value.values()].reduce(
+        (sum, section) => sum + section.total,
+        0,
+    ),
 );
 
 const examTitle = computed(
@@ -229,17 +332,14 @@ const examTitle = computed(
 );
 
 // ============================================================
-// ANSWER STATE
+// PROGRESS
 // ============================================================
 
-const answers = ref({});
-
-const answeredCount = computed(() => Object.keys(answers.value).length);
-
-const progressPercent = computed(() =>
-    totalAllQuestions.value
-        ? Math.round((answeredCount.value / totalAllQuestions.value) * 100)
-        : 0,
+const answeredCount = computed(() =>
+    [...sectionStatsByCode.value.values()].reduce(
+        (sum, section) => sum + section.answered,
+        0,
+    ),
 );
 
 // ============================================================
@@ -259,30 +359,14 @@ const durasiDemoMenit = computed(() => {
     return Math.max(1, Math.ceil((selesai - demoMulaiPada.value) / 60000));
 });
 
-const ringkasanSection = computed(() => {
-    const ringkasan = new Map();
-
-    for (const block of props.blocks) {
-        const kode = block.section?.kode || "lainnya";
-        const nama = block.section?.nama || "Section";
-
-        if (!ringkasan.has(kode)) {
-            ringkasan.set(kode, { kode, nama, total: 0, terjawab: 0 });
-        }
-
-        const item = ringkasan.get(kode);
-
-        for (const soal of block.soal || []) {
-            item.total += 1;
-
-            if (answers.value[soal.id] !== undefined) {
-                item.terjawab += 1;
-            }
-        }
-    }
-
-    return [...ringkasan.values()];
-});
+const ringkasanSection = computed(() =>
+    [...sectionStatsByCode.value.values()].map((section) => ({
+        kode: section.kode,
+        nama: section.nama,
+        total: section.total,
+        terjawab: section.answered,
+    })),
+);
 
 // ============================================================
 // FOOTER NUMBER STRIP (per partSoal) — sliding window maks 5 nomor
@@ -298,6 +382,7 @@ const allQuestions = computed(() => {
             list.push({
                 id: soal.id,
                 number: soal.nomor_global ?? block.nomorMulai + index,
+                sectionKode: block.section?.kode || "",
             });
         });
     }
@@ -305,9 +390,21 @@ const allQuestions = computed(() => {
     return list.sort((left, right) => left.number - right.number);
 });
 
-const firstQuestionNumber = computed(() => allQuestions.value[0]?.number ?? 0);
+const navigableQuestions = computed(() =>
+    props.demo
+        ? allQuestions.value.filter((question) =>
+            isSectionUnlocked(question.sectionKode),
+        )
+        : allQuestions.value,
+);
+
+const firstQuestionNumber = computed(
+    () => navigableQuestions.value[0]?.number ?? 0,
+);
 const lastQuestionNumber = computed(
-    () => allQuestions.value[allQuestions.value.length - 1]?.number ?? 0,
+    () =>
+        navigableQuestions.value[navigableQuestions.value.length - 1]?.number ??
+        0,
 );
 
 const answeredNumbers = computed(() =>
@@ -322,7 +419,7 @@ const blockNumbers = computed(() =>
 
 const visibleNumbers = computed(() => {
     if (currentBlockQuestions.value.length === 1) {
-        const list = allQuestions.value;
+        const list = navigableQuestions.value;
         const index = list.findIndex((question) => question.number === globalNumber.value);
 
         if (index === -1) return [];
@@ -378,8 +475,13 @@ watch(globalNumber, (value) => {
 
 const mapGroups = computed(() => {
     const groups = new Map();
+    const blocks = props.demo
+        ? props.blocks.filter(
+            (block) => block.section?.kode === activeSectionCode.value,
+        )
+        : props.blocks;
 
-    for (const block of props.blocks) {
+    for (const block of blocks) {
         const key = partKey(block);
 
         if (!groups.has(key)) {
@@ -410,6 +512,31 @@ const mapGroups = computed(() => {
     return [...groups.values()];
 });
 
+const sectionSummary = computed(() => {
+    if (phase.value !== "sectionSummary") return null;
+
+    const stats = activeSectionStats.value;
+
+    if (!stats) return null;
+
+    const index = sectionOrder.value.indexOf(stats.kode);
+    const nextKode = index >= 0 ? sectionOrder.value[index + 1] : null;
+    const nextStats = nextKode
+        ? sectionStatsByCode.value.get(nextKode)
+        : null;
+
+    return {
+        kode: stats.kode,
+        nama: stats.nama,
+        total: stats.total,
+        answered: stats.answered,
+        complete: isSectionComplete(stats.kode),
+        parts: [...stats.parts.values()],
+        nextSectionName: nextStats?.nama || null,
+        isLastSection: index === sectionOrder.value.length - 1,
+    };
+});
+
 // ============================================================
 // NAVIGATION
 // ============================================================
@@ -419,13 +546,39 @@ function goToNext() {
         subIndex.value++;
         return;
     }
-    if (props.demo && isLastStep()) {
-        selesaikanDemo();
-        return;
+
+    if (phase.value === "sectionSummary") {
+        if (sectionSummary.value && !sectionSummary.value.complete) {
+            kerjakanSoalTersisa();
+            return;
+        }
+
+        if (props.demo && isLastStep()) {
+            selesaikanDemo();
+            return;
+        }
     }
+
     if (stepIndex.value < steps.value.length - 1) {
         stepIndex.value++;
         subIndex.value = 0;
+        return;
+    }
+
+    if (!props.demo && isLastQuestionOfPreview()) {
+        goBackFromPreview();
+    }
+}
+
+function kerjakanSoalTersisa() {
+    const target = allQuestions.value.find(
+        (question) =>
+            question.sectionKode === activeSectionCode.value &&
+            answers.value[question.id] === undefined,
+    );
+
+    if (target) {
+        goToGlobal(target.number);
     }
 }
 
@@ -491,16 +644,6 @@ function navigateToBlock(block, kind = "partSoal") {
     subIndex.value = 0;
 }
 
-function selectSection(value) {
-    const sectionCode = String(value);
-
-    navigateToBlock(
-        props.blocks.find(
-            (block) => block.section?.kode === sectionCode,
-        ),
-    );
-}
-
 function selectPart(value) {
     const block = props.blocks.find(
         (candidate) =>
@@ -528,9 +671,14 @@ function goToPrev() {
         subIndex.value--;
         return;
     }
-    // mundur ke blok soal sebelumnya jika ada, masuk ke soal terakhirnya
+    // mundur ke ringkasan section atau blok soal sebelumnya jika ada
     let idx = stepIndex.value - 1;
     while (idx >= 0) {
+        if (steps.value[idx].kind === "sectionSummary") {
+            stepIndex.value = idx;
+            subIndex.value = 0;
+            return;
+        }
         if (steps.value[idx].kind === "soal") {
             stepIndex.value = idx;
             subIndex.value = steps.value[idx].block.soal.length - 1;
@@ -551,11 +699,16 @@ function goToGlobal(number) {
         const block = step.block;
         const end = block.nomorMulai + block.soal.length - 1;
         if (number >= block.nomorMulai && number <= end) {
+            if (props.demo && !isSectionUnlocked(block.section?.kode)) {
+                return false;
+            }
+
             stepIndex.value = idx;
             subIndex.value = number - block.nomorMulai;
             return true;
         }
     }
+
     return false;
 }
 
@@ -581,22 +734,41 @@ function isLastStep() {
     return stepIndex.value === steps.value.length - 1;
 }
 
+function isLastQuestionOfPreview() {
+    return isLastStep()
+        && isQuestions.value
+        && subIndex.value >= totalInBlock.value - 1;
+}
+
 // ============================================================
 // MEDIA
 // ============================================================
+
+const DUMMY_AUDIO_PATH = "assets/audio/demo.mp3";
+const DUMMY_IMAGE_PATH = "assets/image/placeholder/default-passage.png";
 
 const materiSoal = computed(
     () => currentQuestion.value?.materiSoal || currentQuestion.value?.materi_soal || null,
 );
 
+function resolveMediaUrl(path) {
+    if (!path) return null;
+    if (/^https?:\/\//.test(path) || path.startsWith("/")) return path;
+
+    return path.startsWith("assets/") ? `/${path}` : `/media/${path}`;
+}
+
 const audioSrc = computed(() => {
-    const path = materiSoal.value?.url_audio;
-    return path ? "/media/" + path : null;
+    if (!materiSoal.value) return null;
+
+    return resolveMediaUrl(materiSoal.value?.url_audio)
+        || (currentQuestion.value?.materi === "audio" ? `/${DUMMY_AUDIO_PATH}` : null);
 });
 
 const imageSrc = computed(() => {
-    const path = materiSoal.value?.url_gambar;
-    return path ? "/media/" + path : null;
+    if (!materiSoal.value) return null;
+
+    return resolveMediaUrl(materiSoal.value?.url_gambar) || `/${DUMMY_IMAGE_PATH}`;
 });
 
 const isMaterialAudio = computed(
@@ -612,6 +784,7 @@ const seconds = ref(37);
 
 <template>
     <TataLetakUjian
+        :class="{ 'exam-preview-navy-accent': demo }"
         :sesi-ujian="sesiUjian"
         :title="examTitle"
         :remaining-seconds="minutes * 60 + seconds"
@@ -767,80 +940,19 @@ const seconds = ref(37);
         </template>
 
         <div v-if="!demoSelesai" class="flex h-full min-h-0 flex-col bg-canvas">
-            <nav
-                v-if="blocks.length && phase !== 'intro'"
-                class="exam-section-nav shrink-0 px-3 pt-3 sm:px-4 sm:pt-4 lg:px-5 lg:pt-4"
-                aria-label="Navigasi part ujian"
-            >
-                <div
-                    class="exam-section-card mx-auto grid w-full min-w-0 grid-cols-1 items-center gap-2 rounded-2xl border bg-surface-white px-3 py-2.5 shadow-soft sm:px-4 lg:grid-cols-[auto_1px_minmax(0,1fr)_auto] lg:gap-3"
-                >
-                    <div class="exam-section-tabs min-w-0 justify-self-center lg:col-start-1 lg:justify-self-start">
-                        <div class="exam-tabs-scroll flex max-w-full items-center overflow-x-auto rounded-full border p-0.5">
-                            <button
-                                v-for="section in sectionTabs"
-                                :key="section.value"
-                                type="button"
-                                class="exam-tab flex min-h-8 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors sm:min-w-[112px] sm:px-3 sm:text-sm"
-                                :class="
-                                    String(activeSectionCode) === String(section.value)
-                                        ? 'exam-tab-active'
-                                        : 'exam-tab-inactive'
-                                "
-                                :aria-selected="String(activeSectionCode) === String(section.value)"
-                                @click="selectSection(section.value)"
-                            >
-                                {{ section.label }}
-                            </button>
-                        </div>
-                    </div>
-                    <span
-                        class="exam-nav-divider hidden h-7 w-px lg:col-start-2 lg:block"
-                        aria-hidden="true"
-                    ></span>
-                    <div class="exam-part-tabs min-w-0 justify-self-center lg:col-start-3 lg:justify-self-start">
-                        <div class="exam-tabs-scroll flex max-w-full items-center overflow-x-auto rounded-full border p-0.5">
-                            <button
-                                v-for="part in partTabs"
-                                :key="part.value"
-                                type="button"
-                                class="exam-tab min-h-8 min-w-16 shrink-0 rounded-full px-2.5 text-xs font-semibold transition-colors sm:text-sm"
-                                :class="
-                                    String(activePartValue) === String(part.value)
-                                        ? 'exam-tab-active'
-                                        : 'exam-tab-inactive'
-                                "
-                                :aria-selected="String(activePartValue) === String(part.value)"
-                                @click="selectPart(part.value)"
-                            >
-                                {{ part.label }}
-                            </button>
-                        </div>
-                    </div>
-                    <div
-                        class="flex shrink-0 items-center justify-center gap-1 text-xs text-text-muted lg:col-start-4 lg:justify-end"
-                        aria-label="Progress ujian"
-                    >
-                        <span class="hidden sm:inline">Progress</span>
-                        <div
-                            class="exam-progress-track h-2 w-24 overflow-hidden rounded-full sm:w-32"
-                            role="progressbar"
-                            :aria-valuenow="progressPercent"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            :aria-label="`${answeredCount} dari ${totalAllQuestions} soal terjawab`"
-                        >
-                            <div
-                                class="exam-progress-value h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
-                                :style="{ width: `${progressPercent}%` }"
-                            ></div>
-                        </div>
-                        <span class="tabular-nums text-xs font-semibold text-text-heading"
-                            >{{ answeredCount }}/{{ totalAllQuestions }}</span
-                        >
-                    </div>
-                </div>
-            </nav>
+            <ExamNavigationCard
+                v-if="blocks.length && (demo || phase !== 'intro')"
+                :section-name="activeSectionName"
+                :section-index="activeSectionIndex"
+                :section-total="sectionOrder.length"
+                :part-tabs="partTabs"
+                :active-part="activePartValue"
+                :section-answered="activeSectionAnswered"
+                :section-total-questions="activeSectionTotal"
+                :total-answered="answeredCount"
+                :total-questions="totalAllQuestions"
+                @select-part="selectPart"
+            />
 
             <div
                 v-if="!isQuestions"
@@ -851,6 +963,13 @@ const seconds = ref(37);
                         v-if="phase === 'intro'"
                         :overview="overview"
                         :participant-name="sesiUjian.pengguna?.name || 'Peserta'"
+                        @next="goToNext"
+                    />
+                    <SectionSummaryState
+                        v-else-if="phase === 'sectionSummary' && sectionSummary"
+                        :summary="sectionSummary"
+                        :can-go-prev="canGoPrev()"
+                        @previous="goToPrev"
                         @next="goToNext"
                     />
                     <QuestionPartIntroState
@@ -897,11 +1016,12 @@ const seconds = ref(37);
                     >
                         <QuestionPreviewPane
                             :current-question="currentQuestion"
-                            :global-number="globalNumber"
-                            :total-all-questions="totalAllQuestions"
+                            :current-number="currentSectionQuestionNumber"
+                            :total-questions="activeSectionTotal"
                             :answers="answers"
                             :is-audio="isMaterialAudio"
                             :show-question-text="true"
+                            :show-answer-key="showAnswerKey"
                             @select-answer="selectAnswer"
                         />
                     </section>
@@ -939,7 +1059,8 @@ const seconds = ref(37);
                 :first-number="navigationFirstNumber"
                 :last-number="navigationLastNumber"
                 :can-go-prev="canGoPrev()"
-                :is-last-step="isLastStep()"
+                :is-last-step="isLastQuestionOfPreview()"
+                :keyboard-disabled="showGridModal"
                 @previous="goToPrev"
                 @select-number="goToGlobal"
                 @next="goToNext"
@@ -959,6 +1080,11 @@ const seconds = ref(37);
 </template>
 
 <style scoped>
+.exam-preview-navy-accent {
+    --color-accent: var(--color-primary);
+    --color-on-accent: var(--color-on-primary);
+}
+
 .exam-control-light {
     border-color: color-mix(
         in srgb,
@@ -1005,54 +1131,6 @@ const seconds = ref(37);
 
 .exam-header-divider-dark {
     background-color: var(--color-outline-variant);
-}
-
-.exam-section-nav {
-    background-color: var(--color-canvas);
-}
-
-.exam-section-card {
-    border-color: var(--color-outline-variant);
-}
-
-.dark .exam-section-card {
-    border-color: color-mix(
-        in srgb,
-        var(--color-text-muted) 30%,
-        transparent
-    );
-}
-
-.exam-tabs-scroll {
-    border-color: color-mix(
-        in srgb,
-        var(--color-outline-variant) 86%,
-        transparent
-    );
-    background-color: var(--color-surface-container);
-}
-
-.exam-nav-divider {
-    background-color: var(--color-outline-variant);
-}
-
-.exam-tab-active {
-    background-color: var(--color-primary);
-    color: var(--color-on-primary);
-    box-shadow: 0 5px 14px color-mix(in srgb, var(--color-primary) 26%, transparent);
-}
-
-.exam-tab-inactive {
-    background-color: transparent;
-    color: var(--color-text-heading);
-}
-
-.exam-progress-track {
-    background-color: var(--color-track-neutral);
-}
-
-.exam-progress-value {
-    background-color: var(--color-primary);
 }
 
 .preview-question-panel {

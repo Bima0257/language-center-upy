@@ -32,16 +32,16 @@ function errorFor(field) {
             </div>
             <div class="flex items-center gap-2">
                 <BaseTambahData v-if="showAdd" @click="emit('add')" />
-                <button
-                    type="button"
+                <BaseIconButton
+                    :size="32"
+                    variant="danger"
                     :aria-disabled="questionCount <= 1"
-                    @click="questionCount > 1 && emit('remove')"
-                    class="rounded-lg border border-error-red/20 bg-error-container/30 p-2 text-error-red transition-colors hover:bg-error-container/60 font-semibold"
                     title="Hapus soal"
                     aria-label="Hapus soal"
+                    @click="questionCount > 1 && emit('remove')"
                 >
                     <IconTrash :size="16" />
-                </button>
+                </BaseIconButton>
             </div>
         </div>
 

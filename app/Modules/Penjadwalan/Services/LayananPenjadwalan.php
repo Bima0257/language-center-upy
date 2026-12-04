@@ -108,6 +108,14 @@ class LayananPenjadwalan
             throw new \RuntimeException('Penjadwalan hanya tersedia untuk ujian resmi.');
         }
 
+        if (! $ujian->aktif) {
+            throw new \RuntimeException('Ujian harus aktif sebelum dijadwalkan.');
+        }
+
+        if (! $this->ujianRepo->memilikiSoal($ujian)) {
+            throw new \RuntimeException('Ujian belum memiliki soal sehingga tidak dapat dijadwalkan.');
+        }
+
         $this->pastikanTidakAdaTanggalTumpangTindih($data);
 
         return $this->penjadwalanRepo->create($data);
@@ -115,10 +123,26 @@ class LayananPenjadwalan
 
     public function perbarui(PeriodeUjian $periode, array $data): PeriodeUjian
     {
-        $this->pastikanTidakAdaTanggalTumpangTindih(
-            [...$data, 'ujian_id' => $periode->ujian_id],
-            $periode->id,
-        );
+        $tanggalBerubah = Carbon::parse($data['tanggal_mulai'])->toDateString() !== $periode->tanggal_mulai->toDateString()
+            || Carbon::parse($data['tanggal_selesai'])->toDateString() !== $periode->tanggal_selesai->toDateString();
+
+        if ($tanggalBerubah) {
+            if ($this->penjadwalanRepo->memilikiSlot($periode)) {
+                throw new \RuntimeException('Tanggal periode tidak dapat diubah karena sudah memiliki slot.');
+            }
+
+            $this->pastikanTidakAdaTanggalTumpangTindih(
+                [...$data, 'ujian_id' => $periode->ujian_id],
+                $periode->id,
+            );
+        }
+
+        if (array_key_exists('aktif', $data)
+            && ! (bool) $data['aktif']
+            && ($this->penjadwalanRepo->memilikiSlot($periode)
+                || $this->penjadwalanRepo->memilikiSesiUntukPeriodeUjian($periode->id))) {
+            throw new \RuntimeException('Periode tidak dapat dinonaktifkan karena sudah memiliki slot atau sesi.');
+        }
 
         return $this->penjadwalanRepo->update($periode, $data);
     }
@@ -145,6 +169,33 @@ class LayananPenjadwalan
     public function perbaruiSlot(SlotUjian $slotUjian, array $data): SlotUjian
     {
         $tanggal = Carbon::parse($data['tanggal']);
+
+        if ($this->slotRepo->memilikiSesi($slotUjian)) {
+            throw new \RuntimeException('Slot tidak dapat diubah karena sudah memiliki sesi.');
+        }
+
+        $tanggalBerubah = $tanggal->toDateString() !== $slotUjian->tanggal->toDateString();
+        $waktuBerubah = substr((string) $data['waktu_mulai'], 0, 5) !== substr((string) $slotUjian->waktu_mulai, 0, 5)
+            || substr((string) $data['waktu_selesai'], 0, 5) !== substr((string) $slotUjian->waktu_selesai, 0, 5);
+        $kapasitasBerubah = array_key_exists('kapasitas_peserta', $data)
+            && (int) ($data['kapasitas_peserta'] ?? $slotUjian->kapasitas_peserta) !== (int) $slotUjian->kapasitas_peserta;
+        $aktifBerubah = array_key_exists('aktif', $data) && (bool) $data['aktif'] !== (bool) $slotUjian->aktif;
+
+        if ($this->slotRepo->memilikiPendaftaran($slotUjian)) {
+            if ($tanggalBerubah || $waktuBerubah) {
+                throw new \RuntimeException('Tanggal dan waktu slot tidak dapat diubah karena sudah memiliki pendaftaran.');
+            }
+
+            $jumlahDisetujui = $this->slotRepo->hitungPendaftaranDisetujui($slotUjian);
+
+            if ($kapasitasBerubah && (int) ($data['kapasitas_peserta'] ?? 0) < $jumlahDisetujui) {
+                throw new \RuntimeException('Kapasitas slot tidak boleh lebih kecil dari jumlah peserta yang sudah disetujui.');
+            }
+
+            if ($aktifBerubah && ! (bool) $data['aktif']) {
+                throw new \RuntimeException('Slot tidak dapat dinonaktifkan karena sudah memiliki pendaftaran.');
+            }
+        }
 
         $this->pastikanTanggalDalamPeriode($slotUjian->periodeUjian, $tanggal);
         $this->pastikanTidakAdaWaktuTumpangTindih($slotUjian->periode_ujian_id, $tanggal, $data['waktu_mulai'], $data['waktu_selesai'], $slotUjian->id);

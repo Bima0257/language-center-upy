@@ -3,11 +3,19 @@
 namespace App\Modules\Laporan\Repositories\Contracts;
 
 use App\Models\SesiUjian;
-use Illuminate\Support\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 interface LaporanRepositoryInterface
 {
-    public function semuaIntegritas(): Collection;
+    /**
+     * @param  array<string, mixed>  $filter
+     * @return Builder<SesiUjian>
+     */
+    public function queryIntegritas(array $filter = []): Builder;
 
-    public function temukanUntukEkspor(string $id): ?SesiUjian;
+    /**
+     * @param  array<string, mixed>  $filter
+     */
+    public function paginateIntegritas(array $filter = [], int $perPage = 10): LengthAwarePaginator;
 }

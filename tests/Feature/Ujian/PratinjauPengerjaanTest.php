@@ -60,7 +60,7 @@ class PratinjauPengerjaanTest extends TestCase
                 ->where('blocks.3.soal.1.materiSoal', null));
     }
 
-    public function test_admin_mendapatkan_preview_dari_bank_soal_dan_tanpa_kunci_jawaban(): void
+    public function test_admin_mendapatkan_preview_dari_bank_soal_dengan_kunci_jawaban(): void
     {
         $this->masukSebagaiAdmin();
 
@@ -73,7 +73,8 @@ class PratinjauPengerjaanTest extends TestCase
         $this->assertSame('Ujian/PratinjauPengerjaan/index', $page['component']);
         $this->assertSame($bankSoal->nama, $page['props']['overview']['judulUjian']);
         $this->assertNotEmpty($page['props']['blocks']);
-        $this->assertArrayNotHasKey('kunci_jawaban', $page['props']['blocks'][0]['soal'][0]);
+        $this->assertTrue($page['props']['showAnswerKey']);
+        $this->assertArrayHasKey('kunci_jawaban', $page['props']['blocks'][0]['soal'][0]);
         $this->assertSame(
             route('pustaka-soal.daftar', ['bank_soal_id' => $bankSoal->id]),
             $page['props']['manageUrl'],
@@ -115,6 +116,7 @@ class PratinjauPengerjaanTest extends TestCase
         $this->assertSame($ujian->judul, $page['props']['overview']['judulUjian']);
         $this->assertSame(count($expectedQuestionIds), $page['props']['overview']['jumlahSoal']);
         $this->assertSame($expectedQuestionIds, $actualQuestionIds);
+        $this->assertArrayNotHasKey('showAnswerKey', $page['props']);
         $this->assertArrayNotHasKey('kunci_jawaban', $page['props']['blocks'][0]['soal'][0]);
         $this->assertNotNull($page['props']['blocks'][0]['partSoal']['id']);
         $this->assertSame(

@@ -10,12 +10,15 @@ defineProps({
     isMateriSoalExpandedFn: { type: Function, default: () => false },
     attached: { type: Boolean, default: false },
     bankLocked: { type: Boolean, default: false },
+    selectedSoalIds: { type: Array, default: () => [] },
 });
 
 defineEmits([
     'start-edit',
     'add-soal',
+    'soal-edit',
     'soal-delete',
+    'toggle-soal-select',
     'delete-materi-soal',
 ]);
 
@@ -42,9 +45,12 @@ defineEmits([
                             :is-materi-soal-expanded-fn="isMateriSoalExpandedFn"
                             :attached="attached"
                             :bank-locked="bankLocked"
+                            :selected-soal-ids="selectedSoalIds"
                             @start-edit="$emit('start-edit', $event)"
                             @add-soal="$emit('add-soal', $event)"
+                            @soal-edit="(...args) => $emit('soal-edit', ...args)"
                             @soal-delete="(...args) => $emit('soal-delete', ...args)"
+                            @toggle-soal-select="(...args) => $emit('toggle-soal-select', ...args)"
                             @delete-materi-soal="$emit('delete-materi-soal', $event)"
                         />
 
@@ -63,7 +69,10 @@ defineEmits([
                                 <TabelSoal
                                     :soal="kelompokPartSoal.standalone"
                                     :bank-locked="bankLocked"
+                                    :selected-ids="selectedSoalIds"
+                                    @edit="(...args) => $emit('soal-edit', ...args)"
                                     @delete="(...args) => $emit('soal-delete', ...args)"
+                                    @toggle-select="(...args) => $emit('toggle-soal-select', ...args)"
                                 />
                             </BaseCard>
                         </div>

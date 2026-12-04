@@ -184,14 +184,13 @@ const columns = [
                     <div class="min-w-0 text-title-lg font-semibold text-text-heading">
                         {{ selectedCategory?.name }}
                     </div>
-                    <button
-                        type="button"
+                    <BaseIconButton
+                        :size="36"
                         aria-label="Tutup detail permission"
-                        class="p-2 text-text-muted transition-colors hover:text-text-heading font-semibold"
                         @click="showDetail = false"
                     >
                         <IconX :size="20" />
-                    </button>
+                    </BaseIconButton>
                 </div>
             </BaseModalHeader>
             <div class="max-h-[60vh] overflow-y-auto p-6">
@@ -265,12 +264,10 @@ const columns = [
                                     <th class="px-3 py-2">Aksi</th>
                                     <th class="px-3 py-2">Route Permission</th>
                                     <th class="w-14 px-3 py-2 text-center">
-                                        <button
-                                            type="button"
-                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 disabled:pointer-events-none disabled:opacity-40 font-semibold"
-                                            :class="somePermissionsSelected
-                                                ? 'text-primary hover:bg-primary/10'
-                                                : 'text-text-muted hover:bg-surface-container-high hover:text-text-heading'"
+                                        <BaseIconButton
+                                            :size="32"
+                                            variant="selectable"
+                                            :active="somePermissionsSelected"
                                             :disabled="availablePermissions.length === 0"
                                             :aria-label="allPermissionsSelected ? 'Batalkan semua permission' : 'Pilih semua permission'"
                                             :title="allPermissionsSelected ? 'Batalkan semua' : 'Pilih semua'"
@@ -279,7 +276,7 @@ const columns = [
                                             <IconSquareCheck v-if="allPermissionsSelected" :size="20" />
                                             <IconSquareMinus v-else-if="somePermissionsSelected" :size="20" />
                                             <IconSquare v-else :size="20" />
-                                        </button>
+                                        </BaseIconButton>
                                     </th>
                                 </tr>
                             </thead>
@@ -296,19 +293,17 @@ const columns = [
                                         <code class="break-all text-label-md">{{ permission.name }}</code>
                                     </td>
                                     <td class="w-14 px-3 py-2 text-center">
-                                        <button
-                                            type="button"
-                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 font-semibold"
-                                            :class="isPermissionSelected(permission.id)
-                                                ? 'text-primary hover:bg-primary/10'
-                                                : 'text-text-muted hover:bg-surface-container-high hover:text-text-heading'"
+                                        <BaseIconButton
+                                            :size="32"
+                                            variant="selectable"
+                                            :active="isPermissionSelected(permission.id)"
                                             :aria-pressed="isPermissionSelected(permission.id)"
                                             :aria-label="`${isPermissionSelected(permission.id) ? 'Batalkan pilihan' : 'Pilih'} permission ${permission.name}`"
                                             @click="togglePermission(permission.id, !isPermissionSelected(permission.id))"
                                         >
                                             <IconSquareCheck v-if="isPermissionSelected(permission.id)" :size="20" />
                                             <IconSquare v-else :size="20" />
-                                        </button>
+                                        </BaseIconButton>
                                     </td>
                                 </tr>
                                 <tr v-if="availablePermissions.length === 0">

@@ -3,6 +3,7 @@ import { computed, useSlots } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { IconChevronRight } from '@tabler/icons-vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
+import BaseIconBadge from '@/Components/Base/BaseIconBadge.vue';
 import BaseSkeleton from '@/Components/Base/BaseSkeleton.vue';
 
 const props = defineProps({
@@ -74,14 +75,11 @@ const descriptionClass = computed(() => ({
                 class="flex min-w-0 flex-1 items-start gap-3 rounded-xl focus:outline-none"
                 :class="props.href ? 'focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-2' : ''"
             >
-                <div
-                    v-if="props.icon || slots.icon"
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-container-low text-secondary"
-                >
+                <BaseIconBadge v-if="props.icon || slots.icon" :size="44">
                     <slot name="icon">
                         <component :is="props.icon" :size="20" stroke="1.8" />
                     </slot>
-                </div>
+                </BaseIconBadge>
 
                 <div class="min-w-0 flex-1">
                     <div class="flex min-w-0 flex-wrap items-center gap-2">

@@ -22,7 +22,7 @@ class FilterPeriodePendaftaranUjianRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', Rule::in([15, 25, 50, 100])],
-            'sort' => ['nullable', Rule::in(['nama', 'dibuka_pada', 'ditutup_pada', 'created_at', 'slot_ujian_count'])],
+            'sort' => ['nullable', Rule::in(['nama', 'tanggal_dibuka', 'tanggal_ditutup', 'created_at', 'slot_ujian_count'])],
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
             'f_status' => ['nullable', Rule::in(['upcoming', 'open', 'closed', 'inactive'])],
             'f_program_tes_id' => [

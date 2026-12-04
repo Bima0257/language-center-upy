@@ -6,7 +6,7 @@ import DeviceCheckSection from '@/Pages/Ujian/PemeriksaanAwal/Components/DeviceC
 import CameraCheckSection from '@/Pages/Ujian/PemeriksaanAwal/Components/CameraCheckSection.vue';
 import SelfieCaptureSection from '@/Pages/Ujian/PemeriksaanAwal/Components/SelfieCaptureSection.vue';
 import ConnectionCheckSection from '@/Pages/Ujian/PemeriksaanAwal/Components/ConnectionCheckSection.vue';
-import { ref, computed, onUnmounted, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
 const props = defineProps({
     slotUjian: { type: Object, required: true },
@@ -22,9 +22,46 @@ const cameraError = ref('');
 const deviceType = ref(null);
 const deviceOk = ref(false);
 const cameraOk = ref(false);
-const connectionOk = ref(true);
+const connectionStatus = ref('memeriksa');
 
+const connectionOk = computed(() => connectionStatus.value === 'stabil');
 const allChecked = computed(() => deviceOk.value && cameraOk.value && photoBlob.value !== null && connectionOk.value);
+
+let connectionController = null;
+
+async function checkConnection() {
+    connectionController?.abort();
+
+    if (!navigator.onLine) {
+        connectionStatus.value = 'bermasalah';
+        return;
+    }
+
+    connectionController = new AbortController();
+    connectionStatus.value = 'memeriksa';
+
+    const timeout = setTimeout(() => connectionController.abort(), 5000);
+
+    try {
+        const response = await fetch('/up', {
+            method: 'GET',
+            cache: 'no-store',
+            headers: { Accept: 'application/json' },
+            signal: connectionController.signal,
+        });
+
+        connectionStatus.value = response.ok ? 'stabil' : 'bermasalah';
+    } catch {
+        connectionStatus.value = 'bermasalah';
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+function tandaiKoneksiTerputus() {
+    connectionController?.abort();
+    connectionStatus.value = 'bermasalah';
+}
 
 const lateDeadline = computed(() => {
     const start = (props.slotUjian.waktu_mulai || '00:00').substring(0, 5);
@@ -39,18 +76,30 @@ const lateDeadline = computed(() => {
 const form = useForm({
     jenis_perangkat: '',
     agen_pengguna_perangkat: '',
+    platform_perangkat: '',
+    max_touch_points: 0,
     swafoto: null,
 });
 
 function detectDevice() {
     const ua = navigator.userAgent || '';
+    const platform = navigator.platform || navigator.userAgentData?.platform || '';
+    const maxTouchPoints = Number(navigator.maxTouchPoints || 0);
+    const mobileHint = navigator.userAgentData?.mobile === true;
 
-    if (/(Android(?!.*Mobile)|Tablet|PlayBook|Silk|Kindle)/i.test(ua)) {
+    if (
+        /(iPad|Tablet|PlayBook|Silk|Kindle|Android(?!.*Mobile))/i.test(ua)
+        || (platform === 'MacIntel' && maxTouchPoints > 1)
+    ) {
         deviceType.value = 'tablet';
         deviceOk.value = false;
         return;
     }
-    if (/(Android|iPhone|iPod|Mobile|Opera Mini|Opera Mobi|IEMobile)/i.test(ua)) {
+
+    if (
+        mobileHint
+        || /(Android|iPhone|iPod|Mobile|Opera Mini|Opera Mobi|IEMobile)/i.test(ua)
+    ) {
         deviceType.value = 'mobile';
         deviceOk.value = false;
         return;
@@ -107,11 +156,22 @@ function stopTracks() {
 function startExam() {
     form.jenis_perangkat = deviceType.value;
     form.agen_pengguna_perangkat = navigator.userAgent || '';
+    form.platform_perangkat = navigator.platform || navigator.userAgentData?.platform || '';
+    form.max_touch_points = Number(navigator.maxTouchPoints || 0);
     form.post(route('ujian.mulai', props.slotUjian.id));
 }
 
+onMounted(() => {
+    window.addEventListener('online', checkConnection);
+    window.addEventListener('offline', tandaiKoneksiTerputus);
+    checkConnection();
+});
+
 onUnmounted(() => {
     stopTracks();
+    connectionController?.abort();
+    window.removeEventListener('online', checkConnection);
+    window.removeEventListener('offline', tandaiKoneksiTerputus);
     if (photoPreview.value) {
         URL.revokeObjectURL(photoPreview.value);
     }
@@ -122,33 +182,49 @@ detectDevice();
 
 <template>
     <Head title="Persiapan Ujian" />
-    <TataLetakDasbor title="Persiapan Ujian" subtitle="Periksa perangkat dan identitas sebelum mulai">
-        <div class="max-w-2xl mx-auto">
-            <BaseCard padding="p-8" class="space-y-6">
-                <PrecheckHeader :slot-ujian="slotUjian" :late-deadline="lateDeadline" />
-
+    <TataLetakDasbor
+        title="Persiapan Ujian"
+        subtitle="Periksa perangkat dan identitas sebelum mulai"
+        hide-header
+        :back-href="route('ujian.resmi')"
+        back-label="Ujian Resmi"
+    >
+        <div class="mx-auto max-w-4xl">
+            <BaseCard padding="p-5 sm:p-6">
                 <div class="space-y-4">
-                    <DeviceCheckSection :device-type="deviceType" :device-ok="deviceOk" />
-                    <CameraCheckSection
+                    <PrecheckHeader :slot-ujian="slotUjian" :late-deadline="lateDeadline" />
+
+                    <SelfieCaptureSection
+                        ref="selfieSectionRef"
                         :camera-ok="cameraOk"
                         :camera-checking="cameraChecking"
                         :camera-error="cameraError"
                         :photo-preview="photoPreview"
                         @check="checkCamera"
-                    />
-                    <SelfieCaptureSection
-                        ref="selfieSectionRef"
-                        :camera-ok="cameraOk"
-                        :photo-preview="photoPreview"
                         @capture="capturePhoto"
                         @retake="retakePhoto"
                     />
-                    <ConnectionCheckSection :connection-ok="connectionOk" />
-                </div>
 
-                <BaseButton @click="startExam" :disabled="!allChecked || form.processing" size="xl" class="w-full">
-                    {{ form.processing ? 'Memulai...' : 'Mulai Ujian' }}
-                </BaseButton>
+                    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        <DeviceCheckSection :device-type="deviceType" :device-ok="deviceOk" />
+                        <CameraCheckSection
+                            :camera-ok="cameraOk"
+                            :camera-checking="cameraChecking"
+                            :camera-error="cameraError"
+                            :photo-preview="photoPreview"
+                        />
+                        <ConnectionCheckSection :status="connectionStatus" @retry="checkConnection" />
+                    </div>
+
+                    <BaseButton
+                        @click="startExam"
+                        :disabled="!allChecked || form.processing"
+                        size="xl"
+                        class="w-full"
+                    >
+                        {{ form.processing ? 'Memulai...' : 'Mulai Ujian' }}
+                    </BaseButton>
+                </div>
             </BaseCard>
         </div>
     </TataLetakDasbor>

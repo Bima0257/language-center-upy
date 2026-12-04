@@ -18,6 +18,7 @@ use App\Modules\DataInduk\Repositories\Contracts\SectionRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\UrutanKodeRepositoryInterface;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
+use App\Modules\Penilaian\Services\LayananValidasiInterpretasiSkor;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
 use App\Modules\Ujian\Services\LayananKebijakanMateriSoal;
@@ -43,6 +44,7 @@ class LayananDataInduk
         private PenggunaRepositoryInterface $penggunaRepo,
         private LayananKebijakanMateriSoal $kebijakanMateri,
         private LayananUjian $layananUjian,
+        private LayananValidasiInterpretasiSkor $validasiInterpretasi,
     ) {}
 
     // ===== Sections =====
@@ -124,6 +126,15 @@ class LayananDataInduk
             $this->pastikanBankSoalKonteks($bankSoalKonteksId, null, $section->program_tes_id);
             $this->pastikanSectionTidakDipakaiUjianAktif($section);
 
+            if ($section->aktif
+                && array_key_exists('aktif', $data)
+                && ! $data['aktif']
+                && $this->sectionMemilikiAturanPenilaian($section)) {
+                throw ValidationException::withMessages([
+                    'aktif' => 'Section tidak dapat dinonaktifkan karena masih memiliki aturan penilaian.',
+                ]);
+            }
+
             $dataSection = $data;
             unset($dataSection['ketentuan_materi'], $dataSection['aturan_media']);
 
@@ -146,9 +157,7 @@ class LayananDataInduk
         DB::transaction(function () use ($section, $bankSoalKonteksId): void {
             $this->pastikanBankSoalKonteks($bankSoalKonteksId, null, $section->program_tes_id);
 
-            $memilikiAturanPenilaian = $section->programTes()
-                ->whereHas('aturanPenilaian', fn ($query) => $query->where('section_id', $section->id))
-                ->exists();
+            $memilikiAturanPenilaian = $this->sectionMemilikiAturanPenilaian($section);
 
             if ($section->partSoal()->exists()
                 || $section->soal()->exists()
@@ -239,6 +248,16 @@ class LayananDataInduk
 
             $this->urutanKodeRepo->pastikanRuang('section:'.$programTes->kode);
 
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($programTes)
+                    ->withProperties([
+                        'kode' => $programTes->kode,
+                        'nama' => $programTes->nama,
+                    ])
+                    ->log('program_tes_created');
+            }
+
             return $programTes;
         });
     }
@@ -252,6 +271,15 @@ class LayananDataInduk
         }
 
         $this->programTesRepo->update($programTes, $this->bersihkanTeksOpsional($data));
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($programTes)
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('program_tes_updated');
+        }
     }
 
     public function hapusProgramTes(ProgramTes $programTes): void
@@ -267,6 +295,16 @@ class LayananDataInduk
         DB::transaction(function () use ($programTes): void {
             $programTes->skemaPenilaian()->delete();
             $this->programTesRepo->delete($programTes);
+
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($programTes)
+                    ->withProperties([
+                        'kode' => $programTes->kode,
+                        'nama' => $programTes->nama,
+                    ])
+                    ->log('program_tes_deleted');
+            }
         });
     }
 
@@ -456,12 +494,31 @@ class LayananDataInduk
 
     public function buatFakultas(array $data): void
     {
-        $this->fakultasRepo->create($data);
+        $fakultas = $this->fakultasRepo->create($data);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($fakultas)
+                ->withProperties([
+                    'kode' => $fakultas->kode,
+                    'nama' => $fakultas->nama,
+                ])
+                ->log('fakultas_created');
+        }
     }
 
     public function perbaruiFakultas(Fakultas $fakultas, array $data): void
     {
         $this->fakultasRepo->update($fakultas, $data);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($fakultas)
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('fakultas_updated');
+        }
     }
 
     public function hapusFakultas(Fakultas $fakultas): void
@@ -471,6 +528,16 @@ class LayananDataInduk
         }
 
         $this->fakultasRepo->delete($fakultas);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($fakultas)
+                ->withProperties([
+                    'kode' => $fakultas->kode,
+                    'nama' => $fakultas->nama,
+                ])
+                ->log('fakultas_deleted');
+        }
     }
 
     public function dataDaftarProgramStudi(): array
@@ -497,7 +564,18 @@ class LayananDataInduk
 
     public function buatProgramStudi(array $data): void
     {
-        $this->programStudiRepo->create($data);
+        $programStudi = $this->programStudiRepo->create($data);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($programStudi)
+                ->withProperties([
+                    'kode' => $programStudi->kode,
+                    'nama' => $programStudi->nama,
+                    'fakultas_id' => $programStudi->fakultas_id,
+                ])
+                ->log('program_studi_created');
+        }
     }
 
     /**
@@ -505,6 +583,12 @@ class LayananDataInduk
      */
     public function buatBanyakProgramStudi(Fakultas $fakultas, array $data): void
     {
+        if (! $fakultas->aktif) {
+            throw ValidationException::withMessages([
+                'fakultas_id' => 'Fakultas tidak aktif. Aktifkan fakultas terlebih dahulu.',
+            ]);
+        }
+
         $programStudi = array_map(
             static fn (array $row): array => [
                 'fakultas_id' => $fakultas->id,
@@ -515,8 +599,21 @@ class LayananDataInduk
             $data,
         );
 
-        DB::transaction(function () use ($programStudi): void {
+        DB::transaction(function () use ($fakultas, $programStudi): void {
             $this->programStudiRepo->createMany($programStudi);
+
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($fakultas)
+                    ->withProperties([
+                        'jumlah' => count($programStudi),
+                        'program_studi' => array_map(
+                            fn (array $row): string => $row['nama'].' ('.$row['kode'].')',
+                            $programStudi,
+                        ),
+                    ])
+                    ->log('program_studi_bulk_created');
+            }
         });
     }
 
@@ -525,6 +622,15 @@ class LayananDataInduk
         unset($data['fakultas_id']);
 
         $this->programStudiRepo->update($programStudi, $data);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($programStudi)
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('program_studi_updated');
+        }
     }
 
     public function hapusProgramStudi(ProgramStudi $programStudi): void
@@ -537,7 +643,22 @@ class LayananDataInduk
             throw new \RuntimeException('Program studi tidak dapat dihapus karena masih digunakan profil peserta.');
         }
 
+        if ($this->penggunaRepo->memilikiPenggunaDenganProgramStudi($programStudi->id)) {
+            throw new \RuntimeException('Program studi tidak dapat dihapus karena masih digunakan pada pengguna.');
+        }
+
         $this->programStudiRepo->delete($programStudi);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($programStudi)
+                ->withProperties([
+                    'kode' => $programStudi->kode,
+                    'nama' => $programStudi->nama,
+                    'fakultas_id' => $programStudi->fakultas_id,
+                ])
+                ->log('program_studi_deleted');
+        }
     }
 
     public function dataDaftarInterpretasiSkor(): array
@@ -562,7 +683,20 @@ class LayananDataInduk
             'Interpretasi skor tidak dapat ditambahkan karena program tes dipakai ujian aktif.',
         );
 
-        $this->interpretasiSkorRepo->create($this->bersihkanTeksOpsional($data));
+        $this->validasiRentangInterpretasi($data['skema_penilaian_id'], [$data], atribut: 'skor_maksimum');
+
+        $interpretasi = $this->interpretasiSkorRepo->create($this->bersihkanTeksOpsional($data));
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($interpretasi)
+                ->withProperties([
+                    'skor_minimum' => $interpretasi->skor_minimum,
+                    'skor_maksimum' => $interpretasi->skor_maksimum,
+                    'tingkat_cefr' => $interpretasi->tingkat_cefr,
+                ])
+                ->log('interpretasi_skor_created');
+        }
     }
 
     /**
@@ -592,9 +726,24 @@ class LayananDataInduk
             $data,
         );
 
+        $this->validasiRentangInterpretasi($skemaPenilaianId, $interpretasiSkor);
+
         DB::transaction(function () use ($interpretasiSkor): void {
             $this->interpretasiSkorRepo->createMany($interpretasiSkor);
         });
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($programTes)
+                ->withProperties([
+                    'jumlah' => count($interpretasiSkor),
+                    'rentang' => array_map(
+                        fn (array $row): string => $row['skor_minimum'].'-'.$row['skor_maksimum'],
+                        $interpretasiSkor,
+                    ),
+                ])
+                ->log('interpretasi_skor_bulk_created');
+        }
     }
 
     public function perbaruiInterpretasiSkor(InterpretasiSkor $interpretasi, array $data): void
@@ -604,7 +753,20 @@ class LayananDataInduk
             'Interpretasi skor tidak dapat diubah karena program tes dipakai ujian aktif.',
         );
 
+        if ($interpretasi->skema_penilaian_id !== null) {
+            $this->validasiRentangInterpretasi($interpretasi->skema_penilaian_id, [$data], $interpretasi->id, 'skor_maksimum');
+        }
+
         $this->interpretasiSkorRepo->update($interpretasi, $this->bersihkanTeksOpsional($data));
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($interpretasi)
+                ->withProperties([
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('interpretasi_skor_updated');
+        }
     }
 
     public function hapusInterpretasiSkor(InterpretasiSkor $interpretasi): void
@@ -614,24 +776,47 @@ class LayananDataInduk
             'Interpretasi skor tidak dapat dihapus karena program tes dipakai ujian aktif.',
         );
 
+        if ($interpretasi->skema_penilaian_id !== null) {
+            $this->validasiRentangInterpretasi($interpretasi->skema_penilaian_id, [], $interpretasi->id);
+        }
+
         $this->interpretasiSkorRepo->delete($interpretasi);
+
+        if (auth()->check()) {
+            activity()
+                ->performedOn($interpretasi)
+                ->withProperties([
+                    'skor_minimum' => $interpretasi->skor_minimum,
+                    'skor_maksimum' => $interpretasi->skor_maksimum,
+                    'tingkat_cefr' => $interpretasi->tingkat_cefr,
+                ])
+                ->log('interpretasi_skor_deleted');
+        }
     }
 
-    public function dataDaftarSertifikat(): array
+    /**
+     * @param  array<string, mixed>  $filter
+     * @return array<string, mixed>
+     */
+    public function dataDaftarSertifikat(array $filter = [], int $perPage = 10): array
     {
         return [
-            'sertifikat' => $this->sertifikatRepo->semuaDenganRelasi(),
+            'sertifikat' => $this->sertifikatRepo->paginateDenganFilter($filter, $perPage),
         ];
-    }
-
-    public function buatSertifikat(array $data): void
-    {
-        $this->sertifikatRepo->create($data);
     }
 
     public function hapusSertifikat(Sertifikat $sertifikat): void
     {
         $this->sertifikatRepo->delete($sertifikat);
+
+        activity()
+            ->performedOn($sertifikat)
+            ->event('deleted')
+            ->withProperties([
+                'nomor_sertifikat' => $sertifikat->nomor_sertifikat,
+                'sesi_ujian_id' => $sertifikat->sesi_ujian_id,
+            ])
+            ->log('Sertifikat dihapus');
     }
 
     public function fakultasAktif(): Collection
@@ -668,11 +853,42 @@ class LayananDataInduk
         }
     }
 
+    private function sectionMemilikiAturanPenilaian(Section $section): bool
+    {
+        return $section->programTes()
+            ->whereHas('aturanPenilaian', fn ($query) => $query->where('section_id', $section->id))
+            ->exists();
+    }
+
     private function pastikanProgramTesTidakDipakaiUjianAktif(string $programTesId, string $pesan): void
     {
         if ($this->layananUjian->adaUjianAktifUntukProgramTes($programTesId)) {
             throw new \RuntimeException($pesan);
         }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rentangBaru
+     */
+    private function validasiRentangInterpretasi(
+        string $skemaPenilaianId,
+        array $rentangBaru = [],
+        ?string $kecualiId = null,
+        string $atribut = 'interpretasi_skor',
+    ): void {
+        $rentangLama = $this->interpretasiSkorRepo->semuaUntukSkema($skemaPenilaianId)
+            ->when($kecualiId !== null, fn ($items) => $items->where('id', '!=', $kecualiId))
+            ->map(fn (InterpretasiSkor $item): array => [
+                'skor_minimum' => $item->skor_minimum,
+                'skor_maksimum' => $item->skor_maksimum,
+            ])
+            ->values()
+            ->all();
+
+        $this->validasiInterpretasi->pastikanValid(
+            [...$rentangLama, ...$rentangBaru],
+            atribut: $atribut,
+        );
     }
 
     private function bersihkanTeksOpsional(array $data): array
@@ -754,7 +970,19 @@ class LayananDataInduk
         $bankSoal = $this->bankSoalRepo->find($bankSoalId);
         $section = $this->sectionRepo->find($sectionId);
 
-        if ($bankSoal === null || $section === null || $section->program_tes_id !== $bankSoal->program_tes_id) {
+        if ($bankSoal === null || ! $bankSoal->aktif) {
+            throw ValidationException::withMessages([
+                'bank_soal_id' => 'Bank soal tidak aktif atau tidak ditemukan.',
+            ]);
+        }
+
+        if ($section === null || ! $section->aktif) {
+            throw ValidationException::withMessages([
+                'section_id' => 'Section tidak aktif atau tidak ditemukan.',
+            ]);
+        }
+
+        if ($section->program_tes_id !== $bankSoal->program_tes_id) {
             throw ValidationException::withMessages([
                 'section_id' => 'Section harus berasal dari program tes yang sama dengan bank soal.',
             ]);

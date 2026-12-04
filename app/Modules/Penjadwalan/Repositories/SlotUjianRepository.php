@@ -81,6 +81,13 @@ class SlotUjianRepository implements SlotUjianRepositoryInterface
         return $slotUjian->pendaftaranUjian()->exists();
     }
 
+    public function hitungPendaftaranDisetujui(SlotUjian $slotUjian): int
+    {
+        return $slotUjian->pendaftaranUjian()
+            ->where('status', StatusPendaftaranUjian::APPROVED)
+            ->count();
+    }
+
     public function memilikiWaktuTumpangTindih(string $periodeUjianId, Carbon $tanggal, string $waktuMulai, string $waktuSelesai, ?string $kecualiId = null): bool
     {
         return SlotUjian::where('periode_ujian_id', $periodeUjianId)

@@ -4,18 +4,82 @@ namespace App\Modules\DataInduk\Repositories;
 
 use App\Models\Sertifikat;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class SertifikatRepository implements SertifikatRepositoryInterface
 {
-    public function semuaDenganRelasi(): Collection
+    public function paginateDenganFilter(array $filter = [], int $perPage = 10): LengthAwarePaginator
     {
-        return Sertifikat::with([
-            'sesiUjian.pengguna',
-            'sesiUjian.ujian',
-            'sesiUjian.slotUjian.periodeUjian.ujian',
-            'sesiUjian.slotUjian',
-        ])->orderBy('diterbitkan_pada', 'desc')->get();
+        $sort = in_array($filter['sort'] ?? null, [
+            'nomor_sertifikat',
+            'diterbitkan_pada',
+            'berlaku_hingga',
+        ], true) ? $filter['sort'] : 'diterbitkan_pada';
+        $direction = ($filter['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+
+        return $this->queryDaftar($filter)
+            ->orderBy($sort, $direction)
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function paginateUntukPengguna(string $penggunaId, int $perPage = 12): LengthAwarePaginator
+    {
+        return Sertifikat::query()
+            ->select([
+                'id',
+                'sesi_ujian_id',
+                'nomor_sertifikat',
+                'diterbitkan_pada',
+                'berlaku_hingga',
+                'status',
+            ])
+            ->with([
+                'sesiUjian:id,ujian_id,slot_ujian_id,skor_total,skor_total_maksimum',
+                'sesiUjian.ujian:id,judul',
+                'sesiUjian.slotUjian:id,periode_ujian_id',
+                'sesiUjian.slotUjian.periodeUjian:id,ujian_id',
+                'sesiUjian.slotUjian.periodeUjian.ujian:id,judul',
+            ])
+            ->whereHas(
+                'sesiUjian',
+                fn (Builder $query) => $query->where('pengguna_id', $penggunaId),
+            )
+            ->orderByDesc('diterbitkan_pada')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function temukanDenganRelasi(string $id): ?Sertifikat
+    {
+        return $this->queryDenganRelasi()->find($id);
+    }
+
+    public function temukanDenganToken(string $token): ?Sertifikat
+    {
+        return $this->queryDenganRelasi()->where('verifikasi_token', $token)->first();
+    }
+
+    public function temukanUntukSesi(string $sesiUjianId): ?Sertifikat
+    {
+        return Sertifikat::where('sesi_ujian_id', $sesiUjianId)->first();
+    }
+
+    public function hitungUntukPengguna(string $penggunaId): int
+    {
+        return Sertifikat::query()
+            ->where('status', 'aktif')
+            ->whereHas('sesiUjian', fn (Builder $query) => $query->where('pengguna_id', $penggunaId))
+            ->count();
+    }
+
+    public function hitungDiterbitkanBulanIni(): int
+    {
+        return Sertifikat::query()
+            ->where('diterbitkan_pada', '>=', now()->startOfMonth())
+            ->count();
     }
 
     public function create(array $data): Sertifikat
@@ -23,8 +87,80 @@ class SertifikatRepository implements SertifikatRepositoryInterface
         return Sertifikat::create($data);
     }
 
+    public function update(Sertifikat $sertifikat, array $data): Sertifikat
+    {
+        $sertifikat->update($data);
+
+        return $sertifikat->fresh();
+    }
+
     public function delete(Sertifikat $sertifikat): void
     {
         $sertifikat->delete();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filter
+     * @return Builder<Sertifikat>
+     */
+    private function queryDaftar(array $filter = []): Builder
+    {
+        $search = $filter['q'] ?? null;
+        $status = $filter['f_status'] ?? null;
+        $programTesId = $filter['f_program_tes_id'] ?? null;
+        $ujianId = $filter['f_ujian_id'] ?? null;
+
+        return Sertifikat::query()
+            ->with([
+                'sesiUjian.pengguna',
+                'sesiUjian.ujian.programTes',
+                'sesiUjian.slotUjian.periodeUjian.ujian.programTes',
+            ])
+            ->when($search, function (Builder $query) use ($search): void {
+                $query->where(function (Builder $query) use ($search): void {
+                    $query->where('nomor_sertifikat', 'like', "%{$search}%")
+                        ->orWhereHas('sesiUjian.pengguna', fn (Builder $userQuery) => $userQuery
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('sesiUjian.ujian', fn (Builder $examQuery) => $examQuery
+                            ->where('judul', 'like', "%{$search}%"))
+                        ->orWhereHas('sesiUjian.slotUjian.periodeUjian.ujian', fn (Builder $examQuery) => $examQuery
+                            ->where('judul', 'like', "%{$search}%"));
+                });
+            })
+            ->when($status === 'aktif', fn (Builder $query) => $query
+                ->where('status', 'aktif')
+                ->whereDate('berlaku_hingga', '>=', now()->toDateString()))
+            ->when($status === 'kadaluarsa', fn (Builder $query) => $query
+                ->where('status', 'aktif')
+                ->whereDate('berlaku_hingga', '<', now()->toDateString()))
+            ->when($status === 'dicabut', fn (Builder $query) => $query
+                ->where('status', 'dicabut'))
+            ->when($programTesId, function (Builder $query) use ($programTesId): void {
+                $query->where(function (Builder $query) use ($programTesId): void {
+                    $query->whereHas('sesiUjian.ujian', fn (Builder $examQuery) => $examQuery
+                        ->where('program_tes_id', $programTesId))
+                        ->orWhereHas('sesiUjian.slotUjian.periodeUjian.ujian', fn (Builder $examQuery) => $examQuery
+                            ->where('program_tes_id', $programTesId));
+                });
+            })
+            ->when($ujianId, function (Builder $query) use ($ujianId): void {
+                $query->whereHas('sesiUjian', fn (Builder $sessionQuery) => $sessionQuery
+                    ->where('ujian_id', $ujianId)
+                    ->orWhereHas('slotUjian.periodeUjian', fn (Builder $periodQuery) => $periodQuery
+                        ->where('ujian_id', $ujianId)));
+            });
+    }
+
+    /**
+     * @return Builder<Sertifikat>
+     */
+    private function queryDenganRelasi(): Builder
+    {
+        return Sertifikat::with([
+            'sesiUjian.pengguna.profilPeserta',
+            'sesiUjian.ujian.programTes',
+            'sesiUjian.slotUjian.periodeUjian.ujian.programTes',
+        ]);
     }
 }

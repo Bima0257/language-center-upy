@@ -66,6 +66,7 @@
     --color-scrim: var(--color-scrim);
     --color-text-pastel: var(--color-text-pastel);
     --color-icon-pastel: var(--color-icon-pastel);
+    --color-icon-container: var(--color-icon-container);
 }
 
 @layer base {
@@ -96,7 +97,7 @@
         --color-deep-space: #1E2A5C;
         --color-pastel-blue: #E7EEF8;
         --color-pastel-purple: #EAE6F3;
-        --color-pastel-peach: #FFE9D8;
+        --color-pastel-peach: #FDF0C9;
         --color-text-heading: #1E2A5C;
         --color-text-body: #464D66;
         --color-text-muted: #5F667A;
@@ -113,7 +114,7 @@
         --color-on-primary-container: #ffffff;
         --color-on-secondary: #ffffff;
         --color-on-secondary-container: #ffffff;
-        --color-accent: #FF7A1A;
+        --color-accent: #FCC427;
         --color-on-accent: #17203F;
         --color-background: #FBF6ED;
         --color-canvas: #FBF6ED;
@@ -138,6 +139,7 @@
         --color-on-neutral-container: #4C5470;
         --color-text-pastel: #2A3350;
         --color-icon-pastel: var(--color-brand-blue);
+        --color-icon-container: #C9DAF0;
         --color-scrollbar-track: #F2E9DB;
         --color-scrollbar-thumb: #DCCFBD;
         --color-scrim: #000000;
@@ -160,7 +162,7 @@
         --color-deep-space: #0F172A;
         --color-pastel-blue: #1E3352;
         --color-pastel-purple: #2A3350;
-        --color-pastel-peach: #3E2B1D;
+        --color-pastel-peach: #3E3620;
         --color-text-heading: #F9F2EC;
         --color-text-body: #D5DCEA;
         --color-text-muted: #A2ACC4;
@@ -200,6 +202,7 @@
         --color-on-neutral-container: #D5DCEA;
         --color-text-pastel: #E8ECF6;
         --color-icon-pastel: var(--color-brand-blue);
+        --color-icon-container: #2A4166;
         --color-scrollbar-track: #0F172A;
         --color-scrollbar-thumb: #3A4967;
         --color-scrim: #000000;
@@ -314,15 +317,11 @@
         border-color: var(--color-outline-variant) !important;
     }
     .dark .modal-scroll-container {
-        background-color: color-mix(in srgb, var(--color-surface-container) 78%, transparent) !important;
-        -webkit-backdrop-filter: blur(8px);
-        backdrop-filter: blur(8px);
+        background-color: var(--color-surface-container) !important;
     }
     .dark .modal-scroll-container .modal-header,
     .dark .modal-scroll-container .modal-footer {
-        background-color: color-mix(in srgb, var(--color-surface-container-low) 82%, transparent) !important;
-        -webkit-backdrop-filter: blur(8px);
-        backdrop-filter: blur(8px);
+        background-color: var(--color-surface-container-low) !important;
     }
     .dark .modal-scroll-container .modal-footer .base-form-actions {
         background-color: var(--color-surface-container-low);

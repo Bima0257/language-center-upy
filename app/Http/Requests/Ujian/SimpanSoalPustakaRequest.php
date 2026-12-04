@@ -12,7 +12,7 @@ class SimpanSoalPustakaRequest extends FormRequest
         return [
             'bank_soal_id' => ['required', 'uuid', 'exists:bank_soal,id'],
             'materi_soal_id' => ['nullable', 'uuid', 'exists:materi_soal,id', 'prohibits:materi_baru_judul'],
-            'materi_baru_judul' => ['nullable', 'string', 'max:255', 'prohibits:materi_soal_id'],
+            'materi_baru_judul' => ['nullable', 'string', 'max:5000', 'prohibits:materi_soal_id'],
             'materi_baru_isi_teks' => ['nullable', 'string'],
             'materi_baru_berkas_audio' => ['nullable', 'file', 'mimes:mp3,wav,ogg,m4a', 'max:51200'],
             'materi_baru_berkas_gambar' => [

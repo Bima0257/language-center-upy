@@ -16,8 +16,10 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $periode_ujian_id
  * @property string $nama
- * @property Carbon $dibuka_pada
- * @property Carbon $ditutup_pada
+ * @property Carbon $tanggal_dibuka
+ * @property string $jam_dibuka
+ * @property Carbon $tanggal_ditutup
+ * @property string $jam_ditutup
  * @property bool $aktif
  * @property string|null $catatan
  * @property Carbon|null $created_at
@@ -28,8 +30,10 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'periode_ujian_id',
     'nama',
-    'dibuka_pada',
-    'ditutup_pada',
+    'tanggal_dibuka',
+    'jam_dibuka',
+    'tanggal_ditutup',
+    'jam_ditutup',
     'aktif',
     'catatan',
 ])]
@@ -42,8 +46,8 @@ class PeriodePendaftaranUjian extends Model
     protected function casts(): array
     {
         return [
-            'dibuka_pada' => 'datetime',
-            'ditutup_pada' => 'datetime',
+            'tanggal_dibuka' => 'date',
+            'tanggal_ditutup' => 'date',
             'aktif' => 'boolean',
         ];
     }
@@ -68,8 +72,8 @@ class PeriodePendaftaranUjian extends Model
     public function sedangDibuka(): bool
     {
         return $this->aktif
-            && now()->greaterThanOrEqualTo($this->dibuka_pada)
-            && now()->lessThanOrEqualTo($this->ditutup_pada);
+            && now()->greaterThanOrEqualTo($this->waktuDibuka())
+            && now()->lessThanOrEqualTo($this->waktuDitutup());
     }
 
     public function status(): string
@@ -78,14 +82,24 @@ class PeriodePendaftaranUjian extends Model
             return 'inactive';
         }
 
-        if (now()->lt($this->dibuka_pada)) {
+        if (now()->lt($this->waktuDibuka())) {
             return 'upcoming';
         }
 
-        if (now()->gt($this->ditutup_pada)) {
+        if (now()->gt($this->waktuDitutup())) {
             return 'closed';
         }
 
         return 'open';
+    }
+
+    private function waktuDibuka(): Carbon
+    {
+        return Carbon::parse($this->tanggal_dibuka->toDateString().' '.$this->jam_dibuka);
+    }
+
+    private function waktuDitutup(): Carbon
+    {
+        return Carbon::parse($this->tanggal_ditutup->toDateString().' '.$this->jam_ditutup);
     }
 }

@@ -36,9 +36,9 @@ watch(
                 <div class="px-8 py-4">
                     <div class="flex items-center justify-between">
                          <h2 id="interpretasi-skor-modal-title" class="text-headline-md font-bold text-text-heading">{{ props.editing ? 'Ubah Interpretasi Skor' : 'Tambah Interpretasi' }}</h2>
-                         <button type="button" aria-label="Tutup form interpretasi skor" @click="emit('close')" class="p-2 text-text-muted hover:text-primary transition-colors font-semibold">
+                         <BaseIconButton :size="36" aria-label="Tutup form interpretasi skor" @click="emit('close')">
                             <IconX :size="20" />
-                        </button>
+                        </BaseIconButton>
                     </div>
                 </div>
             </BaseModalHeader>

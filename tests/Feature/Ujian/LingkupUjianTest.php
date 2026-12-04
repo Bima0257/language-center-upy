@@ -82,8 +82,10 @@ class LingkupUjianTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periode->id,
             'nama' => 'Pendaftaran '.$ujian->judul,
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDays(2),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDays(2)->toDateString(),
+            'jam_ditutup' => now()->addDays(2)->format('H:i:s'),
             'aktif' => true,
         ]);
 
@@ -285,9 +287,18 @@ class LingkupUjianTest extends TestCase
     {
         $peserta = $this->masukSebagai('peserta');
         $prodiLain = $this->prodiLain();
-        $ujian = $this->buatUjian(ModeUjian::TRYOUT->value);
-        $this->lengkapiSoalUjian($ujian);
-        $this->post('/ujian/tryout/'.$ujian->id.'/mulai')->assertRedirect();
+        $slot = SlotUjian::whereHas(
+            'periodeUjian',
+            fn ($query) => $query->where('judul', 'Gelombang Demo EPT'),
+        )->firstOrFail();
+
+        SesiUjian::create([
+            'slot_ujian_id' => $slot->id,
+            'ujian_id' => $slot->periodeUjian->ujian_id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::IN_PROGRESS,
+            'dimulai_pada' => now(),
+        ]);
 
         $this->post('/onboarding/upload-identity', [
             'nomor_identitas' => $peserta->profilPeserta->nomor_identitas,
@@ -319,8 +330,10 @@ class LingkupUjianTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periode->id,
             'nama' => 'Pendaftaran Prodi Lain',
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDay(),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDay()->toDateString(),
+            'jam_ditutup' => now()->addDay()->format('H:i:s'),
             'aktif' => true,
         ]);
 
@@ -353,7 +366,7 @@ class LingkupUjianTest extends TestCase
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
     }
 
-    public function test_pendaftaran_official_menolak_perubahan_prodi_setelah_peserta_memakai_ujian(): void
+    public function test_pendaftaran_official_menggunakan_prodi_profil_walau_request_mengirim_prodi_lain(): void
     {
         $peserta = $this->masukSebagai('peserta');
         $prodiLain = $this->prodiLain();
@@ -379,8 +392,10 @@ class LingkupUjianTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periode->id,
             'nama' => 'Pendaftaran Official Kunci Prodi',
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDay(),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDay()->toDateString(),
+            'jam_ditutup' => now()->addDay()->format('H:i:s'),
             'aktif' => true,
         ]);
 
@@ -394,15 +409,21 @@ class LingkupUjianTest extends TestCase
             'aktif' => true,
         ]);
 
+        $prodiAwal = $peserta->profilPeserta->program_studi_id;
+
         $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
             'nomor_identitas' => $peserta->profilPeserta->nomor_identitas,
             'fakultas_id' => $prodiLain->fakultas_id,
             'program_studi_id' => $prodiLain->id,
             'tahun_mulai' => $peserta->profilPeserta->tahun_mulai,
             'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
-        ])->assertRedirect()->assertSessionHas('error', 'Program studi tidak dapat diubah setelah Anda mengikuti ujian. Hubungi admin.');
+        ])->assertRedirect()->assertSessionHas('success');
 
-        $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
+        $this->assertDatabaseHas('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
+        $this->assertDatabaseHas('profil_peserta', [
+            'pengguna_id' => $peserta->id,
+            'program_studi_id' => $prodiAwal,
+        ]);
     }
 
     public function test_admin_tidak_dapat_membuat_periode_untuk_tryout(): void
@@ -507,7 +528,7 @@ class LingkupUjianTest extends TestCase
             'lingkup' => LingkupUjian::UMUM->value,
             'program_studi_ids' => [],
             'durasi_menit' => $ujian->durasi_menit,
-            'aktif' => true,
+            'aktif' => false,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('ujian', [

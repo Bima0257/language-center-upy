@@ -7,8 +7,10 @@ use App\Http\Requests\PendaftaranUjian\AjukanPendaftaranUjianRequest;
 use App\Http\Requests\PendaftaranUjian\FilterPendaftaranUjianRequest;
 use App\Http\Requests\PendaftaranUjian\FilterPeriodePendaftaranUjianRequest;
 use App\Http\Requests\PendaftaranUjian\PerbaruiPeriodePendaftaranUjianRequest;
+use App\Http\Requests\PendaftaranUjian\SetujuiSemuaPendaftaranUjianRequest;
 use App\Http\Requests\PendaftaranUjian\SimpanPeriodePendaftaranUjianRequest;
 use App\Http\Requests\PendaftaranUjian\TinjauPendaftaranUjianRequest;
+use App\Http\Requests\PendaftaranUjian\TolakSemuaPendaftaranUjianRequest;
 use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodePendaftaranUjian;
@@ -85,14 +87,26 @@ class PendaftaranUjianController extends Controller
         );
     }
 
-    public function pendaftaran(): Response
+    public function approval(FilterPendaftaranUjianRequest $request): Response
+    {
+        $data = $this->layananPendaftaran->dataApprovalPendaftaran($request->validated());
+
+        return Inertia::render(
+            isset($data['ujianTerpilih'])
+                ? 'Admin/PendaftaranUjian/approval-ujian'
+                : 'Admin/PendaftaranUjian/approval',
+            $data,
+        );
+    }
+
+    public function pendaftaran(FilterPendaftaranUjianRequest $request): Response
     {
         /** @var Pengguna $pengguna */
         $pengguna = auth()->user();
 
         return Inertia::render(
             'Ujian/Pendaftaran/index',
-            $this->layananPendaftaran->dataPendaftaran($pengguna),
+            $this->layananPendaftaran->dataPendaftaran($pengguna, $request->validated()),
         );
     }
 
@@ -148,13 +162,12 @@ class PendaftaranUjianController extends Controller
         return back()->with('success', 'Pendaftaran ujian dibatalkan.');
     }
 
-    public function setujui(TinjauPendaftaranUjianRequest $request, PendaftaranUjian $pendaftaranUjian): RedirectResponse
+    public function setujui(PendaftaranUjian $pendaftaranUjian): RedirectResponse
     {
         try {
             $this->layananPendaftaran->setujui(
                 $pendaftaranUjian->id,
                 auth()->id(),
-                $request->validated()['catatan_admin'] ?? null,
             );
         } catch (\RuntimeException $exception) {
             return back()->with('error', $exception->getMessage());
@@ -178,6 +191,37 @@ class PendaftaranUjianController extends Controller
         return back()->with('success', 'Pendaftaran ujian ditolak.');
     }
 
+    public function setujuiSemua(SetujuiSemuaPendaftaranUjianRequest $request): RedirectResponse
+    {
+        try {
+            $jumlah = $this->layananPendaftaran->setujuiSemuaPending(
+                $request->validated()['ujian_id'],
+                auth()->id(),
+            );
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', "{$jumlah} pendaftaran ujian berhasil disetujui.");
+    }
+
+    public function tolakSemua(TolakSemuaPendaftaranUjianRequest $request): RedirectResponse
+    {
+        $tervalidasi = $request->validated();
+
+        try {
+            $jumlah = $this->layananPendaftaran->tolakSemuaPending(
+                $tervalidasi['ujian_id'],
+                auth()->id(),
+                $tervalidasi['catatan_admin'],
+            );
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', "{$jumlah} pendaftaran ujian berhasil ditolak.");
+    }
+
     public function batalkanOlehAdmin(TinjauPendaftaranUjianRequest $request, PendaftaranUjian $pendaftaranUjian): RedirectResponse
     {
         try {
@@ -191,5 +235,20 @@ class PendaftaranUjianController extends Controller
         }
 
         return back()->with('success', 'Pendaftaran ujian dibatalkan oleh admin.');
+    }
+
+    public function bukaHangus(TinjauPendaftaranUjianRequest $request, PendaftaranUjian $pendaftaranUjian): RedirectResponse
+    {
+        try {
+            $this->layananPendaftaran->bukaHangus(
+                $pendaftaranUjian->id,
+                auth()->id(),
+                $request->validated()['catatan_admin'] ?? null,
+            );
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', 'Status hangus pendaftaran berhasil dibuka.');
     }
 }

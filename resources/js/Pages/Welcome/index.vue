@@ -11,6 +11,7 @@ import ScrollToTop from '@/Components/Shared/ScrollToTop.vue';
 defineProps({
     canLogin: Boolean,
     canRegister: Boolean,
+    slides: { type: Array, default: () => [] },
 });
 </script>
 
@@ -22,7 +23,7 @@ defineProps({
 
         <main class="flex-1 overflow-hidden relative">
             <div class="h-full overflow-y-auto overscroll-y-contain landing-scroll-area pt-6 md:pt-8">
-                <Hero />
+                <Hero :slides="slides" />
                 <Features />
                 <div id="pricing">
                     <CTA />

@@ -1,9 +1,14 @@
 <script setup>
-defineProps({
+import { computed } from 'vue';
+import { IconClipboardCheck } from '@tabler/icons-vue';
+
+const props = defineProps({
     show: { type: Boolean, default: false },
     answeredCount: { type: Number, default: 0 },
     jumlahSoal: { type: Number, default: 0 },
 });
+
+const belumTerjawab = computed(() => Math.max(0, props.jumlahSoal - props.answeredCount));
 
 const emit = defineEmits(['close', 'submit']);
 </script>
@@ -19,20 +24,23 @@ const emit = defineEmits(['close', 'submit']);
         <template #header>
             <BaseModalHeader>
                 <div class="px-8 pb-0 pt-4 text-center">
-                    <div class="w-16 h-16 bg-pastel-purple rounded-full flex items-center justify-center mx-auto mb-5">
-                        <span class="text-3xl">📝</span>
-                    </div>
+                    <BaseIconBadge :size="64" class="mx-auto mb-5">
+                        <IconClipboardCheck :size="30" stroke="1.5" aria-hidden="true" />
+                    </BaseIconBadge>
                     <h2
                         id="submit-confirm-title"
                         class="text-headline-md font-bold text-text-heading mb-2"
                     >
-                        Yakin ingin mengumpulkan?
+                        Yakin ingin menyelesaikan ujian?
                     </h2>
                     <p class="text-text-body text-body-md mb-1">
                         Soal terjawab: <strong>{{ answeredCount }}</strong> dari {{ jumlahSoal }}
                     </p>
+                    <p v-if="belumTerjawab > 0" class="text-warning text-label-md mb-1">
+                        Masih ada {{ belumTerjawab }} soal belum dijawab.
+                    </p>
                     <p class="text-text-muted text-label-md mb-6">
-                        Jawaban tidak bisa diubah setelah dikumpulkan.
+                        Jawaban tidak bisa diubah setelah ujian diselesaikan.
                     </p>
                 </div>
             </BaseModalHeader>
@@ -53,7 +61,7 @@ const emit = defineEmits(['close', 'submit']);
                         @click="emit('submit')"
                         class="flex-1 px-5 py-3 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all shadow-md active:scale-95 duration-150"
                     >
-                        Kumpulkan
+                        Selesaikan
                     </button>
                 </div>
             </BaseModalFooter>

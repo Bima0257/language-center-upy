@@ -20,7 +20,12 @@ function submit() {
 
 <template>
     <Head title="Buat Periode Ujian" />
-    <TataLetakDasbor title="Buat Periode Ujian" subtitle="Buat periode ujian baru beserta slotnya">
+    <TataLetakDasbor
+        title="Buat Periode Ujian"
+        subtitle="Buat periode ujian baru beserta slotnya"
+        :back-href="route('admin.periode-ujian.daftar', { program_tes_id: ujian.program_tes_id, ujian_id: ujian.id })"
+        back-label="Penjadwalan"
+    >
         <div class="max-w-2xl mx-auto">
             <BaseCard padding="p-8">
                 <FormPeriodeUjian :form="form" creating @submit="submit" />

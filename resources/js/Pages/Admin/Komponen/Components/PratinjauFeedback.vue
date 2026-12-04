@@ -48,14 +48,13 @@ const emit = defineEmits(["update:modal-open"]);
                                         Modal menjaga fokus konteks dan scroll halaman.
                                     </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    class="text-text-muted transition-colors hover:text-primary font-semibold"
+                                <BaseIconButton
+                                    :size="36"
                                     aria-label="Tutup modal"
                                     @click="emit('update:modal-open', false)"
                                 >
                                     <IconX :size="20" />
-                                </button>
+                                </BaseIconButton>
                             </div>
                         </div>
                     </BaseModalHeader>

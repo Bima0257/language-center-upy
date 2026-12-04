@@ -3,6 +3,7 @@
 namespace App\Modules\Penjadwalan\Repositories\Contracts;
 
 use App\Models\PeriodeUjian;
+use App\Models\SlotUjian;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -50,6 +51,11 @@ interface PenjadwalanRepositoryInterface
      * @return Collection<int, PeriodeUjian>
      */
     public function semuaAktifDenganUjianDanSlot(?string $programStudiId = null): Collection;
+
+    /**
+     * @return Collection<int, SlotUjian>
+     */
+    public function slotMendatang(int $batas = 5): Collection;
 
     public function create(array $data): PeriodeUjian;
 

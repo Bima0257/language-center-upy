@@ -2,17 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Pengguna\PerbaruiFotoProfilRequest;
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\Pengguna;
+use App\Modules\Pengguna\Services\LayananOrientasi;
+use App\Modules\Pengguna\Services\LayananProfil;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfilController extends Controller
 {
+    public function __construct(
+        private LayananProfil $layananProfil,
+        private LayananOrientasi $layananOrientasi,
+    ) {}
+
     /**
      * Display the user's profile form.
      */
@@ -21,6 +31,7 @@ class ProfilController extends Controller
         return Inertia::render('Profil/Ubah/edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            'profil' => $this->layananProfil->dataProfil($request->user()),
         ]);
     }
 
@@ -29,41 +40,59 @@ class ProfilController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $validated = $request->validated();
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        try {
+            DB::transaction(function () use ($user, $validated): void {
+                $user->fill([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'nomor_telepon' => filled($validated['nomor_telepon'] ?? null) ? $validated['nomor_telepon'] : null,
+                ]);
+
+                if ($user->isDirty('email')) {
+                    $user->email_verified_at = null;
+                }
+
+                $user->save();
+
+                if ($user->hasRole('peserta') && $user->profilPeserta !== null) {
+                    $this->layananOrientasi->unggahIdentitas($user, [
+                        'nomor_identitas' => $validated['nomor_identitas'] ?? null,
+                        'institusi' => $validated['institusi'] ?? null,
+                        'fakultas_id' => $validated['fakultas_id'] ?? null,
+                        'program_studi_id' => $validated['program_studi_id'] ?? null,
+                        'tahun_mulai' => $validated['tahun_mulai'] ?? null,
+                    ]);
+                }
+            });
+        } catch (\RuntimeException $exception) {
+            return Redirect::back()
+                ->withErrors(['program_studi_id' => $exception->getMessage()])
+                ->withInput();
         }
-
-        $request->user()->save();
 
         return Redirect::route('profile.edit');
     }
 
     /**
-     * Delete the user's account.
+     * Update the authenticated user's profile photo.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function updatePhoto(PerbaruiFotoProfilRequest $request): RedirectResponse
     {
-        $request->validate([
-            'password' => ['required', 'current_password'],
-        ]);
+        /** @var Pengguna $pengguna */
+        $pengguna = $request->user();
 
-        $user = $request->user();
+        /** @var UploadedFile $foto */
+        $foto = $request->file('foto');
 
-        if ($user->sesiUjian()->exists() || $user->pendaftaranUjian()->exists()) {
-            return Redirect::back()->withErrors([
-                'password' => 'Akun tidak dapat dihapus karena memiliki riwayat ujian.',
-            ]);
+        try {
+            $this->layananProfil->perbaruiFoto($pengguna, $foto);
+        } catch (\RuntimeException $exception) {
+            return Redirect::back()->withErrors(['foto' => $exception->getMessage()]);
         }
 
-        Auth::logout();
-
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return Redirect::to('/');
+        return Redirect::route('profile.edit')->with('success', 'Foto profil berhasil diperbarui.');
     }
 }

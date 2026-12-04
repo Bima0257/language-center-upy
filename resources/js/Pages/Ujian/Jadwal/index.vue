@@ -6,6 +6,7 @@ import ContextSummaryTable from '@/Components/Ujian/ContextSummaryTable.vue';
 import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { formatProgramTes } from '@/constants/programTes';
+import { bisaMulaiSlot, slotStatus, slotStatusLabel } from '@/constants/statusSlotUjian';
 import { IconCalendarEvent, IconClipboardCheck, IconClock, IconUsers } from '@tabler/icons-vue';
 
 const props = defineProps({
@@ -15,6 +16,7 @@ const props = defineProps({
     ringkasanPeriode: { type: Array, default: () => [] },
     filters: { type: Object, default: () => ({}) },
     profil: { type: Object, default: null },
+    profilLengkap: { type: Boolean, default: false },
     fakultas: { type: Array, default: () => [] },
     programStudi: { type: Array, default: () => [] },
     prodiTerkunci: { type: Boolean, default: false },
@@ -35,13 +37,13 @@ const programTesColumns = [
     },
     { accessorKey: 'jumlahUjian', header: 'Ujian' },
     { accessorKey: 'jumlahPeriode', header: 'Periode' },
-    { accessorKey: 'jumlahSlot', header: 'Slot Tersedia' },
+    { accessorKey: 'jumlahSlot', header: 'Jadwal Tersedia' },
 ];
 
 const ujianColumns = [
     { accessorKey: 'judul', header: 'Ujian', meta: { cellClass: 'font-medium text-text-heading' } },
     { accessorKey: 'jumlahPeriode', header: 'Periode' },
-    { accessorKey: 'jumlahSlot', header: 'Slot Tersedia' },
+    { accessorKey: 'jumlahSlot', header: 'Jadwal Tersedia' },
 ];
 
 const periodeColumns = [
@@ -51,7 +53,7 @@ const periodeColumns = [
         header: 'Tanggal',
         cell: info => `${formatDate(info.row.original.tanggalMulai)} - ${formatDate(info.row.original.tanggalSelesai)}`,
     },
-    { accessorKey: 'jumlahSlot', header: 'Slot Tersedia' },
+    { accessorKey: 'jumlahSlot', header: 'Jadwal Tersedia' },
 ];
 
 const pageBackUrl = computed(() => {
@@ -117,25 +119,6 @@ function selectPeriode(row) {
     });
 }
 
-function slotStatus(slotUjian) {
-    const now = new Date();
-    const slotDate = new Date(slotUjian.tanggal);
-    const [hours, minutes] = (slotUjian.waktu_mulai || '00:00').split(':').map(Number);
-    slotDate.setHours(hours, minutes, 0, 0);
-
-    const endSlot = new Date(slotDate);
-    const [endHours, endMinutes] = (slotUjian.waktu_selesai || '23:59').split(':').map(Number);
-    endSlot.setHours(endHours, endMinutes, 0, 0);
-
-    if (now >= slotDate && now <= endSlot) return 'active';
-    if (now > endSlot) return 'past';
-    return 'upcoming';
-}
-
-function slotStatusLabel(slotUjian) {
-    return { active: 'Berlangsung', past: 'Selesai', upcoming: 'Akan Datang' }[slotStatus(slotUjian)];
-}
-
 function registrationLabel(status) {
     return {
         pending: 'Menunggu verifikasi',
@@ -175,12 +158,31 @@ function registrationWindowClass(status) {
 function canRegister(slotUjian) {
     return slotStatus(slotUjian) === 'upcoming'
         && slotUjian.pendaftaran_terbuka === true
+        && !slotPenuh(slotUjian)
         && ['pending', 'approved'].includes(slotUjian.pendaftaran_status) === false;
 }
 
+function slotTerisi(slotUjian) {
+    return Number(slotUjian.pendaftaran_disetujui_count || 0)
+        + Number(slotUjian.pendaftaran_pending_count || 0);
+}
+
+function slotPenuh(slotUjian) {
+    return Number(slotUjian.kapasitas_peserta || 0) > 0
+        && slotTerisi(slotUjian) >= Number(slotUjian.kapasitas_peserta);
+}
+
+function adaPendaftaranAktifDiUjian(periode) {
+    const ujianId = periode.ujian?.id;
+
+    return props.periodeUjian.some(periodeUjian => periodeUjian.ujian?.id === ujianId
+        && (periodeUjian.slot_ujian || [])
+            .some(slotUjian => ['pending', 'approved'].includes(slotUjian.pendaftaran_status)));
+}
+
 function canCancel(slotUjian) {
-    return slotStatus(slotUjian) === 'upcoming'
-        && ['pending', 'approved'].includes(slotUjian.pendaftaran_status);
+    return ['pending', 'approved'].includes(slotUjian.pendaftaran_status)
+        && (slotUjian.pendaftaran_status === 'pending' || slotStatus(slotUjian) === 'upcoming');
 }
 
 function openRegistration(slotUjian) {
@@ -267,15 +269,15 @@ async function cancelRegistration(slotUjian) {
                         class="flex flex-col justify-between gap-4 py-4 md:flex-row md:items-center"
                     >
                         <div class="flex items-center gap-4">
-                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container-low">
-                                <IconClock class="text-secondary" :size="20" />
-                            </div>
+                            <BaseIconBadge :size="48">
+                                <IconClock :size="20" />
+                            </BaseIconBadge>
                             <div>
                                 <p class="font-medium text-text-heading">
                                     {{ new Date(slotUjian.tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }}
                                 </p>
                                 <p class="text-label-md text-text-muted">
-                                    {{ formatTime(slotUjian.waktu_mulai) }} - {{ formatTime(slotUjian.waktu_selesai) }}
+                                    {{ formatTime(slotUjian.waktu_mulai) }} - {{ formatTime(slotUjian.waktu_selesai) }} WIB
                                     · Toleransi {{ slotUjian.toleransi_keterlambatan_menit }} menit
                                 </p>
                             </div>
@@ -284,7 +286,7 @@ async function cancelRegistration(slotUjian) {
                         <div class="flex flex-wrap items-center gap-2 md:justify-end">
                             <div class="flex items-center gap-1.5 text-label-md text-text-muted">
                                 <IconUsers :size="14" />
-                                <span>{{ slotUjian.pendaftaran_disetujui_count || 0 }}/{{ slotUjian.kapasitas_peserta }}</span>
+                                <span>{{ slotTerisi(slotUjian) }}/{{ slotUjian.kapasitas_peserta }}</span>
                             </div>
                             <span
                                 class="rounded-full px-3 py-1 text-label-md font-medium"
@@ -294,7 +296,7 @@ async function cancelRegistration(slotUjian) {
                                     'bg-info-container text-on-info-container': slotStatus(slotUjian) === 'upcoming',
                                 }"
                             >
-                                {{ slotStatusLabel(slotUjian) }}
+                                {{ slotPenuh(slotUjian) && slotStatus(slotUjian) === 'upcoming' ? 'Kuota Penuh' : slotStatusLabel(slotUjian) }}
                             </span>
                             <span
                                 v-if="slotUjian.pendaftaran_status"
@@ -304,7 +306,7 @@ async function cancelRegistration(slotUjian) {
                                 {{ registrationLabel(slotUjian.pendaftaran_status) }}
                             </span>
                             <BaseButton
-                                v-if="canRegister(slotUjian)"
+                                v-if="canRegister(slotUjian) && !adaPendaftaranAktifDiUjian(periode)"
                                 type="button"
                                 size="sm"
                                 @click="openRegistration(slotUjian)"
@@ -312,11 +314,19 @@ async function cancelRegistration(slotUjian) {
                                 Daftar Ujian
                             </BaseButton>
                             <BaseButton
-                                v-else-if="slotStatus(slotUjian) === 'active' && slotUjian.pendaftaran_status === 'approved'"
+                                v-else-if="bisaMulaiSlot(slotUjian)"
                                 :href="route('ujian.pemeriksaan-awal', slotUjian.id)"
                                 size="sm"
                             >
                                 <IconClipboardCheck :size="16" /> Mulai Ujian
+                            </BaseButton>
+                            <BaseButton
+                                v-else-if="slotUjian.pendaftaran_status === 'approved' && slotStatus(slotUjian) !== 'past'"
+                                type="button"
+                                size="sm"
+                                disabled
+                            >
+                                {{ slotStatus(slotUjian) === 'active' ? 'Waktu Masuk Berakhir' : 'Belum Waktunya' }}
                             </BaseButton>
                             <BaseButton
                                 v-if="canCancel(slotUjian)"
@@ -345,9 +355,7 @@ async function cancelRegistration(slotUjian) {
             :show="showRegistrationModal"
             :slot-ujian="selectedSlot"
             :profil="props.profil"
-            :fakultas="props.fakultas"
-            :program-studi="props.programStudi"
-            :prodi-terkunci="props.prodiTerkunci"
+            :profil-lengkap="props.profilLengkap"
             @close="closeRegistration"
             @saved="closeRegistration"
         />

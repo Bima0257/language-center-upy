@@ -84,4 +84,33 @@ class FakultasTest extends TestCase
 
         $this->assertDatabaseMissing('fakultas', ['id' => $fakultas->id]);
     }
+
+    public function test_nama_dan_kode_fakultas_duplikat_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $fakultas = Fakultas::firstOrFail();
+
+        $this->post('/admin/data-induk/fakultas', [
+            'nama' => $fakultas->nama,
+            'kode' => 'FBARU',
+            'aktif' => true,
+        ])->assertSessionHasErrors('nama');
+
+        $this->post('/admin/data-induk/fakultas', [
+            'nama' => 'Fakultas Baru',
+            'kode' => $fakultas->kode,
+            'aktif' => true,
+        ])->assertSessionHasErrors('kode');
+    }
+
+    public function test_fakultas_dengan_program_studi_tidak_dapat_dihapus(): void
+    {
+        $this->masukSebagai('admin');
+        $fakultas = Fakultas::whereHas('programStudi')->firstOrFail();
+
+        $this->delete("/admin/data-induk/fakultas/{$fakultas->id}")
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('fakultas', ['id' => $fakultas->id]);
+    }
 }

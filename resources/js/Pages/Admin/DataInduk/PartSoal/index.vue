@@ -5,6 +5,7 @@ import ProgramTesSummaryTable from './Components/ProgramTesSummaryTable.vue';
 import BankSoalSummaryTable from './Components/BankSoalSummaryTable.vue';
 import PartSoalGroupTable from './Components/PartSoalGroupTable.vue';
 import PartSoalFormModal from './Components/PartSoalFormModal.vue';
+import DetailPartSoalModal from './Components/DetailPartSoalModal.vue';
 import { computed, ref, watch } from 'vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useToast } from '@/Composables/useToast';
@@ -41,6 +42,8 @@ const editForm = useForm({
 const showModal = ref(false);
 const creating = ref(false);
 const partSoalYangDiedit = ref(null);
+const showDetail = ref(false);
+const partSoalDetail = ref(null);
 
 const modalForm = computed(() => creating.value ? form : editForm);
 const canManagePartSoal = computed(() =>
@@ -237,6 +240,16 @@ function closeModal() {
     showModal.value = false;
 }
 
+function openDetail(partSoal) {
+    partSoalDetail.value = partSoal;
+    showDetail.value = true;
+}
+
+function closeDetail() {
+    showDetail.value = false;
+    partSoalDetail.value = null;
+}
+
 async function destroy(partSoal) {
     if (!canManagePartSoal.value || partSoal.dipakai_ujian_aktif) return;
 
@@ -291,6 +304,7 @@ async function destroy(partSoal) {
                          :can-manage="canManagePartSoal"
                          attached
                         @reorder="onReorder"
+                        @detail="openDetail"
                         @edit="startEdit"
                         @delete="destroy"
                     />
@@ -311,6 +325,12 @@ async function destroy(partSoal) {
             lock-section
             @close="closeModal"
             @submit="creating ? submit() : saveEdit()"
+        />
+
+        <DetailPartSoalModal
+            :show="showDetail"
+            :part-soal="partSoalDetail"
+            @close="closeDetail"
         />
     </TataLetakDasbor>
 </template>

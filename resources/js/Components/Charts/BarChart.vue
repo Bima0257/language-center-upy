@@ -17,6 +17,7 @@ const props = defineProps({
     labels: { type: Array, default: () => [] },
     data: { type: Array, default: () => [] },
     title: { type: String, default: '' },
+    colorToken: { type: String, default: '--color-primary' },
 });
 
 function themeColor(name) {
@@ -33,7 +34,7 @@ function buildData() {
         datasets: [{
             label: props.title,
             data: props.data,
-            backgroundColor: themeColor('--color-primary'),
+            backgroundColor: themeColor(props.colorToken),
             borderRadius: 6,
             maxBarThickness: 40,
         }],
@@ -48,7 +49,7 @@ function buildOptions() {
         plugins: {
             legend: { display: false },
             title: {
-                display: true,
+                display: Boolean(props.title),
                 text: props.title,
                 color: themeColor('--color-text-heading'),
                 font: { size: 14, weight: '600' },

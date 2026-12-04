@@ -3,6 +3,7 @@
 namespace App\Http\Requests\DataInduk;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SimpanSertifikatRequest extends FormRequest
 {
@@ -17,10 +18,12 @@ class SimpanSertifikatRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'sesi_ujian_id' => ['required', 'uuid', 'exists:sesi_ujian,id'],
-            'nomor_sertifikat' => ['required', 'string', 'max:50', 'unique:sertifikat,nomor_sertifikat'],
-            'diterbitkan_pada' => ['required', 'date'],
-            'berlaku_hingga' => ['required', 'date', 'after:diterbitkan_pada'],
+            'sesi_ujian_id' => [
+                'required',
+                'uuid',
+                'exists:sesi_ujian,id',
+                Rule::unique('sertifikat', 'sesi_ujian_id'),
+            ],
         ];
     }
 }

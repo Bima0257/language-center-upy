@@ -18,7 +18,7 @@ class SimpanMateriSoalRequest extends FormRequest
     {
         return [
             'bank_soal_id' => ['required', 'uuid', 'exists:bank_soal,id'],
-            'judul' => ['required', 'string', 'max:255'],
+            'judul' => ['required', 'string', 'max:5000'],
             'isi_teks' => ['nullable', 'string'],
             'berkas_audio' => ['nullable', 'file', 'mimes:mp3,wav,ogg,m4a', 'max:51200'],
             'berkas_gambar' => [

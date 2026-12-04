@@ -1,12 +1,29 @@
 <script setup>
+import { computed } from 'vue';
 import StatsCard from '@/Pages/Dasbor/Components/StatsCard.vue';
 
-const stats = [
-    { value: 85, label: 'Skor Rata-rata' },
-    { value: 3, label: 'Try Out Selesai' },
-    { value: 24, label: 'Streak Hari' },
-    { value: 7, label: 'Jam Belajar' },
-];
+const props = defineProps({
+    statistik: { type: Object, default: () => ({}) },
+});
+
+const stats = computed(() => [
+    {
+        value: props.statistik.tryoutSelesai ?? 0,
+        label: 'Tryout Selesai',
+    },
+    {
+        value: props.statistik.ujianResmiSelesai ?? 0,
+        label: 'Ujian Resmi Selesai',
+    },
+    {
+        value: props.statistik.rataRataSkor ?? '-',
+        label: 'Rata-rata Skor',
+    },
+    {
+        value: props.statistik.jumlahSertifikat ?? 0,
+        label: 'Sertifikat',
+    },
+]);
 </script>
 
 <template>

@@ -125,8 +125,8 @@ onBeforeUnmount(closeTeleportedMenu);
             type="button"
             :aria-label="props.ariaLabel"
             :disabled="props.disabled"
-            class="inline-flex items-center justify-center text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50"
-            :class="props.compact ? 'h-8 w-6 rounded-md' : 'h-10 w-10 rounded-xl'"
+            class="inline-flex items-center justify-center text-text-muted transition-colors hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50"
+            :class="props.compact ? 'h-8 w-8 rounded-full hover:bg-surface-container-low' : 'h-10 w-10 rounded-full hover:bg-surface-container-low'"
             @click="handleMenuButtonClick"
             @keydown.esc="closeTeleportedMenu"
         >
@@ -165,7 +165,7 @@ onBeforeUnmount(closeTeleportedMenu);
                             ]"
                             :disabled="item.disabled"
                             :aria-label="item.label"
-                            :title="props.iconOnly ? item.label : undefined"
+                            :title="item.title || (props.iconOnly ? item.label : undefined)"
                             @click="selectItem(item)"
                         >
                             <component :is="item.icon" v-if="item.icon" :size="16" class="shrink-0" />

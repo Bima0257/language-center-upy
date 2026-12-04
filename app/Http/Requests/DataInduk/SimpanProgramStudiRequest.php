@@ -3,6 +3,7 @@
 namespace App\Http\Requests\DataInduk;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SimpanProgramStudiRequest extends FormRequest
 {
@@ -17,9 +18,13 @@ class SimpanProgramStudiRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'fakultas_id' => ['required', 'uuid', 'exists:fakultas,id'],
-            'nama' => ['required', 'string', 'max:100'],
-            'kode' => ['required', 'string', 'max:20'],
+            'fakultas_id' => [
+                'required',
+                'uuid',
+                Rule::exists('fakultas', 'id')->where(fn ($query) => $query->where('aktif', true)),
+            ],
+            'nama' => ['required', 'string', 'max:100', 'unique:program_studi,nama'],
+            'kode' => ['required', 'string', 'max:20', 'unique:program_studi,kode'],
             'aktif' => ['boolean'],
         ];
     }

@@ -9,37 +9,84 @@ use App\Models\Section;
 use App\Models\Soal;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class SoalEptSeeder extends Seeder
 {
+    private const AUDIO_LOKASI = 'assets/audio/demo.mp3';
+
     public function run(): void
     {
         $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
         $listening = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->firstOrFail();
         $reading = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->firstOrFail();
         $data = require database_path('seeders/data/ept_questions.php');
+        $audioUkuran = $this->pastikanAudioDemo();
 
         foreach (['Bank Soal Ujian Resmi', 'Bank Soal Ujian Tryout'] as $namaBank) {
             $bank = BankSoal::where('nama', $namaBank)->firstOrFail();
 
             if (Soal::where('bank_soal_id', $bank->id)->exists()) {
-                $this->command->info("SoalEptSeeder dilewati — soal {$namaBank} sudah ada.");
+                $this->selaraskanMediaAudio($bank, $audioUkuran);
+                $this->command->info("SoalEptSeeder dilewati — soal {$namaBank} sudah ada, media audio diselaraskan.");
 
                 continue;
             }
 
-            $this->seedBank($bank, $listening, $reading, $data);
+            $this->seedBank($bank, $listening, $reading, $data, $audioUkuran);
         }
 
         $this->command->info('Soal EPT berhasil dibuat: 2 bank × 50 Listening dan 50 Reading.');
     }
 
+    private function pastikanAudioDemo(): ?int
+    {
+        $sumber = public_path(self::AUDIO_LOKASI);
+
+        if (! is_file($sumber)) {
+            $this->command->warn('SoalEptSeeder: berkas audio demo tidak ditemukan di '.$sumber.'.');
+
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+        $ukuranSumber = (int) filesize($sumber);
+
+        if (! $disk->exists(self::AUDIO_LOKASI) || $disk->size(self::AUDIO_LOKASI) !== $ukuranSumber) {
+            $disk->put(self::AUDIO_LOKASI, file_get_contents($sumber));
+        }
+
+        return (int) $disk->size(self::AUDIO_LOKASI);
+    }
+
+    private function selaraskanMediaAudio(BankSoal $bank, ?int $audioUkuran): void
+    {
+        DB::table('media_materi_soal')
+            ->whereIn(
+                'materi_soal_id',
+                DB::table('materi_soal')->select('id')->where('bank_soal_id', $bank->id),
+            )
+            ->where('jenis_media', 'audio')
+            ->update([
+                'lokasi_berkas' => self::AUDIO_LOKASI,
+                'nama_asli' => 'demo.mp3',
+                'tipe_mime' => 'audio/mpeg',
+                'ukuran_bita' => $audioUkuran,
+                'updated_at' => now(),
+            ]);
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
-    private function seedBank(BankSoal $bank, Section $listening, Section $reading, array $data): void
-    {
+    private function seedBank(
+        BankSoal $bank,
+        Section $listening,
+        Section $reading,
+        array $data,
+        ?int $audioUkuran,
+    ): void {
         $partSoal = PartSoal::where('bank_soal_id', $bank->id)->get();
 
         $part = function (string $sectionId, string $nama) use ($partSoal): string {
@@ -55,10 +102,7 @@ class SoalEptSeeder extends Seeder
         };
 
         $waktu = now();
-        $audioLokasi = 'assets/audio/demo.mp3';
-        $audioUkuran = is_file(storage_path('app/public/'.$audioLokasi))
-            ? (int) filesize(storage_path('app/public/'.$audioLokasi))
-            : null;
+        $audioLokasi = self::AUDIO_LOKASI;
 
         $materiRows = [];
         $mediaRows = [];

@@ -19,14 +19,6 @@ class SimpanJawaban
 
     public function execute(SesiUjian $sesi, string $soalId, ?string $jawaban): void
     {
-        $soal = $this->layananPelaksanaan->soalUntukSesi($sesi)->firstWhere('id', $soalId);
-
-        if ($soal === null) {
-            throw ValidationException::withMessages([
-                'soal_id' => 'Soal tidak termasuk dalam ujian ini.',
-            ]);
-        }
-
         $waktu = $this->layananWaktu->proses($sesi);
 
         if (! $waktu->sesiAktif()) {
@@ -46,7 +38,15 @@ class SimpanJawaban
 
         $partAktif = $sesi->partUjianAktif;
 
-        if ($partAktif === null || $soal->section_id !== $partAktif->section_id) {
+        if ($partAktif === null) {
+            throw ValidationException::withMessages([
+                'soal_id' => 'Section aktif tidak ditemukan. Jawaban tidak dapat disimpan.',
+            ]);
+        }
+
+        $soal = $this->layananPelaksanaan->soalDalamSectionAktif($sesi, $soalId);
+
+        if ($soal === null || $soal->section_id !== $partAktif->section_id) {
             throw ValidationException::withMessages([
                 'soal_id' => 'Soal bukan bagian dari section yang sedang dikerjakan.',
             ]);

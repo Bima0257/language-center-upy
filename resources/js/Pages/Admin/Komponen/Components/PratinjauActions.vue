@@ -1,4 +1,5 @@
 <script setup>
+import { IconBold, IconCheck, IconSettings, IconTrash, IconX } from "@tabler/icons-vue";
 import PreviewCard from "@/Pages/Admin/Komponen/Components/KartuPratinjau.vue";
 import GrupPratinjau from "@/Pages/Admin/Komponen/Components/GrupPratinjau.vue";
 
@@ -30,6 +31,32 @@ const emit = defineEmits(["update:toggle-value", "update:active-tab"]);
                 <BaseButton size="sm" variant="danger">Danger</BaseButton>
                 <BaseButton size="sm" variant="ghost">Ghost</BaseButton>
                 <BaseButton size="sm" disabled>Disabled</BaseButton>
+            </div>
+        </PreviewCard>
+
+        <PreviewCard
+            v-if="isVisible('BaseIconButton')"
+            name="BaseIconButton"
+            scope="Global"
+            :description="componentMeta.BaseIconButton.description"
+            :path="componentMeta.BaseIconButton.path"
+        >
+            <div class="flex flex-wrap items-center gap-3">
+                <BaseIconButton :size="36" aria-label="Contoh tombol ghost">
+                    <IconX :size="20" />
+                </BaseIconButton>
+                <BaseIconButton :size="36" variant="outline" aria-label="Contoh tombol outline">
+                    <IconSettings :size="20" />
+                </BaseIconButton>
+                <BaseIconButton :size="36" variant="ghost-danger" aria-label="Contoh tombol hapus">
+                    <IconTrash :size="20" />
+                </BaseIconButton>
+                <BaseIconButton :size="36" variant="selectable" :active="true" aria-label="Contoh tombol terpilih">
+                    <IconCheck :size="20" />
+                </BaseIconButton>
+                <BaseIconButton :size="28" variant="toolbar" :active="true" aria-label="Contoh toolbar aktif">
+                    <IconBold :size="16" />
+                </BaseIconButton>
             </div>
         </PreviewCard>
 

@@ -3,6 +3,7 @@
 namespace App\Modules\PelaksanaanUjian\Actions;
 
 use App\Enums\StatusSesi;
+use App\Models\Pengguna;
 use App\Models\Ujian;
 use App\Modules\Keamanan\Services\LayananKeamanan;
 use App\Modules\PelaksanaanUjian\DTOs\HasilSesiDimulai;
@@ -12,6 +13,7 @@ use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use App\Modules\Penilaian\Services\LayananAturanPenilaian;
+use App\Modules\Penilaian\Services\LayananKesiapanPenilaian;
 use App\Modules\Penjadwalan\Repositories\Contracts\SlotUjianRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
 use App\Services\ImageCompressionService;
@@ -32,6 +34,7 @@ class MulaiSesiUjian
         private PenggunaRepositoryInterface $penggunaRepo,
         private ImageCompressionService $imageCompression,
         private LayananAturanPenilaian $layananAturan,
+        private LayananKesiapanPenilaian $kesiapanPenilaian,
         private LayananPelaksanaanUjian $layananPelaksanaan,
     ) {}
 
@@ -53,6 +56,7 @@ class MulaiSesiUjian
                 $swafoto,
                 &$lokasiSwafoto,
             ): HasilSesiDimulai {
+                $pengguna = $this->penggunaRepo->temukanUntukUpdate($penggunaId);
                 $slot = $this->slotRepo->temukanUntukUpdate($slotUjianId);
 
                 if (! $slot->aktif) {
@@ -81,27 +85,38 @@ class MulaiSesiUjian
                     throw new \RuntimeException('Waktu masuk ujian telah berakhir. Batas keterlambatan pukul '.$lateDeadline.' WIB.');
                 }
 
-                if ($this->sesiRepo->memilikiSesiUntukPeriode($penggunaId, $slot->periode_ujian_id)) {
-                    throw new \RuntimeException('Anda sudah mengikuti ujian pada periode ini. Satu percobaan per periode.');
-                }
+                $this->layananPendaftaran->pastikanBolehMulai(
+                    $pengguna,
+                    $slot,
+                );
 
                 $activeSession = $this->sesiRepo->temukanSesiAktif($penggunaId);
                 if ($activeSession !== null) {
+                    if ($activeSession->slot_ujian_id !== $slot->id
+                        || $activeSession->ujian_id !== $slot->periodeUjian->ujian_id) {
+                        throw new \RuntimeException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
+                    }
+
                     return new HasilSesiDimulai(
                         sesiId: $activeSession->id,
                         partPertamaId: $activeSession->part_ujian_aktif_id,
                     );
                 }
 
-                $pengguna = $this->penggunaRepo->findOrFail($penggunaId);
-                $this->layananPendaftaran->pastikanBolehMulai(
-                    $pengguna,
-                    $slot,
-                );
+                if ($this->sesiRepo->memilikiSesiUntukPeriode($penggunaId, $slot->periode_ujian_id)) {
+                    throw new \RuntimeException('Anda sudah mengikuti ujian pada periode ini. Satu percobaan per periode.');
+                }
 
                 $ujian = $slot->periodeUjian->ujian;
+                $ujian->loadMissing('programTes');
+
+                if (! $ujian->aktif || ! $ujian->programTes->aktif) {
+                    throw new \RuntimeException('Ujian resmi ini sedang tidak aktif.');
+                }
+
                 $ujian->loadMissing('partUjian.section');
                 $this->pastikanDurasiSectionValid($ujian);
+                $this->kesiapanPenilaian->pastikanSiapUntukMulai($ujian);
 
                 $snapshotPenilaian = $this->layananAturan->snapshotProgram($ujian->program_tes_id);
                 $this->pastikanSoalSesuaiSkema($ujian, $snapshotPenilaian);
@@ -113,10 +128,11 @@ class MulaiSesiUjian
                 }
 
                 if ($swafoto !== null) {
-                    $lokasiSwafoto = $this->imageCompression->storeCompressed($swafoto, 'selfies');
+                    $lokasiSwafoto = $this->imageCompression->storeCompressed($swafoto, 'selfies', 'local');
                 }
 
                 $mulaiPada = now();
+                $snapshotIdentitas = $this->snapshotIdentitas($pengguna);
 
                 $sesi = $this->sesiRepo->create([
                     'slot_ujian_id' => $slot->id,
@@ -127,6 +143,7 @@ class MulaiSesiUjian
                     'part_ujian_aktif_id' => $partPertama->id,
                     'skema_penilaian_id' => $snapshotPenilaian['skema_penilaian_id'],
                     'snapshot_penilaian' => $snapshotPenilaian,
+                    'snapshot_identitas' => $snapshotIdentitas,
                     'skor_total_maksimum' => $snapshotPenilaian['skala_total_maksimum'],
                     'jenis_perangkat' => $jenisPerangkat,
                     'agen_pengguna_perangkat' => $agenPenggunaPerangkat,
@@ -150,6 +167,7 @@ class MulaiSesiUjian
             });
         } catch (\Throwable $exception) {
             if ($lokasiSwafoto !== null) {
+                Storage::disk('local')->delete($lokasiSwafoto);
                 Storage::disk('public')->delete($lokasiSwafoto);
             }
 
@@ -191,6 +209,7 @@ class MulaiSesiUjian
             $snapshotPenilaian = $this->layananAturan->snapshotProgram($ujian->program_tes_id);
             $this->pastikanSoalSesuaiSkema($ujian, $snapshotPenilaian);
             $this->pastikanDurasiSectionValid($ujian);
+            $this->kesiapanPenilaian->pastikanSiapUntukMulai($ujian);
 
             $partPertama = $ujian->partUjian->sortBy('urutan')->first();
 
@@ -199,6 +218,7 @@ class MulaiSesiUjian
             }
 
             $mulaiPada = now();
+            $snapshotIdentitas = $this->snapshotIdentitas($pengguna);
 
             $sesi = $this->sesiRepo->create([
                 'slot_ujian_id' => null,
@@ -209,6 +229,7 @@ class MulaiSesiUjian
                 'part_ujian_aktif_id' => $partPertama->id,
                 'skema_penilaian_id' => $snapshotPenilaian['skema_penilaian_id'],
                 'snapshot_penilaian' => $snapshotPenilaian,
+                'snapshot_identitas' => $snapshotIdentitas,
                 'skor_total_maksimum' => $snapshotPenilaian['skala_total_maksimum'],
             ]);
 
@@ -226,6 +247,26 @@ class MulaiSesiUjian
                 partPertamaId: $partPertama->id,
             );
         });
+    }
+
+    private function snapshotIdentitas(Pengguna $pengguna): array
+    {
+        $pengguna->loadMissing(
+            'profilPeserta.fakultas',
+            'profilPeserta.programStudi',
+        );
+
+        $profil = $pengguna->profilPeserta;
+
+        return [
+            'nama' => $pengguna->name,
+            'jenis_peserta' => $profil?->jenis_peserta->value,
+            'nomor_identitas' => $profil?->nomor_identitas,
+            'institusi' => $profil?->institusi,
+            'fakultas' => $profil?->fakultas?->nama,
+            'program_studi' => $profil?->programStudi?->nama,
+            'tahun_mulai' => $profil?->tahun_mulai,
+        ];
     }
 
     private function pastikanDurasiSectionValid(Ujian $ujian): void

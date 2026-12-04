@@ -41,9 +41,9 @@ const icon = computed(() => {
 
         <template #default>
             <div class="px-6 pb-6 pt-5 text-center" role="status" aria-live="polite">
-                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-pastel-purple/50">
-                    <component :is="icon" :size="28" class="animate-pulse text-secondary" />
-                </div>
+                <BaseIconBadge :size="56" class="mx-auto mb-4">
+                    <component :is="icon" :size="28" class="animate-pulse" />
+                </BaseIconBadge>
                 <p id="upload-progress-description" class="mb-6 text-body-md text-text-body">{{ label }}</p>
                 <div class="h-2.5 overflow-hidden rounded-full bg-surface-container">
                     <div class="progress-bar-animated h-full w-1/3 rounded-full bg-primary-container dark:bg-primary"></div>

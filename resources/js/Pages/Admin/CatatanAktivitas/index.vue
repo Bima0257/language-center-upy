@@ -1,122 +1,157 @@
 <script setup>
-import { Head, router } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import { computed, h } from 'vue';
+import { IconEye, IconUser } from '@tabler/icons-vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
-import { IconSearch, IconUser } from '@tabler/icons-vue';
-import { ref } from 'vue';
+import AppDataTable from '@/Components/Ui/AppDataTable.vue';
+import BaseBadge from '@/Components/Base/BaseBadge.vue';
+import BaseButton from '@/Components/Base/BaseButton.vue';
+import BaseCard from '@/Components/Base/BaseCard.vue';
+import BaseIconBadge from '@/Components/Base/BaseIconBadge.vue';
+import { aktivitasLabel, formatDateTime } from '@/Pages/Admin/CatatanAktivitas/utils';
 
 const props = defineProps({
-    logs: { type: Object, default: () => ({ data: [], links: [], meta: null }) },
-    events: { type: Array, default: () => [] },
-    filters: { type: Object, default: () => ({}) },
+    mode: { type: String, default: 'pengguna' },
+    pengguna: { type: Object, default: () => ({ data: [], total: 0 }) },
+    logs: { type: Object, default: () => ({ data: [], total: 0 }) },
+    penggunaTerpilih: { type: Object, default: null },
 });
 
-const search = ref(props.filters.search || '');
-const eventFilter = ref(props.filters.event || '');
+const isDetail = computed(() => props.mode === 'logs');
+const pageTitle = computed(() => (isDetail.value ? 'Log Aktivitas Pengguna' : 'Log Aktivitas'));
+const pageSubtitle = computed(() => {
+    if (!isDetail.value) {
+        return 'Daftar pengguna dan aktivitasnya di sistem';
+    }
 
-function doSearch() {
-    router.get(route('admin.catatan-aktivitas.daftar'), {
-        search: search.value || undefined,
-        event: eventFilter.value || undefined,
-    }, { preserveState: true, replace: true });
-}
+    const nama = props.penggunaTerpilih?.name || 'pengguna';
+    const email = props.penggunaTerpilih?.email;
 
-function eventLabel(event) {
-    const map = { created: 'Dibuat', updated: 'Diubah', deleted: 'Dihapus', login: 'Login', logout: 'Logout', approved: 'Disetujui', rejected: 'Ditolak' };
-    return map[event] || event;
-}
+    return email
+        ? `Seluruh aktivitas ${nama} (${email})`
+        : `Seluruh aktivitas ${nama}`;
+});
+const backHref = computed(() => (
+    isDetail.value ? route('admin.catatan-aktivitas.daftar') : null
+));
 
-function eventBadgeVariant(event) {
-    const map = { created: 'success', updated: 'pastel-blue', deleted: 'danger', login: 'success', logout: 'neutral', approved: 'success', rejected: 'danger' };
-    return map[event] || 'neutral';
-}
+const penggunaColumns = [
+    {
+        accessorKey: 'name',
+        header: 'Pengguna',
+        cell: (info) => h('div', { class: 'flex items-center gap-3' }, [
+            h(BaseIconBadge, { size: 36 }, () => h(IconUser, { size: 16 })),
+            h('div', { class: 'min-w-0' }, [
+                h('p', { class: 'truncate text-body-md font-medium text-text-heading' }, info.getValue()),
+                h('p', { class: 'truncate text-label-md text-text-muted' }, info.row.original.email),
+            ]),
+        ]),
+    },
+    {
+        accessorKey: 'logs_count',
+        header: 'Total Log',
+        cell: (info) => h(BaseBadge, { variant: 'neutral' }, () => `${info.getValue()} log`),
+    },
+    {
+        accessorKey: 'last_activity_at',
+        header: 'Aktivitas Terakhir',
+        cell: (info) => formatDateTime(info.getValue()),
+    },
+    {
+        id: 'actions',
+        header: 'Aksi',
+        enableSorting: false,
+        meta: { align: 'center' },
+        cell: (info) => h(
+            BaseButton,
+            {
+                href: route('admin.catatan-aktivitas.daftar', { causer_id: info.row.original.id }),
+                variant: 'secondary',
+                iconOnly: true,
+                title: 'Lihat detail aktivitas pengguna',
+                'aria-label': 'Lihat detail aktivitas pengguna',
+            },
+            () => h(IconEye, { size: 16 }),
+        ),
+    },
+];
 
-function modelShortName(type) {
-    if (!type) return '-';
-    const partSoal = type.split('\\');
-    return partSoal[partSoal.length - 1];
-}
-
-function formatProperties(props) {
-    if (!props) return '';
-    try {
-        const obj = typeof props === 'string' ? JSON.parse(props) : props;
-        return Object.entries(obj).map(([k, v]) => {
-            if (typeof v === 'object' && v !== null) return `${k}: ${JSON.stringify(v)}`;
-            return `${k}: ${v}`;
-        }).join(', ');
-    } catch { return String(props); }
-}
+const logColumns = [
+    {
+        accessorKey: 'description',
+        header: 'Aktivitas',
+        enableSorting: false,
+        cell: (info) => h(
+            'p',
+            { class: 'text-body-md text-text-body' },
+            aktivitasLabel(info.row.original),
+        ),
+    },
+    {
+        accessorKey: 'created_at',
+        header: 'Waktu',
+        cell: (info) => formatDateTime(info.getValue()),
+    },
+];
 </script>
 
 <template>
-    <Head title="Log Aktivitas" />
-    <TataLetakDasbor title="Log Aktivitas" subtitle="Jejak aktivitas pengguna di sistem">
-        <div class="flex flex-col md:flex-row gap-3 mb-6">
-            <div class="relative flex-1">
-                <IconSearch class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" :size="18" />
-                <input type="text" v-model="search" @keyup.enter="doSearch" placeholder="Cari aktivitas..."
-                    class="w-full pl-11 pr-4 py-3 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
-            </div>
-            <select v-model="eventFilter" @change="doSearch"
-                class="px-4 py-3 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary">
-                <option value="">Semua Event</option>
-                <option v-for="e in events" :key="e" :value="e">{{ eventLabel(e) }}</option>
-            </select>
-            <BaseButton @click="doSearch">Cari</BaseButton>
-        </div>
-
-        <BaseCard :padding="false" class="overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead>
-                        <tr class="border-b border-outline-variant/30 bg-surface-container-low">
-                            <th class="text-label-md font-semibold text-text-muted px-5 py-4">Pengguna</th>
-                            <th class="text-label-md font-semibold text-text-muted px-5 py-4">Aksi</th>
-                            <th class="text-label-md font-semibold text-text-muted px-5 py-4">Target</th>
-                            <th class="text-label-md font-semibold text-text-muted px-5 py-4">Detail</th>
-                            <th class="text-label-md font-semibold text-text-muted px-5 py-4">Waktu</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="log in logs.data" :key="log.id" class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-container-low/50 transition-colors">
-                            <td class="px-5 py-4">
-                                <div class="flex items-center gap-2">
-                                    <div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center shrink-0">
-                                        <IconUser class="text-text-muted" :size="14" />
-                                    </div>
-                                    <div>
-                                        <p class="text-body-md text-text-heading font-medium">{{ log.causer?.name || 'System' }}</p>
-                                        <p class="text-label-md text-text-muted">{{ log.causer?.email || '-' }}</p>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="px-5 py-4">
-                                <BaseBadge :variant="eventBadgeVariant(log.event)">{{ eventLabel(log.event) }}</BaseBadge>
-                            </td>
-                            <td class="px-5 py-4 text-text-body text-body-md">{{ modelShortName(log.subject_type) }} #{{ log.subject_id || '-' }}</td>
-                            <td class="px-5 py-4 text-text-muted text-body-md max-w-xs truncate">{{ formatProperties(log.properties) || log.deskripsi }}</td>
-                            <td class="px-5 py-4 text-text-muted text-body-md whitespace-nowrap">
-                                {{ new Date(log.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
-                            </td>
-                        </tr>
-                        <tr v-if="logs.data?.length === 0">
-                            <td colspan="5" class="px-5 py-12 text-center text-text-muted text-body-md">Tidak ada log aktivitas.</td>
-                        </tr>
-                    </tbody>
-                </table>
+    <Head :title="pageTitle" />
+    <TataLetakDasbor
+        :title="pageTitle"
+        :subtitle="pageSubtitle"
+        :back-href="backHref"
+        back-label="Kembali ke Daftar Pengguna"
+    >
+        <BaseCard v-if="isDetail && penggunaTerpilih" class="mb-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <BaseIconBadge :size="44">
+                    <IconUser :size="18" />
+                </BaseIconBadge>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-title-lg font-semibold text-text-heading">
+                        {{ penggunaTerpilih.name }}
+                    </p>
+                    <p class="truncate text-label-md text-text-muted">
+                        {{ penggunaTerpilih.email }}
+                    </p>
+                </div>
+                <BaseBadge variant="neutral">
+                    {{ logs.total }} aktivitas
+                </BaseBadge>
             </div>
         </BaseCard>
 
-        <div v-if="logs.meta && logs.meta.last_page > 1" class="flex items-center justify-between mt-4">
-            <p class="text-label-md text-text-muted">
-                {{ logs.meta.from }}–{{ logs.meta.to }} dari {{ logs.meta.total }} log
-            </p>
-            <div class="flex gap-2">
-                <BaseButton v-for="link in logs.links" :key="link.url" :href="link.url" size="sm" variant="secondary"
-                    :class="{ 'opacity-50 pointer-events-none': !link.url }">
-                    {{ link.label }}
-                </BaseButton>
-            </div>
-        </div>
+        <AppDataTable
+            v-if="!isDetail"
+            table-key="catatan-aktivitas-pengguna"
+            :data="pengguna.data"
+            :columns="penggunaColumns"
+            title="Daftar Pengguna"
+            searchable
+            search-placeholder="Cari nama atau email..."
+            server-side
+            :server-total-rows="pengguna.total"
+            :reload-only="['pengguna']"
+            :page-size="10"
+            :page-size-options="[10, 25, 50, 100]"
+            empty-message="Belum ada pengguna dengan aktivitas."
+        />
+
+        <AppDataTable
+            v-else
+            :table-key="`catatan-aktivitas-log-${penggunaTerpilih?.id || 'pengguna'}`"
+            :data="logs.data"
+            :columns="logColumns"
+            title="Log Aktivitas"
+            searchable
+            search-placeholder="Cari aktivitas..."
+            server-side
+            :server-total-rows="logs.total"
+            :reload-only="['logs', 'penggunaTerpilih']"
+            :page-size="25"
+            :page-size-options="[10, 25, 50, 100]"
+            empty-message="Tidak ada log aktivitas untuk pengguna ini."
+        />
     </TataLetakDasbor>
 </template>

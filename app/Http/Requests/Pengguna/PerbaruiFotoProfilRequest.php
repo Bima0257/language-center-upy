@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Requests\Pengguna;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class PerbaruiFotoProfilRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'foto.required' => 'Pilih foto profil terlebih dahulu.',
+            'foto.image' => 'File harus berupa gambar.',
+            'foto.mimes' => 'Foto profil harus berformat JPG, PNG, atau WebP.',
+            'foto.max' => 'Ukuran foto profil maksimal 2MB.',
+        ];
+    }
+}

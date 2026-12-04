@@ -1,12 +1,18 @@
+// Jadwal ujian disimpan dalam WIB (APP_TIMEZONE default Asia/Jakarta).
+const WIB_OFFSET_MENIT = 7 * 60;
+
+function waktuSlot(slotUjian, waktu) {
+    const tanggal = String(slotUjian.tanggal || '').substring(0, 10);
+    const [tahun, bulan, hari] = tanggal.split('-').map(Number);
+    const [jam, menit] = String(waktu || '00:00').split(':').map(Number);
+
+    return new Date(Date.UTC(tahun, bulan - 1, hari, jam, menit) - WIB_OFFSET_MENIT * 60 * 1000);
+}
+
 export function slotStatus(slotUjian) {
     const now = new Date();
-    const slotDate = new Date(slotUjian.tanggal);
-    const [hours, minutes] = (slotUjian.waktu_mulai || '00:00').split(':').map(Number);
-    slotDate.setHours(hours, minutes, 0, 0);
-
-    const endSlot = new Date(slotDate);
-    const [endHours, endMinutes] = (slotUjian.waktu_selesai || '23:59').split(':').map(Number);
-    endSlot.setHours(endHours, endMinutes, 0, 0);
+    const slotDate = waktuSlot(slotUjian, slotUjian.waktu_mulai || '00:00');
+    const endSlot = waktuSlot(slotUjian, slotUjian.waktu_selesai || '23:59');
 
     if (now >= slotDate && now <= endSlot) return 'active';
     if (now > endSlot) return 'past';
@@ -40,8 +46,16 @@ export function bisaDaftarSlot(slotUjian) {
         && !isPendaftaranSlotAktif(slotUjian.pendaftaran_status);
 }
 
+function batasMasukSlot(slotUjian) {
+    return new Date(
+        waktuSlot(slotUjian, slotUjian.waktu_mulai || '00:00').getTime()
+        + (slotUjian.toleransi_keterlambatan_menit ?? 15) * 60 * 1000,
+    );
+}
+
 export function bisaMulaiSlot(slotUjian) {
     return slotStatus(slotUjian) === 'active'
+        && new Date() <= batasMasukSlot(slotUjian)
         && slotUjian.pendaftaran_status === 'approved';
 }
 

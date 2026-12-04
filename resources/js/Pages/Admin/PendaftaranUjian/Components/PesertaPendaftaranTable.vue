@@ -3,35 +3,61 @@ import { computed, h, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
+import BaseCountBadge from '@/Components/Base/BaseCountBadge.vue';
+import BaseIconButton from '@/Components/Base/BaseIconButton.vue';
+import BaseInfoField from '@/Components/Base/BaseInfoField.vue';
 import BaseModal from '@/Components/Base/BaseModal.vue';
+import RichTextEditor from '@/Components/Shared/RichTextEditor.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 import { useConfirm } from '@/Composables/useConfirm';
-import { IconCheck, IconExternalLink, IconX } from '@tabler/icons-vue';
-import { statusPendaftaranLabel, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
-import {
-    jenisPesertaIdentitasLabel,
-    jenisPesertaLabel,
-    jenisPesertaVariant,
-} from '@/constants/jenisPeserta';
+import { IconBan, IconCheck, IconEye, IconHistory, IconLockOpen, IconX } from '@tabler/icons-vue';
+import { statusPendaftaranLabel, statusPendaftaranOptions, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
+import { jenisPesertaIdentitasLabel } from '@/constants/jenisPeserta';
+import DetailPesertaPendaftaranModal from '@/Pages/Admin/PendaftaranUjian/Components/DetailPesertaPendaftaranModal.vue';
+import RiwayatUjianPesertaModal from '@/Pages/Admin/PendaftaranUjian/Components/RiwayatUjianPesertaModal.vue';
 
 const props = defineProps({
     pendaftaranUjian: { type: Object, required: true },
     filters: { type: Object, default: () => ({}) },
     tableFilters: { type: Array, default: () => [] },
     tableKey: { type: String, required: true },
+    ujianId: { type: String, required: true },
     title: { type: String, default: 'Daftar Peserta' },
     searchPlaceholder: { type: String, default: 'Cari nama, email, atau identitas...' },
     showExamContext: { type: Boolean, default: false },
+    showApprovalActions: { type: Boolean, default: false },
+    emptyMessage: { type: String, default: 'Tidak ada data.' },
 });
 
 const confirm = useConfirm();
 const showReviewModal = ref(false);
+const showDetailModal = ref(false);
+const showRiwayatModal = ref(false);
 const reviewAction = ref('');
 const reviewing = ref(null);
-const reviewForm = useForm({ catatan_admin: '' });
+const reviewAllPending = ref(false);
+const detailPendaftaran = ref(null);
+const riwayatPengguna = ref(null);
+const reviewForm = useForm({ catatan_admin: '', ujian_id: '' });
+
+const resolvedTableFilters = computed(() => {
+    if (props.tableFilters.some(filter => filter.key === 'status')) {
+        return props.tableFilters;
+    }
+
+    return [
+        ...props.tableFilters,
+        {
+            key: 'status',
+            label: 'Status',
+            options: statusPendaftaranOptions,
+            hidden: true,
+        },
+    ];
+});
 
 const initialFilters = computed(() => {
-    const keys = props.tableFilters.map(filter => filter.key);
+    const keys = resolvedTableFilters.value.map(filter => filter.key);
 
     return Object.fromEntries(
         keys
@@ -40,9 +66,19 @@ const initialFilters = computed(() => {
     );
 });
 
+const pendingTotal = computed(() => Number(props.pendaftaranUjian.total) || 0);
+
+const reviewPengguna = computed(() => reviewing.value?.pengguna ?? null);
+const reviewSlot = computed(() => reviewing.value?.slot_ujian ?? null);
+const reviewExam = computed(() => reviewSlot.value?.periode_ujian?.ujian ?? null);
+
 function formatDate(value) {
     return value
-        ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+        ? new Date(value).toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        })
         : '-';
 }
 
@@ -53,15 +89,108 @@ function formatTimeRange(slot) {
     return `${mulai} - ${selesai}`;
 }
 
-function evidenceUrl(path) {
-    return path ? `/media/${path}` : null;
+const canBulkReview = computed(() => (
+    props.showApprovalActions
+    && props.filters?.status === 'pending'
+    && !props.filters?.search
+    && pendingTotal.value > 0
+));
+
+const reviewTitle = computed(() => {
+    if (reviewAllPending.value) {
+        return reviewAction.value === 'setujui'
+            ? 'Setujui semua pendaftaran pending'
+            : 'Tolak semua pendaftaran pending';
+    }
+
+    return reviewAction.value === 'setujui' ? 'Setujui pendaftaran' : 'Tolak pendaftaran';
+});
+
+const reviewDescription = computed(() => {
+    if (reviewAllPending.value) {
+        return reviewAction.value === 'setujui'
+            ? `${pendingTotal.value} peserta pending akan disetujui sekaligus.`
+            : `${pendingTotal.value} peserta pending akan ditolak sekaligus. Catatan admin wajib diisi.`;
+    }
+
+    return reviewAction.value === 'setujui'
+        ? 'Pastikan data pendaftaran sudah sesuai sebelum disetujui.'
+        : 'Pendaftaran akan ditolak. Catatan di bawah dapat dilihat oleh peserta.';
+});
+
+const reviewSubmitLabel = computed(() => {
+    if (reviewAllPending.value) {
+        return reviewAction.value === 'setujui'
+            ? `Setujui ${pendingTotal.value}`
+            : `Tolak ${pendingTotal.value}`;
+    }
+
+    return reviewAction.value === 'setujui' ? 'Setujui' : 'Tolak';
+});
+
+function openDetail(pendaftaran) {
+    detailPendaftaran.value = pendaftaran;
+    showDetailModal.value = true;
+}
+
+function closeDetail() {
+    showDetailModal.value = false;
+}
+
+function openRiwayat(pendaftaran) {
+    riwayatPengguna.value = pendaftaran.pengguna;
+    showRiwayatModal.value = true;
+}
+
+function closeRiwayat() {
+    showRiwayatModal.value = false;
+}
+
+function detailAction(pendaftaran) {
+    return h(
+        BaseButton,
+        {
+            variant: 'secondary',
+            iconOnly: true,
+            title: 'Detail pendaftaran',
+            'aria-label': 'Detail pendaftaran',
+            onClick: () => openDetail(pendaftaran),
+        },
+        () => h(IconEye, { size: 16 }),
+    );
 }
 
 function openReview(pendaftaran, action) {
     reviewing.value = pendaftaran;
     reviewAction.value = action;
+    reviewAllPending.value = false;
     reviewForm.reset();
     reviewForm.clearErrors();
+    reviewForm.ujian_id = props.ujianId;
+    showReviewModal.value = true;
+}
+
+function openApproveAll() {
+    if (!canBulkReview.value) return;
+
+    reviewing.value = null;
+    reviewAction.value = 'setujui';
+    reviewAllPending.value = true;
+    reviewForm.reset();
+    reviewForm.clearErrors();
+    reviewForm.ujian_id = props.ujianId;
+    showReviewModal.value = true;
+}
+
+function openRejectAll() {
+    if (!canBulkReview.value) return;
+
+    reviewing.value = null;
+    reviewAction.value = 'tolak';
+    reviewAllPending.value = true;
+    reviewForm.reset();
+    reviewForm.clearErrors();
+    reviewForm.ujian_id = props.ujianId;
     showReviewModal.value = true;
 }
 
@@ -70,11 +199,31 @@ function closeReview() {
 }
 
 function submitReview() {
-    const routeName = `admin.pendaftaran-ujian.${reviewAction.value}`;
-    reviewForm.patch(route(routeName, reviewing.value.id), {
-        preserveScroll: true,
-        onSuccess: closeReview,
-    });
+    const routeName = reviewAllPending.value
+        ? (reviewAction.value === 'setujui'
+            ? 'admin.pendaftaran-ujian.bulk-setujui-semua'
+            : 'admin.pendaftaran-ujian.bulk-tolak-semua')
+        : `admin.pendaftaran-ujian.${reviewAction.value}`;
+    const url = reviewAllPending.value
+        ? route(routeName)
+        : route(routeName, reviewing.value.id);
+
+    reviewForm
+        .transform((data) => {
+            if (reviewAllPending.value) {
+                return reviewAction.value === 'setujui'
+                    ? { ujian_id: data.ujian_id }
+                    : { ujian_id: data.ujian_id, catatan_admin: data.catatan_admin };
+            }
+
+            return reviewAction.value === 'setujui'
+                ? { ujian_id: data.ujian_id }
+                : data;
+        })
+        .patch(url, {
+            preserveScroll: true,
+            onSuccess: closeReview,
+        });
 }
 
 async function cancelDirectly(pendaftaran) {
@@ -83,160 +232,150 @@ async function cancelDirectly(pendaftaran) {
     router.patch(route('admin.pendaftaran-ujian.batalkan', pendaftaran.id), {}, { preserveScroll: true });
 }
 
-const columns = computed(() => {
-    const daftarKolom = [
-        {
-            accessorKey: 'pengguna',
-            header: 'Peserta',
-            enableSorting: false,
-            cell: info => {
-                const pengguna = info.row.original.pengguna;
-                const profil = pengguna?.profil_peserta;
-                const jenis = profil?.jenis_peserta;
-                const labelIdentitas = jenisPesertaIdentitasLabel[jenis] || 'Identitas';
-                const children = [
-                    h('p', { class: 'font-semibold text-text-heading' }, pengguna?.name || '-'),
-                    h('p', { class: 'text-label-md text-text-muted' }, pengguna?.email || '-'),
-                ];
+async function bukaHangus(pendaftaran) {
+    if (!await confirm.confirm(`Buka status hangus untuk ${pendaftaran.pengguna?.name || 'peserta ini'}?`)) return;
 
-                if (jenis) {
-                    children.push(h(
-                        'div',
-                        { class: 'mt-1 flex flex-wrap items-center gap-1' },
-                        [
-                            h(BaseBadge, { variant: jenisPesertaVariant[jenis] || 'neutral' }, () => jenisPesertaLabel[jenis] || jenis),
-                            h('span', { class: 'text-label-md text-text-muted' }, `${labelIdentitas}: ${profil?.nomor_identitas || '-'}`),
-                        ],
-                    ));
-                } else {
-                    children.push(h('p', { class: 'text-label-md text-text-muted' }, 'Identitas: -'));
-                }
+    router.patch(
+        route('admin.pendaftaran-ujian.buka-hangus', pendaftaran.id),
+        { catatan_admin: 'Dibuka oleh admin.' },
+        { preserveScroll: true },
+    );
+}
 
-                return h('div', children);
-            },
+const columns = computed(() => [
+    {
+        accessorKey: 'pengguna',
+        header: 'Peserta',
+        enableSorting: false,
+        cell: info => {
+            const pengguna = info.row.original.pengguna;
+
+            return h('div', [
+                h('p', { class: 'font-semibold text-text-heading' }, pengguna?.name || '-'),
+                h('p', { class: 'text-label-md text-text-muted' }, pengguna?.email || '-'),
+            ]);
         },
-    ];
+    },
+    {
+        id: 'identitas',
+        header: 'Identitas',
+        enableSorting: false,
+        cell: info => {
+            const profil = info.row.original.pengguna?.profil_peserta;
+            const jenis = profil?.jenis_peserta;
+            const label = jenisPesertaIdentitasLabel[jenis] || 'Identitas';
 
-    if (props.showExamContext) {
-        daftarKolom.push({
-            id: 'konteks_ujian',
-            header: 'Ujian',
-            enableSorting: false,
-            cell: info => {
-                const slot = info.row.original.slot_ujian;
-                const periode = slot?.periode_ujian;
-                const ujian = periode?.ujian;
-                const programTes = ujian?.program_tes;
-
-                return h('div', [
-                    h('p', { class: 'font-semibold text-text-heading' }, ujian?.judul || '-'),
-                    h('p', { class: 'text-label-md text-text-muted' }, programTes?.nama || '-'),
-                    h(
-                        'p',
-                        { class: 'text-label-md text-text-muted' },
-                        `${periode?.judul || '-'} • ${formatDate(slot?.tanggal)} ${formatTimeRange(slot)}`,
-                    ),
-                ]);
-            },
-        });
-    } else {
-        daftarKolom.push({
-            accessorKey: 'slot_ujian',
-            header: 'Slot',
-            enableSorting: false,
-            cell: info => {
-                const slot = info.row.original.slot_ujian;
-
-                return h('div', [
-                    h('p', { class: 'text-body-md text-text-body' }, formatDate(slot?.tanggal)),
-                    h('p', { class: 'text-label-md text-text-muted' }, formatTimeRange(slot)),
-                ]);
-            },
-        });
-    }
-
-    daftarKolom.push(
-        {
-            accessorKey: 'lokasi_bukti_pembayaran',
-            header: 'Bukti Pembayaran',
-            enableSorting: false,
-            cell: info => {
-                const url = evidenceUrl(info.getValue());
-
-                if (!url) {
-                    return h('span', { class: 'text-label-md text-text-muted' }, 'Tidak diperlukan');
-                }
-
-                return h(
-                    'a',
+            return h(
+                'p',
+                { class: 'text-body-md text-text-body' },
+                `${label}: ${profil?.nomor_identitas || '-'}`,
+            );
+        },
+    },
+    {
+        accessorKey: 'status',
+        header: 'Status',
+        enableSorting: false,
+        cell: info => h(
+            BaseBadge,
+            { variant: statusPendaftaranVariant(info.getValue()) },
+            () => statusPendaftaranLabel(info.getValue()),
+        ),
+    },
+    {
+        id: 'actions',
+        header: 'Aksi',
+        meta: { align: 'center' },
+        cell: info => {
+            const pendaftaran = info.row.original;
+            const actions = [
+                h(
+                    BaseButton,
                     {
-                        href: url,
-                        target: '_blank',
-                        rel: 'noopener',
-                        class: 'inline-flex items-center gap-1 text-label-md font-semibold text-secondary hover:underline',
+                        variant: 'secondary',
+                        iconOnly: true,
+                        title: 'Riwayat ujian',
+                        'aria-label': 'Riwayat ujian peserta',
+                        onClick: () => openRiwayat(pendaftaran),
                     },
-                    ['Lihat file', h(IconExternalLink, { size: 14 })],
-                );
-            },
-        },
-        {
-            accessorKey: 'status',
-            header: 'Status',
-            enableSorting: false,
-            cell: info => {
-                const pendaftaran = info.row.original;
-                const children = [
-                    h(BaseBadge, { variant: statusPendaftaranVariant(info.getValue()) }, () => statusPendaftaranLabel(info.getValue())),
-                ];
+                    () => h(IconHistory, { size: 16 }),
+                ),
+            ];
 
-                if (pendaftaran.catatan_admin) {
-                    children.push(h('p', { class: 'mt-2 max-w-xs text-label-md text-text-muted' }, pendaftaran.catatan_admin));
-                }
-
-                return h('div', children);
-            },
-        },
-        {
-            id: 'actions',
-            header: 'Aksi',
-            meta: { align: 'center' },
-            cell: info => {
-                const pendaftaran = info.row.original;
-
-                if (pendaftaran.status === 'pending') {
-                    return h('div', { class: 'flex flex-wrap items-center justify-center gap-1' }, [
+            if (pendaftaran.status === 'pending') {
+                if (props.showApprovalActions) {
+                    actions.push(
                         h(
                             BaseButton,
-                            { variant: 'success', size: 'xs', onClick: () => openReview(pendaftaran, 'setujui') },
-                            () => [h(IconCheck, { size: 14 }), 'Setujui'],
+                            {
+                                variant: 'success',
+                                iconOnly: true,
+                                title: 'Setujui',
+                                'aria-label': 'Setujui pendaftaran',
+                                onClick: () => openReview(pendaftaran, 'setujui'),
+                            },
+                            () => h(IconCheck, { size: 16 }),
                         ),
                         h(
                             BaseButton,
-                            { variant: 'danger', size: 'xs', onClick: () => openReview(pendaftaran, 'tolak') },
-                            () => [h(IconX, { size: 14 }), 'Tolak'],
+                            {
+                                variant: 'danger',
+                                iconOnly: true,
+                                title: 'Tolak',
+                                'aria-label': 'Tolak pendaftaran',
+                                onClick: () => openReview(pendaftaran, 'tolak'),
+                            },
+                            () => h(IconX, { size: 16 }),
                         ),
-                    ]);
-                }
-
-                if (pendaftaran.status === 'approved') {
-                    return h(
-                        'button',
-                        {
-                            type: 'button',
-                            class: 'text-label-md font-semibold text-error-red hover:underline',
-                            onClick: () => cancelDirectly(pendaftaran),
-                        },
-                        'Batalkan',
                     );
                 }
 
-                return h('span', { class: 'text-label-md text-text-muted' }, '-');
-            },
-        },
-    );
+                actions.push(detailAction(pendaftaran));
+            } else if (pendaftaran.status === 'approved') {
+                actions.push(detailAction(pendaftaran));
 
-    return daftarKolom;
-});
+                if (props.showApprovalActions) {
+                    actions.push(
+                        h(
+                            BaseButton,
+                            {
+                                variant: 'danger',
+                                iconOnly: true,
+                                title: 'Batalkan',
+                                'aria-label': 'Batalkan pendaftaran',
+                                onClick: () => cancelDirectly(pendaftaran),
+                            },
+                            () => h(IconBan, { size: 16 }),
+                        ),
+                    );
+                }
+            } else if (pendaftaran.status === 'expired') {
+                actions.push(detailAction(pendaftaran));
+
+                if (props.showApprovalActions) {
+                    actions.push(
+                        h(
+                            BaseButton,
+                            {
+                                variant: 'secondary',
+                                iconOnly: true,
+                                title: 'Buka status hangus',
+                                'aria-label': 'Buka status hangus',
+                                onClick: () => bukaHangus(pendaftaran),
+                            },
+                            () => h(IconLockOpen, { size: 16 }),
+                        ),
+                    );
+                }
+            } else {
+                actions.push(detailAction(pendaftaran));
+            }
+
+            return h('div', { class: 'flex items-center justify-center gap-1' }, actions);
+        },
+    },
+]);
+
 </script>
 
 <template>
@@ -246,7 +385,7 @@ const columns = computed(() => {
         :columns="columns"
         :page-size="Number(pendaftaranUjian.per_page) || 15"
         :page-size-options="[15, 25, 50, 100]"
-        :filters="tableFilters"
+        :filters="resolvedTableFilters"
         :initial-filters="initialFilters"
         server-side
         :server-total-rows="pendaftaranUjian.total ?? 0"
@@ -254,51 +393,156 @@ const columns = computed(() => {
         searchable
         :search-placeholder="searchPlaceholder"
         :title="title"
-    />
+        :empty-message="emptyMessage"
+    >
+        <template #toolbar-end>
+            <BaseButton
+                v-if="canBulkReview"
+                size="sm"
+                variant="success"
+                @click="openApproveAll"
+            >
+                <IconCheck :size="16" /> Setujui semua
+                <BaseCountBadge :count="pendingTotal" tone="success" />
+            </BaseButton>
+            <BaseButton
+                v-if="canBulkReview"
+                size="sm"
+                variant="danger"
+                @click="openRejectAll"
+            >
+                <IconX :size="16" /> Tolak semua
+                <BaseCountBadge :count="pendingTotal" />
+            </BaseButton>
+        </template>
+    </AppDataTable>
 
     <BaseModal
         :show="showReviewModal"
-        max-width="md"
-        fit-content
+        max-width="2xl"
         aria-labelledby="registration-review-title"
         aria-describedby="registration-review-description"
         @close="closeReview"
     >
         <template #header>
             <BaseModalHeader>
-                <div class="px-6 py-4">
-                    <h2 id="registration-review-title" class="text-title-lg font-semibold text-text-heading">
-                        {{ reviewAction === 'setujui' ? 'Setujui pendaftaran' : 'Tolak pendaftaran' }}
-                    </h2>
-                    <p id="registration-review-description" class="mt-1 text-body-md text-text-muted">
-                        {{ reviewing?.pengguna?.name }}
-                    </p>
+                <div class="flex items-start justify-between gap-4 px-6 py-4">
+                    <div class="min-w-0">
+                        <h2 id="registration-review-title" class="text-title-lg font-semibold text-text-heading">
+                            {{ reviewTitle }}
+                        </h2>
+                        <p id="registration-review-description" class="mt-1 text-body-md text-text-muted">
+                            {{ reviewDescription }}
+                        </p>
+                    </div>
+                    <BaseIconButton
+                        :size="36"
+                        aria-label="Tutup modal konfirmasi"
+                        @click="closeReview"
+                    >
+                        <IconX :size="20" />
+                    </BaseIconButton>
                 </div>
             </BaseModalHeader>
         </template>
 
         <template #default>
-            <form id="registration-review-form" class="px-6 pb-6 pt-5" @submit.prevent="submitReview">
-                <BaseFormGrid>
-                    <div class="sm:col-span-2">
-                        <label class="block text-label-md font-medium text-text-heading">Catatan admin</label>
-                        <textarea v-model="reviewForm.catatan_admin" rows="4" class="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-text-body focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20" placeholder="Opsional"></textarea>
-                        <p v-if="reviewForm.errors.catatan_admin" class="mt-1 text-xs text-error-red">{{ reviewForm.errors.catatan_admin }}</p>
+            <div class="space-y-4 px-6 pb-6 pt-5">
+                <div
+                    v-if="reviewAllPending"
+                    class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+                >
+                    <p class="text-title-md font-semibold text-text-heading">
+                        {{ pendingTotal }} peserta pending
+                    </p>
+                    <p class="mt-1 text-body-md text-text-muted">
+                        {{ reviewAction === 'setujui'
+                            ? 'Semua pendaftaran pending pada ujian ini akan disetujui sekaligus.'
+                            : 'Semua pendaftaran pending pada ujian ini akan ditolak sekaligus.' }}
+                    </p>
+                </div>
+
+                <div
+                    v-else
+                    class="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+                >
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                            <p class="truncate text-title-md font-semibold text-text-heading">
+                                {{ reviewPengguna?.name || '-' }}
+                            </p>
+                            <p class="mt-0.5 truncate text-label-md text-text-muted">
+                                {{ reviewPengguna?.email || '-' }}
+                            </p>
+                        </div>
+                        <BaseBadge :variant="statusPendaftaranVariant('pending')">
+                            Menunggu
+                        </BaseBadge>
                     </div>
-                </BaseFormGrid>
-            </form>
+
+                    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <BaseInfoField
+                            v-if="showExamContext"
+                            label="Ujian"
+                            :value="reviewExam?.judul || '-'"
+                        />
+                        <BaseInfoField
+                            label="Tanggal Ujian"
+                            :value="formatDate(reviewSlot?.tanggal)"
+                        />
+                        <BaseInfoField
+                            label="Waktu"
+                            :value="formatTimeRange(reviewSlot)"
+                        />
+                    </div>
+                </div>
+
+                <div v-if="reviewAction === 'tolak'" class="space-y-1.5">
+                    <label class="block text-label-md font-medium text-text-heading">
+                        Catatan admin
+                    </label>
+                    <RichTextEditor
+                        v-model="reviewForm.catatan_admin"
+                        placeholder="Alasan penolakan..."
+                        min-height="160px"
+                    />
+                    <p v-if="reviewForm.errors.catatan_admin" class="text-xs text-error-red">
+                        {{ reviewForm.errors.catatan_admin }}
+                    </p>
+                </div>
+            </div>
         </template>
 
         <template #footer>
             <BaseModalFooter>
-                <div class="px-6 pb-6">
-                    <BaseFormActions
-                        form="registration-review-form"
-                        :processing="reviewForm.processing"
-                        @cancel="closeReview"
-                    />
+                <div class="flex flex-wrap items-center justify-end gap-2 px-6 py-3">
+                    <BaseButton variant="secondary" size="sm" type="button" @click="closeReview">
+                        Batal
+                    </BaseButton>
+                    <BaseButton
+                        :variant="reviewAction === 'setujui' ? 'success' : 'danger'"
+                        size="sm"
+                        type="button"
+                        :disabled="reviewForm.processing"
+                        @click="submitReview"
+                    >
+                        {{ reviewForm.processing ? 'Memproses...' : reviewSubmitLabel }}
+                    </BaseButton>
                 </div>
             </BaseModalFooter>
         </template>
     </BaseModal>
+
+    <DetailPesertaPendaftaranModal
+        :show="showDetailModal"
+        :pendaftaran="detailPendaftaran"
+        :show-exam-context="showExamContext"
+        @close="closeDetail"
+    />
+
+    <RiwayatUjianPesertaModal
+        :show="showRiwayatModal"
+        :pengguna="riwayatPengguna"
+        @close="closeRiwayat"
+    />
 </template>

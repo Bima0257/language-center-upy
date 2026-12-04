@@ -130,6 +130,13 @@ function openDetail(bank) {
     showDetailModal.value = true;
 }
 
+function kelolaSoal(bank) {
+    router.get(route('pustaka-soal.daftar'), {
+        bank_soal_id: bank.id,
+        program_tes_id: bank.program_tes_id,
+    });
+}
+
 function closeDetail() {
     showDetailModal.value = false;
 }
@@ -178,7 +185,7 @@ function closeModal() {
 }
 
 async function destroy(bank) {
-    if (!await confirm.confirm(`Hapus bank soal "${bank.nama}"? Semua soal di dalamnya akan terhapus.`)) return;
+    if (!await confirm.confirm(`Hapus bank soal "${bank.nama}"? Bank hanya dapat dihapus jika tidak memiliki soal, part soal, materi, dan tidak dipakai ujian.`)) return;
     router.delete(route('pustaka-soal.bank-soal.hapus', bank.id), { preserveScroll: true });
 }
 </script>
@@ -206,6 +213,7 @@ async function destroy(bank) {
                 :columns="kolom"
                 @create="openCreate"
                 @detail="openDetail"
+                @kelola-soal="kelolaSoal"
                 @edit="startEdit"
                 @delete="destroy"
             />

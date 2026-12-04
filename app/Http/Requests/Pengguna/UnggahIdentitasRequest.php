@@ -5,8 +5,10 @@ namespace App\Http\Requests\Pengguna;
 use App\Enums\JenisPeserta;
 use App\Models\Pengguna;
 use App\Models\ProfilPeserta;
+use App\Models\ProgramStudi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UnggahIdentitasRequest extends FormRequest
 {
@@ -22,8 +24,9 @@ class UnggahIdentitasRequest extends FormRequest
     {
         $jenisPeserta = $this->jenisPeserta();
         $profil = $this->profilSaatIni();
-        $memerlukanAkademik = in_array($jenisPeserta, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true);
-        $memerlukanTahun = $jenisPeserta === JenisPeserta::MAHASISWA;
+        $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
+        $memerlukanTahun = $jenisPeserta->memerlukanTahun();
+        $identitasTerkunci = $profil?->identitas_terkunci_pada !== null;
 
         return [
             'jenis_peserta' => [
@@ -31,13 +34,13 @@ class UnggahIdentitasRequest extends FormRequest
                 Rule::enum(JenisPeserta::class),
             ],
             'nomor_identitas' => [
-                'required',
+                $identitasTerkunci ? 'nullable' : 'required',
                 'string',
                 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
             ],
             'institusi' => [
-                Rule::requiredIf($jenisPeserta === JenisPeserta::UMUM),
+                Rule::requiredIf($jenisPeserta->memerlukanInstitusi()),
                 'nullable',
                 'string',
                 'max:150',
@@ -46,13 +49,13 @@ class UnggahIdentitasRequest extends FormRequest
                 Rule::requiredIf($memerlukanAkademik),
                 'nullable',
                 'uuid',
-                'exists:fakultas,id',
+                Rule::exists('fakultas', 'id')->where('aktif', true),
             ],
             'program_studi_id' => [
                 Rule::requiredIf($memerlukanAkademik),
                 'nullable',
                 'uuid',
-                'exists:program_studi,id',
+                Rule::exists('program_studi', 'id')->where('aktif', true),
             ],
             'tahun_mulai' => [
                 Rule::requiredIf($memerlukanTahun),
@@ -61,21 +64,38 @@ class UnggahIdentitasRequest extends FormRequest
                 'min:2000',
                 'max:'.(date('Y') + 1),
             ],
-            'foto_identitas' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.max_kb'),
-                'dimensions:max_width=12000,max_height=12000',
-            ],
-            'foto' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.max_kb'),
-                'dimensions:max_width=12000,max_height=12000',
-            ],
         ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $fakultasId = $this->input('fakultas_id');
+            $programStudiId = $this->input('program_studi_id');
+
+            if (! filled($fakultasId) || ! filled($programStudiId)) {
+                return;
+            }
+
+            $programStudiCocok = ProgramStudi::query()
+                ->whereKey($programStudiId)
+                ->where('fakultas_id', $fakultasId)
+                ->exists();
+
+            if (! $programStudiCocok) {
+                $validator->errors()->add(
+                    'program_studi_id',
+                    'Program studi tidak sesuai dengan fakultas yang dipilih.',
+                );
+            }
+        }];
     }
 
     private function profilSaatIni(): ?ProfilPeserta

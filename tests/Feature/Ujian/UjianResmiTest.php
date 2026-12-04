@@ -76,8 +76,10 @@ class UjianResmiTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periode->id,
             'nama' => 'Pendaftaran '.$ujian->judul,
-            'dibuka_pada' => now()->subDay(),
-            'ditutup_pada' => now()->addDays(2),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDays(2)->toDateString(),
+            'jam_ditutup' => now()->addDays(2)->format('H:i:s'),
             'aktif' => $pendaftaranAktif,
         ]);
 

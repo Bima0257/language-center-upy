@@ -113,11 +113,9 @@ const columns = [
     >
         <BaseCard padding="p-5" class="mb-6">
             <div class="flex items-start gap-3">
-                <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pastel-blue text-text-pastel"
-                >
+                <BaseIconBadge :size="40">
                     <IconInfoCircle :size="20" />
-                </span>
+                </BaseIconBadge>
                 <div class="min-w-0">
                     <p class="text-title-lg font-semibold text-text-heading">
                         Mode Demo

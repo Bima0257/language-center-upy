@@ -22,6 +22,16 @@ export const jenisPesertaVariant = {
     umum: 'pastel-purple',
 };
 
+export const jenisPesertaFields = {
+    mahasiswa: ['nomor_identitas', 'fakultas_id', 'program_studi_id', 'tahun_mulai'],
+    dosen: ['nomor_identitas', 'fakultas_id', 'program_studi_id'],
+    umum: ['nomor_identitas', 'institusi'],
+};
+
+export function fieldIdentitasPeserta(value) {
+    return jenisPesertaFields[value] || [];
+}
+
 export function labelJenisPeserta(value) {
     return jenisPesertaLabel[value] || value || '-';
 }

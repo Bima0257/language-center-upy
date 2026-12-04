@@ -5,15 +5,15 @@ import UploadProgressBar from "@/Components/Shared/UploadProgressBar.vue";
 import EmptyState from "@/Components/Shared/EmptyState.vue";
 import Pagination from "@/Components/Shared/Pagination.vue";
 import UserGuide from "@/Components/Shared/UserGuide.vue";
-import SectionFormModal from "@/Components/Ujian/SectionFormModal.vue";
-import PartSoalFormModal from "@/Pages/Admin/DataInduk/PartSoal/Components/PartSoalFormModal.vue";
 import KelompokSoalPustaka from "@/Pages/BankSoal/PustakaSoal/Components/KelompokSoalPustaka.vue";
 import EditMateriSoalModal from "@/Pages/BankSoal/PustakaSoal/Components/EditMateriSoalModal.vue";
+import EditSoalModal from "@/Pages/BankSoal/PustakaSoal/Components/EditSoalModal.vue";
 import TambahSoalMateriModal from "@/Pages/BankSoal/PustakaSoal/Components/TambahSoalMateriModal.vue";
+import KunciJawabanModal from "@/Pages/BankSoal/PustakaSoal/Components/KunciJawabanModal.vue";
 import RingkasanProgramTesPustaka from "@/Pages/BankSoal/PustakaSoal/Components/RingkasanProgramTesPustaka.vue";
 import RingkasanBankSoalPustaka from "@/Pages/BankSoal/PustakaSoal/Components/RingkasanBankSoalPustaka.vue";
-import { IconBook, IconEdit, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-vue";
-import { ref, computed } from "vue";
+import { IconBook, IconKey, IconSearch, IconTrash, IconX } from "@tabler/icons-vue";
+import { ref, computed, watch } from "vue";
 import { useConfirm } from "@/Composables/useConfirm";
 import { useUploadProgress } from "@/Composables/useUploadProgress";
 
@@ -49,6 +49,7 @@ const partSoalPertama = props.partSoal.find(
 );
 const partSoalTerpilihId = ref(props.filter.part_soal_id || partSoalPertama?.id || "");
 const search = ref("");
+const soalTerpilih = ref([]);
 
 const createParams = computed(() => {
     const p = {};
@@ -107,12 +108,15 @@ function bankSoalUrl(bankSoalId) {
 }
 
 const backToBankSoalUrl = computed(() => programTesTerpilihId.value
-    ? programTesUrl(programTesTerpilihId.value)
-    : route('pustaka-soal.daftar'));
+    ? route('pustaka-soal.bank-soal.program-tes', programTesTerpilihId.value)
+    : route('pustaka-soal.bank-soal.daftar'));
 
 const pageBackUrl = computed(() => {
     if (bankSoalTerpilihId.value) return backToBankSoalUrl.value;
-    if (programTesTerpilihId.value) return route('pustaka-soal.daftar');
+    if (programTesTerpilihId.value) {
+        return route('pustaka-soal.bank-soal.program-tes', programTesTerpilihId.value);
+    }
+
     return null;
 });
 
@@ -147,40 +151,9 @@ const tabsPartSoal = computed(() => partSoalUntukSection.value.map((part) => ({
     label: partTabLabel(part),
 })));
 
-const canManageSection = computed(() =>
-    [
-        'admin.data-induk.section.simpan',
-        'admin.data-induk.section.perbarui',
-        'admin.data-induk.part-soal.simpan',
-        'admin.data-induk.part-soal.perbarui',
-    ].some(permission => (page.props.auth?.permissions || []).includes(permission))
-    && !bankIsLocked.value,
+const canViewKunciJawaban = computed(() =>
+    (page.props.auth?.permissions || []).includes("pustaka-soal.kunci-jawaban"),
 );
-const canManagePartSoal = canManageSection;
-
-const sectionTerpilihData = computed(() => props.opsiSection.find(
-    (section) => String(section.value) === String(sectionTerpilih.value),
-) || null);
-
-const sectionActions = computed(() => [
-    { value: "edit", label: "Ubah section", icon: IconEdit },
-    { value: "delete", label: "Hapus section", icon: IconTrash, variant: "danger" },
-]);
-
-const partSoalTerpilihData = computed(() => partSoalUntukSection.value.find(
-    (part) => String(part.id) === String(partSoalTerpilihId.value),
-) || null);
-
-const partSoalActions = computed(() => [
-    { value: "edit", label: "Ubah part soal", icon: IconEdit },
-    { value: "delete", label: "Hapus part soal", icon: IconTrash, variant: "danger" },
-]);
-
-const programTesSection = computed(() => {
-    const programTesId = bankSoalTerpilih.value?.program_tes_id || programTesTerpilihId.value;
-
-    return props.programTes.filter((programTes) => String(programTes.id) === String(programTesId));
-});
 
 const canCreateSoal = computed(() => Boolean(
     !bankIsLocked.value &&
@@ -201,223 +174,31 @@ function onPartSoalChange(value) {
     applyFilters();
 }
 
-function policyForSection(sectionId) {
-    return props.kebijakanMateriSoal.find((policy) =>
-        String(policy.section_id) === String(sectionId),
-    ) || null;
-}
-
-function openCreateSection() {
-    if (bankIsLocked.value) return;
-
-    creatingSection.value = true;
-    sectionYangDiedit.value = null;
-    sectionForm.clearErrors();
-    sectionForm.reset();
-    sectionForm.bank_soal_konteks_id = bankSoalTerpilihId.value;
-    sectionForm.program_tes_id = bankSoalTerpilih.value?.program_tes_id || programTesTerpilihId.value;
-    showSectionModal.value = true;
-}
-
-function openEditSection() {
-    if (bankIsLocked.value) return;
-
-    const section = sectionTerpilihData.value;
-    if (!section) return;
-
-    creatingSection.value = false;
-    sectionYangDiedit.value = section;
-    editSectionForm.clearErrors();
-    editSectionForm.reset();
-    editSectionForm.bank_soal_konteks_id = bankSoalTerpilihId.value;
-    editSectionForm.program_tes_id = bankSoalTerpilih.value?.program_tes_id || programTesTerpilihId.value;
-    editSectionForm.kode = section.kode || "";
-    editSectionForm.nama = section.label || "";
-    editSectionForm.deskripsi = section.deskripsi || "";
-    editSectionForm.aktif = section.aktif !== false;
-
-    const policy = policyForSection(section.value);
-    editSectionForm.ketentuan_materi = policy?.ketentuan_materi || "";
-    editSectionForm.aturan_media = {
-        text: policy?.aturan_media?.text || "",
-        audio: policy?.aturan_media?.audio || "",
-        image: policy?.aturan_media?.image || "",
-    };
-    showSectionModal.value = true;
-}
-
-function closeSectionModal() {
-    showSectionModal.value = false;
-}
-
-function syncSectionSelection(pageResponse) {
-    const nextSectionId = pageResponse.props.filter?.section
-        || pageResponse.props.opsiSection?.[0]?.value
-        || "";
-
-    sectionTerpilih.value = String(nextSectionId);
-    partSoalTerpilihId.value = String(pageResponse.props.partSoal?.find((part) =>
-        String(part.bank_soal_id) === String(bankSoalTerpilihId.value) &&
-        String(part.section_id) === String(nextSectionId),
-    )?.id || "");
-}
-
-function saveSection() {
-    if (bankIsLocked.value) return;
-
-    sectionForm.post(route("admin.data-induk.section.simpan"), {
-        preserveScroll: true,
-        onSuccess: (pageResponse) => {
-            closeSectionModal();
-            syncSectionSelection(pageResponse);
-        },
-    });
-}
-
-function updateSection() {
-    if (!sectionYangDiedit.value || bankIsLocked.value) return;
-
-    editSectionForm.put(route(
-        "admin.data-induk.section.perbarui",
-        sectionYangDiedit.value.value,
-    ), {
-        preserveScroll: true,
-        onSuccess: (pageResponse) => {
-            closeSectionModal();
-            syncSectionSelection(pageResponse);
-        },
-    });
-}
-
-async function deleteSection() {
-    if (bankIsLocked.value) return;
-
-    const section = sectionTerpilihData.value;
-    if (!section) return;
-
-    if (!(await confirm.confirm(`Hapus section "${section.label}"?`))) return;
-
-    router.delete(route("admin.data-induk.section.hapus", section.value), {
-        data: { bank_soal_konteks_id: bankSoalTerpilihId.value },
-        preserveScroll: true,
-        onSuccess: syncSectionSelection,
-    });
-}
-
-function handleSectionAction(action) {
-    if (action === "edit") {
-        openEditSection();
-        return;
-    }
-
-    if (action === "delete") {
-        deleteSection();
-    }
-}
-
-function openCreatePartSoal() {
-    if (bankIsLocked.value) return;
-
-    creatingPartSoal.value = true;
-    partSoalYangDiedit.value = null;
-    partSoalForm.clearErrors();
-    partSoalForm.reset();
-    partSoalForm.bank_soal_konteks_id = bankSoalTerpilihId.value;
-    partSoalForm.bank_soal_id = bankSoalTerpilihId.value;
-    partSoalForm.section_id = sectionTerpilih.value;
-    showPartSoalModal.value = true;
-}
-
-function openEditPartSoal() {
-    if (bankIsLocked.value) return;
-
-    const partSoal = partSoalTerpilihData.value;
-    if (!partSoal) return;
-
-    creatingPartSoal.value = false;
-    partSoalYangDiedit.value = partSoal;
-    editPartSoalForm.clearErrors();
-    editPartSoalForm.reset();
-    editPartSoalForm.bank_soal_konteks_id = bankSoalTerpilihId.value;
-    editPartSoalForm.bank_soal_id = String(partSoal.bank_soal_id);
-    editPartSoalForm.section_id = String(partSoal.section_id);
-    editPartSoalForm.nama = partSoal.nama;
-    editPartSoalForm.petunjuk = partSoal.petunjuk || "";
-    editPartSoalForm.aktif = partSoal.aktif !== false;
-    showPartSoalModal.value = true;
-}
-
-function closePartSoalModal() {
-    showPartSoalModal.value = false;
-}
-
-function syncPartSoalSelection(pageResponse) {
-    const nextPartId = pageResponse.props.filter?.part_soal_id
-        || pageResponse.props.partSoal?.find((part) =>
-            String(part.bank_soal_id) === String(bankSoalTerpilihId.value) &&
-            String(part.section_id) === String(sectionTerpilih.value),
-        )?.id
-        || "";
-
-    partSoalTerpilihId.value = String(nextPartId);
-}
-
-function savePartSoal() {
-    if (bankIsLocked.value) return;
-
-    partSoalForm.post(route("admin.data-induk.part-soal.simpan"), {
-        preserveScroll: true,
-        onSuccess: (pageResponse) => {
-            closePartSoalModal();
-            syncPartSoalSelection(pageResponse);
-        },
-    });
-}
-
-function updatePartSoal() {
-    if (!partSoalYangDiedit.value || bankIsLocked.value) return;
-
-    editPartSoalForm.put(route(
-        "admin.data-induk.part-soal.perbarui",
-        partSoalYangDiedit.value.id,
-    ), {
-        preserveScroll: true,
-        onSuccess: (pageResponse) => {
-            closePartSoalModal();
-            syncPartSoalSelection(pageResponse);
-        },
-    });
-}
-
-async function deletePartSoal() {
-    if (bankIsLocked.value) return;
-
-    const partSoal = partSoalTerpilihData.value;
-    if (!partSoal) return;
-
-    if (!(await confirm.confirm(`Hapus part soal "${partSoal.nama}"?`))) return;
-
-    router.delete(route("admin.data-induk.part-soal.hapus", partSoal.id), {
-        data: { bank_soal_konteks_id: bankSoalTerpilihId.value },
-        preserveScroll: true,
-        onSuccess: syncPartSoalSelection,
-    });
-}
-
-function handlePartSoalAction(action) {
-    if (action === "edit") {
-        openEditPartSoal();
-        return;
-    }
-
-    if (action === "delete") {
-        deletePartSoal();
-    }
-}
-
 const expandedPassages = ref({});
 const editingPassageId = ref(null);
 const addingPassageId = ref(null);
+const editingSoalId = ref(null);
+
+const editingSoal = computed(() => {
+    if (!editingSoalId.value) return null;
+
+    return props.soal.data.find(
+        (question) => String(question.id) === String(editingSoalId.value),
+    ) || null;
+});
+
+const editSoalForm = useForm({
+    bank_soal_id: "",
+    section_id: "",
+    part_soal_id: "",
+    materi_soal_id: null,
+    teks_soal: "",
+    pilihan_a: "",
+    pilihan_b: "",
+    pilihan_c: "",
+    pilihan_d: "",
+    kunci_jawaban: "",
+});
 
 const editingMateriSoal = computed(() => {
     if (!editingPassageId.value) return null;
@@ -447,59 +228,6 @@ const quickQuestionForm = useForm({
     kunci_jawaban: "",
 });
 
-const sectionForm = useForm({
-    bank_soal_konteks_id: "",
-    program_tes_id: "",
-    kode: "",
-    nama: "",
-    deskripsi: "",
-    aktif: true,
-    ketentuan_materi: "",
-    aturan_media: { text: "", audio: "", image: "" },
-});
-
-const editSectionForm = useForm({
-    bank_soal_konteks_id: "",
-    program_tes_id: "",
-    kode: "",
-    nama: "",
-    deskripsi: "",
-    aktif: true,
-    ketentuan_materi: "",
-    aturan_media: { text: "", audio: "", image: "" },
-});
-
-const partSoalForm = useForm({
-    bank_soal_konteks_id: "",
-    bank_soal_id: "",
-    section_id: "",
-    nama: "",
-    petunjuk: "",
-    aktif: true,
-});
-
-const editPartSoalForm = useForm({
-    bank_soal_konteks_id: "",
-    bank_soal_id: "",
-    section_id: "",
-    nama: "",
-    petunjuk: "",
-    aktif: true,
-});
-
-const showSectionModal = ref(false);
-const creatingSection = ref(false);
-const sectionYangDiedit = ref(null);
-const modalSectionForm = computed(() => creatingSection.value
-    ? sectionForm
-    : editSectionForm);
-const showPartSoalModal = ref(false);
-const creatingPartSoal = ref(false);
-const partSoalYangDiedit = ref(null);
-const modalPartSoalForm = computed(() => creatingPartSoal.value
-    ? partSoalForm
-    : editPartSoalForm);
-
 const optionKeys = ["A", "B", "C", "D"];
 
 function materialForSection(bankId, sectionId) {
@@ -522,6 +250,12 @@ const editingMateriPolicy = computed(() => policyForBankAndSection(
 
 function namaSectionDariId(sectionId) {
     return props.opsiSection.find(s => String(s.value) === String(sectionId))?.label || '';
+}
+
+function stripHtml(html) {
+    const div = document.createElement("div");
+    div.innerHTML = html || "";
+    return div.textContent || "";
 }
 
 const quickIsAudio = computed(
@@ -575,11 +309,51 @@ function savePassage() {
     });
 }
 
+function startEditSoal(question) {
+    if (bankIsLocked.value) return;
+
+    editingSoalId.value = question.id;
+    editSoalForm.clearErrors();
+    editSoalForm.reset();
+    editSoalForm.bank_soal_id = question.bank_soal_id || "";
+    editSoalForm.section_id = question.section_id || "";
+    editSoalForm.part_soal_id = question.part_soal_id || "";
+    editSoalForm.materi_soal_id = question.materi_soal_id || null;
+    editSoalForm.teks_soal = question.teks_soal || "";
+    editSoalForm.pilihan_a = question.pilihan_a || "";
+    editSoalForm.pilihan_b = question.pilihan_b || "";
+    editSoalForm.pilihan_c = question.pilihan_c || "";
+    editSoalForm.pilihan_d = question.pilihan_d || "";
+    editSoalForm.kunci_jawaban = question.kunci_jawaban || "";
+}
+
+function cancelEditSoal() {
+    editingSoalId.value = null;
+    editSoalForm.reset();
+}
+
+function saveEditSoal() {
+    if (!editingSoal.value || bankIsLocked.value) return;
+
+    editSoalForm.put(route("pustaka-soal.perbarui", editingSoal.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingSoalId.value = null;
+            editSoalForm.reset();
+            router.reload({
+                only: ["soal"],
+                preserveState: true,
+                preserveScroll: true,
+            });
+        },
+    });
+}
+
 async function removePassageMedia(materiSoal, jenisMedia) {
     if (bankIsLocked.value) return;
 
     const label = jenisMedia === 'audio' ? 'audio' : 'gambar';
-    if (!(await confirm.confirm(`Hapus ${label} dari materi soal "${materiSoal.judul}"?`))) return;
+    if (!(await confirm.confirm(`Hapus ${label} dari materi soal "${stripHtml(materiSoal.judul)}"?`))) return;
 
     router.delete(route('pustaka-soal.materi-soal.media.hapus', [materiSoal.id, jenisMedia]), {
         preserveScroll: true,
@@ -646,7 +420,7 @@ async function deletePassage(materiSoal) {
 
     if (
         !(await confirm.confirm(
-            `Hapus materi soal "${materiSoal.judul}"?`,
+            `Hapus materi soal "${stripHtml(materiSoal.judul)}"?`,
         ))
     )
         return;
@@ -664,13 +438,18 @@ const soalTampil = computed(() => {
     if (!kataKunciPencarian.value) return daftarSoal;
 
     return daftarSoal.filter((question) =>
-        [question.teks_soal, question.materi_soal?.judul]
+        [question.teks_soal, stripHtml(question.materi_soal?.judul)]
             .filter(Boolean)
             .some((teks) => String(teks).toLowerCase().includes(kataKunciPencarian.value)),
     );
 });
 
 const sedangMencari = computed(() => kataKunciPencarian.value !== "");
+
+const semuaSoalTampilTerpilih = computed(() => (
+    soalTampil.value.length > 0
+    && soalTampil.value.every((question) => soalTerpilih.value.includes(question.id))
+));
 
 const kelompokSoalPerSection = computed(() => {
     const sectionMap = new Map();
@@ -744,6 +523,54 @@ async function deleteQuestion(id, text) {
     });
 }
 
+function toggleSoalTerpilih(id) {
+    if (bankIsLocked.value) return;
+
+    if (soalTerpilih.value.includes(id)) {
+        soalTerpilih.value = soalTerpilih.value.filter((soalId) => soalId !== id);
+        return;
+    }
+
+    soalTerpilih.value = [...soalTerpilih.value, id];
+}
+
+function bersihkanPilihanSoal() {
+    soalTerpilih.value = [];
+}
+
+function togglePilihSemuaSoal() {
+    if (bankIsLocked.value) return;
+
+    if (semuaSoalTampilTerpilih.value) {
+        bersihkanPilihanSoal();
+        return;
+    }
+
+    soalTerpilih.value = soalTampil.value
+        .filter((question) => !Number(question.part_ujian_count || 0))
+        .map((question) => question.id);
+}
+
+async function hapusSoalTerpilih() {
+    if (bankIsLocked.value || soalTerpilih.value.length === 0) return;
+
+    if (!(await confirm.confirm(`Hapus ${soalTerpilih.value.length} soal terpilih?`))) {
+        return;
+    }
+
+    router.delete(route("pustaka-soal.hapus-massal"), {
+        data: {
+            bank_soal_id: bankSoalTerpilihId.value,
+            soal_ids: soalTerpilih.value,
+        },
+        preserveScroll: true,
+        onSuccess: bersihkanPilihanSoal,
+    });
+}
+
+watch(() => props.soal, bersihkanPilihanSoal);
+watch(search, bersihkanPilihanSoal);
+
 </script>
 
 <template>
@@ -767,6 +594,19 @@ async function deleteQuestion(id, text) {
             />
         </template>
 
+        <template #header-actions>
+            <BaseButton
+                v-if="bankSoalTerpilihId && canViewKunciJawaban"
+                type="button"
+                variant="secondary"
+                size="sm"
+                @click="showKunciJawaban = true"
+            >
+                <IconKey :size="16" />
+                Kunci Jawaban
+            </BaseButton>
+        </template>
+
         <template v-if="!bankSoalTerpilihId">
             <RingkasanProgramTesPustaka
                 v-if="!programTesTerpilihId"
@@ -783,55 +623,18 @@ async function deleteQuestion(id, text) {
         <template v-else>
             <div class="relative mb-6">
                 <div
-                    v-if="tabsSection.length || canManageSection"
+                    v-if="tabsSection.length"
                     class="flex min-w-0 items-end gap-1"
                 >
-                    <div v-if="tabsSection.length" class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1">
                         <BaseTabsChrome
                             :model-value="sectionTerpilih"
                             :items="tabsSection"
-                            :active-action="canManageSection && sectionTerpilihData !== null"
                             aria-label="Filter section soal"
                             class="relative z-10 -mb-px px-5"
                             @update:model-value="onSectionChange"
-                        >
-                            <template #active-action>
-                                <BaseActionMenu
-                                    :items="sectionActions"
-                                    icon-only
-                                    teleport-menu
-                                    compact
-                                    class="-ml-1"
-                                    aria-label="Aksi section aktif"
-                                    @select="handleSectionAction"
-                                />
-                            </template>
-                            <template #after>
-                                <button
-                                    v-if="canManageSection"
-                                    type="button"
-                                    class="mb-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-container-low hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 font-semibold"
-                                    aria-label="Tambah section"
-                                    title="Tambah section"
-                                    @click="openCreateSection"
-                                >
-                                    <IconPlus :size="19" />
-                                </button>
-                            </template>
-                        </BaseTabsChrome>
+                        />
                     </div>
-
-                    <button
-                        v-else-if="canManageSection"
-                        type="button"
-                        class="mb-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-container-low hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 font-semibold"
-                        aria-label="Tambah section"
-                        title="Tambah section"
-                        @click="openCreateSection"
-                    >
-                        <IconPlus :size="19" />
-                    </button>
-
                 </div>
 
                 <BaseCard :padding="false" class="border-t-0! overflow-hidden">
@@ -840,44 +643,11 @@ async function deleteQuestion(id, text) {
                             <BaseTabs
                                 :model-value="partSoalTerpilihId"
                                 :items="tabsPartSoal"
-                                :active-action="canManagePartSoal && partSoalTerpilihData !== null"
                                 aria-label="Filter part soal"
                                 class="min-w-0 max-w-full"
                                 @update:model-value="onPartSoalChange"
-                            >
-                                <template #active-action>
-                                    <BaseActionMenu
-                                        :items="partSoalActions"
-                                        icon-only
-                                        teleport-menu
-                                        compact
-                                        class="-ml-1 [&>button]:!text-on-primary"
-                                        aria-label="Aksi part soal aktif"
-                                        @select="handlePartSoalAction"
-                                    />
-                                </template>
-                            </BaseTabs>
-                            <button
-                                v-if="canManagePartSoal"
-                                type="button"
-                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-container-low hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 font-semibold"
-                                aria-label="Tambah part soal"
-                                title="Tambah part soal"
-                                @click="openCreatePartSoal"
-                            >
-                                <IconPlus :size="19" />
-                            </button>
+                            />
                         </div>
-                        <button
-                            v-else-if="canManagePartSoal"
-                            type="button"
-                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-container-low hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 font-semibold"
-                            aria-label="Tambah part soal"
-                            title="Tambah part soal"
-                            @click="openCreatePartSoal"
-                        >
-                            <IconPlus :size="19" />
-                        </button>
 
                         <div class="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                             <div class="relative w-full sm:w-64">
@@ -895,18 +665,55 @@ async function deleteQuestion(id, text) {
                                 <button
                                     v-if="search"
                                     type="button"
-                                    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted transition-colors hover:text-text-heading font-semibold"
+                                    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted transition-colors hover:bg-surface-container-low hover:text-text-heading font-semibold"
                                     aria-label="Hapus pencarian"
                                     @click="search = ''"
                                 >
                                     <IconX :size="14" />
                                 </button>
                             </div>
+                            <BaseButton
+                                v-if="!bankIsLocked && soalTampil.length"
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                @click="togglePilihSemuaSoal"
+                            >
+                                {{ semuaSoalTampilTerpilih ? 'Batal pilih' : 'Pilih semua di halaman' }}
+                            </BaseButton>
                             <BaseTambahData
                                 :href="canCreateSoal ? route('pustaka-soal.tambah', createParams) : null"
                                 :disabled="!canCreateSoal"
                                 label="Tambah Soal Baru"
                             />
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="soalTerpilih.length"
+                        class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/30 bg-error-container/20 px-5 py-2.5"
+                    >
+                        <span class="text-label-md font-medium text-text-heading">
+                            {{ soalTerpilih.length }} soal dipilih
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <BaseButton
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                @click="bersihkanPilihanSoal"
+                            >
+                                Batal
+                            </BaseButton>
+                            <BaseButton
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                @click="hapusSoalTerpilih"
+                            >
+                                <IconTrash :size="16" />
+                                Hapus terpilih
+                            </BaseButton>
                         </div>
                     </div>
 
@@ -932,14 +739,23 @@ async function deleteQuestion(id, text) {
                         :materi-soal-type-label-fn="materiSoalTypeLabel"
                         :is-materi-soal-expanded-fn="isPassageExpanded"
                         :bank-locked="bankIsLocked"
+                        :selected-soal-ids="soalTerpilih"
                         attached
                         @start-edit="startEditPassage"
                         @add-soal="openQuickAdd"
+                        @soal-edit="startEditSoal"
                         @soal-delete="deleteQuestion"
+                        @toggle-soal-select="toggleSoalTerpilih"
                         @delete-materi-soal="deletePassage"
                     />
                 </BaseCard>
             </div>
+
+            <KunciJawabanModal
+                :show="showKunciJawaban"
+                :bank-soal="bankSoalTerpilih"
+                @close="showKunciJawaban = false"
+            />
 
             <TambahSoalMateriModal
                 v-if="addingPassageId && !bankIsLocked"
@@ -962,27 +778,14 @@ async function deleteQuestion(id, text) {
                 @remove-media="(jenisMedia) => removePassageMedia(editingMateriSoal, jenisMedia)"
             />
 
-            <SectionFormModal
-                :show="showSectionModal && !bankIsLocked"
-                :creating="creatingSection"
-                :form="modalSectionForm"
-                :program-tes="programTesSection"
-                lock-program-tes
-                @close="closeSectionModal"
-                @submit="creatingSection ? saveSection() : updateSection()"
-            />
-
-            <PartSoalFormModal
-                :show="showPartSoalModal && !bankIsLocked"
-                :creating="creatingPartSoal"
-                :form="modalPartSoalForm"
-                :bank-soal="bankSoal"
-                :opsi-section="opsiSection"
-                :bank-filter="bankSoalTerpilihId"
-                lock-bank-soal
-                lock-section
-                @close="closePartSoalModal"
-                @submit="creatingPartSoal ? savePartSoal() : updatePartSoal()"
+            <EditSoalModal
+                v-if="editingSoal && !bankIsLocked"
+                :show="Boolean(editingSoal) && !bankIsLocked"
+                :soal="editingSoal"
+                :form="editSoalForm"
+                :kebijakan-materi-soal="kebijakanMateriSoal"
+                @close="cancelEditSoal"
+                @submit="saveEditSoal"
             />
 
             <Pagination

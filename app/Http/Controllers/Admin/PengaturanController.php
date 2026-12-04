@@ -6,22 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PengaturanController extends Controller
 {
     private const DEFAULTS = [
-        'general' => [
-            'app_name' => 'UPY Language Test',
-            'app_tagline' => 'Platform Tes Bahasa',
-        ],
-        'exam' => [
-            'default_max_strikes' => '3',
-            'default_duration_minutes' => '160',
-        ],
         'certificate' => [
             'certificate_validity_days' => '365',
+            'certificate_number_format' => '{nomor}/{program}-S1/PB.UPY/{bulan_romawi}/{tahun}',
         ],
     ];
 
@@ -29,10 +24,25 @@ class PengaturanController extends Controller
     {
         $this->pastikanBawaan();
 
-        $pengaturan = Pengaturan::orderBy('kelompok')->orderBy('kunci')->get()->groupBy('kelompok');
+        $pengaturan = Pengaturan::query()
+            ->whereIn('kelompok', array_keys(self::DEFAULTS))
+            ->orderBy('kelompok')
+            ->orderBy('kunci')
+            ->get()
+            ->groupBy('kelompok');
+
+        $settings = $pengaturan
+            ->map(fn (Collection $items): array => $items
+                ->map(fn (Pengaturan $item): array => [
+                    'key' => $item->kunci,
+                    'value' => $item->nilai,
+                ])
+                ->values()
+                ->all())
+            ->all();
 
         return Inertia::render('Admin/Pengaturan/index', [
-            'pengaturan' => $pengaturan,
+            'settings' => $settings,
             'groups' => array_keys(self::DEFAULTS),
         ]);
     }
@@ -45,9 +55,54 @@ class PengaturanController extends Controller
             'nilai.*.nilai' => 'nullable|string',
         ]);
 
+        $nilai = collect($validated['nilai'])->keyBy('kunci');
+
+        if ($nilai->has('certificate_validity_days')) {
+            $hari = (string) ($nilai->get('certificate_validity_days')['nilai'] ?? '');
+
+            if (! ctype_digit($hari) || (int) $hari < 1) {
+                throw ValidationException::withMessages([
+                    'nilai' => 'Masa berlaku sertifikat harus berupa angka hari minimal 1.',
+                ]);
+            }
+        }
+
+        if ($nilai->has('certificate_number_format')) {
+            $format = (string) ($nilai->get('certificate_number_format')['nilai'] ?? '');
+
+            if (! str_contains($format, '{nomor}') || ! str_contains($format, '{tahun}')) {
+                throw ValidationException::withMessages([
+                    'nilai' => 'Format nomor sertifikat wajib memakai placeholder {nomor} dan {tahun}.',
+                ]);
+            }
+
+            $tanpaPlaceholder = str_replace(
+                ['{nomor}', '{program}', '{kode_program}', '{tahun}', '{bulan}', '{bulan_romawi}'],
+                '',
+                $format,
+            );
+
+            if (str_contains($tanpaPlaceholder, '{') || str_contains($tanpaPlaceholder, '}')) {
+                throw ValidationException::withMessages([
+                    'nilai' => 'Format nomor sertifikat memakai placeholder yang tidak didukung.',
+                ]);
+            }
+
+            if (strlen($format) > 50) {
+                throw ValidationException::withMessages([
+                    'nilai' => 'Format nomor sertifikat maksimal 50 karakter.',
+                ]);
+            }
+        }
+
         foreach ($validated['nilai'] as $item) {
             Pengaturan::atur($item['kunci'], $item['nilai']);
         }
+
+        activity()
+            ->event('updated')
+            ->withProperties(['keys' => array_keys($nilai->all())])
+            ->log('Pengaturan diperbarui');
 
         return back()->with('success', 'Pengaturan berhasil disimpan.');
     }

@@ -1,7 +1,8 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
+import AppTabs from '@/Components/Ui/AppTabs.vue';
 import PesertaPendaftaranTable from '@/Pages/Admin/PendaftaranUjian/Components/PesertaPendaftaranTable.vue';
 import { statusPendaftaranOptions } from '@/constants/statusPendaftaran';
 
@@ -11,13 +12,29 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
 });
 
-const tableFilters = [
-    { key: 'status', label: 'Approval Pendaftaran', options: statusPendaftaranOptions },
+const tabs = [
+    ...statusPendaftaranOptions,
 ];
+
+const activeTab = computed(() => props.filters?.status || 'pending');
 
 const modeLabel = computed(() => (props.ujianTerpilih.mode === 'tryout' ? 'Try Out' : 'Ujian Resmi'));
 
 const subtitle = computed(() => `${props.ujianTerpilih.program_tes?.nama || '-'} • ${modeLabel.value}`);
+
+function switchTab(tab) {
+    if (tab === activeTab.value) return;
+
+    router.get(route('admin.pendaftaran-ujian.peserta-semua'), {
+        ujian_id: props.ujianTerpilih.id,
+        per_page: props.pendaftaranUjian.per_page || 15,
+        f_status: tab,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
 </script>
 
 <template>
@@ -28,12 +45,22 @@ const subtitle = computed(() => `${props.ujianTerpilih.program_tes?.nama || '-'}
         :back-href="route('admin.pendaftaran-ujian.peserta-semua')"
         back-label="Ringkasan Ujian"
     >
-        <PesertaPendaftaranTable
-            :pendaftaran-ujian="pendaftaranUjian"
-            :filters="filters"
-            :table-filters="tableFilters"
-            :table-key="`admin-pendaftaran-ujian-peserta-ujian-${ujianTerpilih.id}`"
-            title="Daftar Peserta"
-        />
+        <div>
+            <AppTabs
+                class="relative z-10 pl-3"
+                :tabs="tabs"
+                :model-value="activeTab"
+                @update:model-value="switchTab"
+            />
+
+            <PesertaPendaftaranTable
+                :key="activeTab"
+                :pendaftaran-ujian="pendaftaranUjian"
+                :ujian-id="ujianTerpilih.id"
+                :filters="filters"
+                :table-key="`admin-pendaftaran-ujian-peserta-ujian-${ujianTerpilih.id}-${activeTab}`"
+                title="Daftar Peserta"
+            />
+        </div>
     </TataLetakDasbor>
 </template>

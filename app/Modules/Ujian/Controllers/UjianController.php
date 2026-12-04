@@ -62,7 +62,11 @@ class UjianController extends Controller
 
     public function sinkronkanPart(Ujian $ujian): RedirectResponse
     {
-        $dibuat = $this->layananUjian->sinkronkanPart($ujian);
+        try {
+            $dibuat = $this->layananUjian->sinkronkanPart($ujian);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with(
             'success',

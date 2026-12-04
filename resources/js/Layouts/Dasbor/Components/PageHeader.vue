@@ -10,7 +10,7 @@ defineProps({
 
 <template>
     <BaseCard class="mb-6">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-4">
             <BaseBackButton
                 v-if="backHref"
                 :href="backHref"
@@ -19,6 +19,11 @@ defineProps({
                 :prefer-history="preferHistory"
                 :aria-label="backLabel"
                 class="size-10! p-0! shrink-0"
+            />
+            <span
+                v-if="backHref"
+                class="h-8 w-px shrink-0 bg-outline-variant/70"
+                aria-hidden="true"
             />
             <div class="min-w-0 flex-1">
                 <h1 class="text-headline-md font-bold text-text-heading">{{ title }}</h1>

@@ -39,7 +39,7 @@ const currentYear = new Date().getFullYear();
             <div
                 class="flex-1 overflow-y-auto overscroll-y-contain app-scrollbar dashboard-scroll-area bg-surface"
             >
-                <div class="min-h-full flex flex-col p-8">
+                <div class="min-h-full flex flex-col p-8 pb-24 md:pb-8">
                     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
                         <Breadcrumb :items="breadcrumbs" class="min-w-0 flex-1" />
                         <div

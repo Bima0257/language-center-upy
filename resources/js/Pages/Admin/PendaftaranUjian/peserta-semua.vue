@@ -3,43 +3,68 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import RingkasanPesertaUjianTable from '@/Pages/Admin/PendaftaranUjian/Components/RingkasanPesertaUjianTable.vue';
+import RingkasanProgramTesPesertaTable from '@/Pages/Admin/PendaftaranUjian/Components/RingkasanProgramTesPesertaTable.vue';
 import { statusPendaftaranOptions } from '@/constants/statusPendaftaran';
 
 const props = defineProps({
+    ringkasanProgramTes: { type: Array, default: () => [] },
     ringkasanUjian: { type: Object, default: () => ({ data: [], links: [], total: 0, per_page: 15 }) },
+    programTesTerpilih: { type: Object, default: null },
+    programTesTerpilihId: { type: [String, null], default: null },
     filters: { type: Object, default: () => ({}) },
-    programTes: { type: Array, default: () => [] },
 });
 
-const programTesOptions = computed(() => props.programTes.map(programTes => ({
-    value: programTes.value,
-    label: programTes.label,
-})));
+const programTesFilter = computed(() => props.programTesTerpilihId || '');
 
-const tableFilters = computed(() => [
+const tableFilters = [
     { key: 'status', label: 'Approval Pendaftaran', options: statusPendaftaranOptions },
-    { key: 'program_tes_id', label: 'Program Tes', options: programTesOptions.value },
-]);
+];
 
-function detailUrl(ujianId) {
+const pageTitle = computed(() => (
+    props.programTesTerpilih
+        ? `Peserta Ujian - ${props.programTesTerpilih.nama}`
+        : 'Peserta Ujian'
+));
+
+const pageSubtitle = computed(() => (
+    props.programTesTerpilih
+        ? 'Ringkasan peserta per ujian pada program tes ini'
+        : 'Ringkasan peserta per program tes'
+));
+
+function programTesUrl(programTesId) {
+    return route('admin.pendaftaran-ujian.peserta-semua', { program_tes_id: programTesId });
+}
+
+function pesertaUrl(ujianId) {
     return route('admin.pendaftaran-ujian.peserta-semua', { ujian_id: ujianId });
 }
 </script>
 
 <template>
-    <Head title="Peserta Ujian" />
+    <Head :title="pageTitle" />
     <TataLetakDasbor
-        title="Peserta Ujian"
-        subtitle="Ringkasan peserta pendaftaran per ujian"
-        :back-href="route('admin.pendaftaran-ujian.daftar')"
-        back-label="Pendaftaran Ujian"
+        :title="pageTitle"
+        :subtitle="pageSubtitle"
+        :back-href="programTesFilter ? route('admin.pendaftaran-ujian.peserta-semua') : route('admin.pendaftaran-ujian.daftar')"
+        :back-label="programTesFilter ? 'Ringkasan Program Tes' : 'Pendaftaran Ujian'"
     >
-        <RingkasanPesertaUjianTable
-            :ringkasan-ujian="ringkasanUjian"
-            :filters="filters"
-            :table-filters="tableFilters"
-            table-key="admin-pendaftaran-ujian-peserta-semua-ringkasan"
-            :detail-url="detailUrl"
-        />
+        <template v-if="!programTesFilter">
+            <RingkasanProgramTesPesertaTable
+                :ringkasan-program-tes="ringkasanProgramTes"
+                :detail-url="programTesUrl"
+            />
+        </template>
+
+        <template v-else>
+            <RingkasanPesertaUjianTable
+                :ringkasan-ujian="ringkasanUjian"
+                :filters="filters"
+                :table-filters="tableFilters"
+                table-key="admin-pendaftaran-ujian-peserta-semua-ringkasan"
+                :title="`Daftar Ujian - ${programTesTerpilih?.nama || ''}`"
+                :detail-url="pesertaUrl"
+            />
+        </template>
     </TataLetakDasbor>
 </template>

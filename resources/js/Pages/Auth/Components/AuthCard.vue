@@ -28,9 +28,9 @@ onMounted(() => {
                 <div class="hidden md:flex flex-col gap-3 mt-8">
                     <div class="bg-on-primary-container/5 rounded-xl p-4">
                         <div class="flex items-center gap-2.5 mb-1.5">
-                            <div class="w-8 h-8 rounded-full bg-on-primary-container/20 flex items-center justify-center shrink-0">
-                                <IconUsers class="text-on-primary-container/80" :size="16" />
-                            </div>
+                            <BaseIconBadge :size="32" variant="on-primary">
+                                <IconUsers :size="16" />
+                            </BaseIconBadge>
                             <span class="text-on-primary-container text-title-lg font-bold">10,000+</span>
                         </div>
                         <p class="text-on-primary-container/80 text-label-md font-medium mb-0.5">Peserta Aktif</p>
@@ -39,9 +39,9 @@ onMounted(() => {
 
                     <div class="bg-on-primary-container/5 rounded-xl p-4">
                         <div class="flex items-center gap-2.5 mb-1.5">
-                            <div class="w-8 h-8 rounded-full bg-on-primary-container/20 flex items-center justify-center shrink-0">
-                                <IconBooks class="text-on-primary-container/80" :size="16" />
-                            </div>
+                            <BaseIconBadge :size="32" variant="on-primary">
+                                <IconBooks :size="16" />
+                            </BaseIconBadge>
                             <span class="text-on-primary-container text-title-lg font-bold">5,000+</span>
                         </div>
                         <p class="text-on-primary-container/80 text-label-md font-medium mb-0.5">Soal Latihan</p>
@@ -50,9 +50,9 @@ onMounted(() => {
 
                     <div class="bg-on-primary-container/5 rounded-xl p-4">
                         <div class="flex items-center gap-2.5 mb-1.5">
-                            <div class="w-8 h-8 rounded-full bg-on-primary-container/20 flex items-center justify-center shrink-0">
-                                <IconTrendingUp class="text-on-primary-container/80" :size="16" />
-                            </div>
+                            <BaseIconBadge :size="32" variant="on-primary">
+                                <IconTrendingUp :size="16" />
+                            </BaseIconBadge>
                             <span class="text-on-primary-container text-title-lg font-bold">85+</span>
                         </div>
                         <p class="text-on-primary-container/80 text-label-md font-medium mb-0.5">Rata-rata Skor</p>

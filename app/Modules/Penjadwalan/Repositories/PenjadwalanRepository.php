@@ -6,6 +6,7 @@ use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
 use App\Enums\StatusPendaftaranUjian;
 use App\Models\PeriodeUjian;
+use App\Models\SlotUjian;
 use App\Modules\Penjadwalan\Repositories\Contracts\PenjadwalanRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -159,7 +160,7 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
                 'ujian:id,program_tes_id,judul,deskripsi,durasi_menit,mode,lingkup,aktif',
                 'ujian.programTes:id,kode,nama',
                 'ujian.programStudi:id,nama',
-                'periodePendaftaran:id,periode_ujian_id,nama,dibuka_pada,ditutup_pada,aktif,catatan',
+                'periodePendaftaran:id,periode_ujian_id,nama,tanggal_dibuka,jam_dibuka,tanggal_ditutup,jam_ditutup,aktif,catatan',
                 'slotUjian' => fn ($query) => $query
                     ->select([
                         'id',
@@ -183,6 +184,23 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
             ])
             ->orderBy('tanggal_mulai')
             ->orderBy('judul')
+            ->get();
+    }
+
+    public function slotMendatang(int $batas = 5): Collection
+    {
+        return SlotUjian::query()
+            ->with(['periodeUjian.ujian.programTes'])
+            ->withCount([
+                'pendaftaranUjian as pendaftaran_disetujui_count' => fn (Builder $query) => $query
+                    ->where('status', StatusPendaftaranUjian::APPROVED),
+            ])
+            ->where('aktif', true)
+            ->whereDate('tanggal', '>=', now()->toDateString())
+            ->whereHas('periodeUjian', fn (Builder $query) => $query->where('aktif', true))
+            ->orderBy('tanggal')
+            ->orderBy('waktu_mulai')
+            ->limit($batas)
             ->get();
     }
 

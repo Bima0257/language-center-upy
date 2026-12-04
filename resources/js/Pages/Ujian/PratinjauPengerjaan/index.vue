@@ -10,11 +10,13 @@ defineProps({
     initialSoalId: { type: String, default: null },
     demo: { type: Boolean, default: false },
     skorUrl: { type: String, default: null },
+    showAnswerKey: { type: Boolean, default: false },
+    judulHalaman: { type: String, default: 'Pratinjau Ujian' },
 });
 </script>
 
 <template>
-    <Head title="Pratinjau Ujian" />
+    <Head :title="judulHalaman" />
     <ExamTakePreview
         :sesi-ujian="sesiUjian"
         :overview="overview"
@@ -23,5 +25,6 @@ defineProps({
         :initial-soal-id="initialSoalId"
         :demo="demo"
         :skor-url="skorUrl"
+        :show-answer-key="showAnswerKey"
     />
 </template>

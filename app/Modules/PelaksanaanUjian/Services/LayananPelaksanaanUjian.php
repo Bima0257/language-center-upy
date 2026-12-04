@@ -36,6 +36,15 @@ class LayananPelaksanaanUjian
         });
     }
 
+    public function soalDalamSectionAktif(SesiUjian $sesi, string $soalId): ?Soal
+    {
+        if (! in_array($soalId, $this->idSoalUntukSectionAktif($sesi), true)) {
+            return null;
+        }
+
+        return $this->soalRepo->temukanDenganIdDenganMateriSoal([$soalId])->first();
+    }
+
     /**
      * @return array<int, string>
      */
