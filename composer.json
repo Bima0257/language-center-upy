@@ -10,7 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3,<8.5",
-        "endroid/qr-code": "^6.1",
+        "endroid/qr-code": "^6.0",
         "inertiajs/inertia-laravel": "^2.0",
         "intervention/image-laravel": "^4.1",
         "laravel/framework": "^13.8",
@@ -97,6 +97,9 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
+        "platform": {
+            "php": "8.3.37"
+        },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
