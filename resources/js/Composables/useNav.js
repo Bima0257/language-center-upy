@@ -212,6 +212,12 @@ export function getNav(roles, permissions = []) {
                         route: "admin.cms.hero-carousel.daftar",
                         permission: "admin.cms.hero-carousel.daftar",
                     },
+                    {
+                        label: "Alur Tes",
+                        icon: IconListDetails,
+                        route: "admin.cms.alur-tes.daftar",
+                        permission: "admin.cms.alur-tes.daftar",
+                    },
                 ],
             },
             {

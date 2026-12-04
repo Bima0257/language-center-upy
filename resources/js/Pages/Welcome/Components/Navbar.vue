@@ -6,6 +6,7 @@ import { ref, onMounted } from 'vue';
 defineProps({
     canLogin: Boolean,
     canRegister: Boolean,
+    anchorBase: { type: String, default: '' },
 });
 
 const mobileMenuOpen = ref(false);
@@ -30,18 +31,18 @@ onMounted(() => {
 </script>
 
 <template>
-    <nav v-bind="$attrs" class="bg-surface-white w-full px-4 md:px-app-margin py-4 shadow-xs sticky top-0 z-50">
-        <div class="flex justify-between items-center w-full">
+    <nav v-bind="$attrs" class="bg-surface-white w-full py-4 shadow-xs sticky top-0 z-50">
+        <div class="mx-auto flex w-full max-w-[1600px] items-center justify-between px-4 md:px-12 xl:px-20">
             <div class="flex items-center gap-2">
                 <img src="/assets/image/brand/logo-upy.png" alt="UPY Language Test" class="h-10 w-auto object-contain" />
                 <span class="hidden sm:inline text-headline-md font-bold text-text-heading">UPY Language Test</span>
             </div>
 
             <div class="hidden md:flex items-center gap-8">
-                <Link href="#features" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Fitur</Link>
-                <Link href="#pricing" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Harga</Link>
-                <Link href="#methodology" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Metode</Link>
-                <Link href="#about" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Tentang</Link>
+                <a :href="`${anchorBase}#features`" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Fitur</a>
+                <a :href="`${anchorBase}#pricing`" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Harga</a>
+                <a :href="`${anchorBase}#methodology`" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Metode</a>
+                <a :href="`${anchorBase}#about`" class="text-text-body hover:text-primary transition-colors duration-200 text-label-md font-medium">Tentang</a>
             </div>
 
             <div class="flex items-center gap-4">
@@ -77,15 +78,17 @@ onMounted(() => {
         </div>
     </nav>
 
-    <div v-if="mobileMenuOpen" class="md:hidden bg-surface-white border-t border-outline-variant/30 px-4 py-4 space-y-3">
-        <Link href="#features" class="block text-text-body text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Fitur</Link>
-        <Link href="#pricing" class="block text-text-body text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Harga</Link>
-        <Link href="#methodology" class="block text-text-body text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Metode</Link>
-        <Link href="#about" class="block text-text-body text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Tentang</Link>
-        <hr class="border-outline-variant/30">
-        <Link :href="route('login')" class="block text-primary font-bold text-label-md py-2">Masuk</Link>
-        <Link :href="route('register')" class="block bg-accent text-on-accent px-6 py-2.5 rounded-full font-bold text-label-md text-center">
-            Daftar
-        </Link>
+    <div v-if="mobileMenuOpen" class="md:hidden bg-surface-white border-t border-outline-variant/30">
+        <div class="mx-auto w-full max-w-[1600px] px-4 py-4 space-y-3">
+            <a :href="`${anchorBase}#features`" class="block text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Fitur</a>
+            <a :href="`${anchorBase}#pricing`" class="block text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Harga</a>
+            <a :href="`${anchorBase}#methodology`" class="block text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Metode</a>
+            <a :href="`${anchorBase}#about`" class="block text-text-body text-body-md py-2" @click="mobileMenuOpen = false">Tentang</a>
+            <hr class="border-outline-variant/30">
+            <Link :href="route('login')" class="block text-primary font-bold text-label-md py-2">Masuk</Link>
+            <Link :href="route('register')" class="block bg-accent text-on-accent px-6 py-2.5 rounded-full font-bold text-label-md text-center">
+                Daftar
+            </Link>
+        </div>
     </div>
 </template>

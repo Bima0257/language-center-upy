@@ -11,6 +11,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrientasiController;
 use App\Http\Controllers\PratinjauController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\ProgramTesPublikController;
 use App\Http\Controllers\VerifikasiSertifikatController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,10 @@ Route::middleware('auth')->get('/media-privat/{path}', [MediaController::class, 
     ->name('media.privat');
 
 Route::get('/', WelcomeController::class);
+
+Route::get('/program-tes/{programTes}', ProgramTesPublikController::class)
+    ->whereUuid('programTes')
+    ->name('program-tes.detail');
 
 Route::middleware('auth')->get('/preview/exam-take', [PratinjauController::class, 'pratinjauPengerjaan'])
     ->name('preview.exam-take');

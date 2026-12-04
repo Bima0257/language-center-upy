@@ -39,6 +39,43 @@ class ProgramTesRepository implements ProgramTesRepositoryInterface
         return ProgramTes::where('aktif', true)->orderBy('nama')->get();
     }
 
+    /**
+     * @return Collection<int, ProgramTes>
+     */
+    public function semuaAktifDenganSection(): Collection
+    {
+        return ProgramTes::query()
+            ->select(['id', 'nama', 'deskripsi'])
+            ->where('aktif', true)
+            ->with($this->sectionAktif())
+            ->orderBy('nama')
+            ->get();
+    }
+
+    public function findAktifDenganSection(string $id): ?ProgramTes
+    {
+        return ProgramTes::query()
+            ->select(['id', 'nama', 'deskripsi'])
+            ->whereKey($id)
+            ->where('aktif', true)
+            ->with($this->sectionAktif())
+            ->first();
+    }
+
+    /**
+     * @return array<string, \Closure>
+     */
+    private function sectionAktif(): array
+    {
+        return [
+            'section' => fn ($query) => $query
+                ->select(['id', 'program_tes_id', 'nama', 'deskripsi', 'durasi_menit', 'urutan'])
+                ->where('aktif', true)
+                ->orderBy('urutan')
+                ->orderBy('nama'),
+        ];
+    }
+
     public function find(string $id): ?ProgramTes
     {
         return ProgramTes::find($id);

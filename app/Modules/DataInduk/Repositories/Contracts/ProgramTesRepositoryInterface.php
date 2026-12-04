@@ -22,6 +22,13 @@ interface ProgramTesRepositoryInterface
      */
     public function semuaAktifBerurutan(): Collection;
 
+    /**
+     * @return Collection<int, ProgramTes>
+     */
+    public function semuaAktifDenganSection(): Collection;
+
+    public function findAktifDenganSection(string $id): ?ProgramTes;
+
     public function find(string $id): ?ProgramTes;
 
     public function create(array $data): ProgramTes;

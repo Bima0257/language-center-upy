@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\LangkahAlurTes;
 use App\Models\Pengguna;
+use App\Models\ProgramTes;
+use App\Models\Section;
 use App\Models\SlideHero;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -67,5 +70,69 @@ class WelcomeTest extends TestCase
         $this->actingAs($pengguna)
             ->get('/')
             ->assertRedirect(route('dasbor'));
+    }
+
+    public function test_landing_menampilkan_program_tes_aktif_dengan_section_aktif(): void
+    {
+        $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        Section::create([
+            'program_tes_id' => $ept->id,
+            'kode' => 'NONAKTIF-LANDING',
+            'nama' => 'Section Nonaktif',
+            'urutan' => 99,
+            'durasi_menit' => 30,
+            'aktif' => false,
+        ]);
+
+        ProgramTes::create([
+            'kode' => '999',
+            'nama' => 'Program Nonaktif',
+            'batas_pelanggaran' => 3,
+            'deskripsi' => 'Tidak boleh tampil',
+            'aktif' => false,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+        $programs = collect($page['props']['programTes']);
+
+        $this->assertCount(1, $programs);
+        $this->assertSame('EPT', $programs->first()['nama']);
+        $this->assertSame('English Proficiency Test', $programs->first()['deskripsi']);
+        $this->assertSame(2, $programs->first()['jumlah_section']);
+        $this->assertSame(120, $programs->first()['total_durasi_menit']);
+        $this->assertSame(
+            ['Listening', 'Reading'],
+            collect($programs->first()['sections'])->pluck('nama')->all(),
+        );
+    }
+
+    public function test_landing_menampilkan_langkah_alur_tes_aktif_sesuai_urutan(): void
+    {
+        LangkahAlurTes::create([
+            'judul' => 'Langkah Nonaktif',
+            'deskripsi' => 'Tidak tampil.',
+            'urutan' => 1,
+            'aktif' => false,
+        ]);
+        LangkahAlurTes::create([
+            'judul' => 'Langkah Kedua',
+            'deskripsi' => 'Deskripsi kedua.',
+            'urutan' => 2,
+            'aktif' => true,
+        ]);
+        LangkahAlurTes::create([
+            'judul' => 'Langkah Pertama',
+            'deskripsi' => 'Deskripsi pertama.',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertSame(
+            ['Langkah Pertama', 'Langkah Kedua'],
+            collect($page['props']['alurTes'])->pluck('judul')->all(),
+        );
     }
 }

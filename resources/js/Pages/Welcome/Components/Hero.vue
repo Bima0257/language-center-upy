@@ -285,7 +285,7 @@ function isSafeCtaUrl(url) {
 
 <template>
     <section
-        class="relative w-full mb-12 px-4 md:px-app-margin"
+        class="relative w-full mb-12"
         aria-roledescription="carousel"
         aria-label="Sorotan UPY Language Test"
     >

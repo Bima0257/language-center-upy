@@ -37,7 +37,7 @@ const features = [
 </script>
 
 <template>
-    <section id="features" class="w-full mb-16 px-4 md:px-app-margin">
+    <section id="features" class="w-full mb-16">
         <div class="flex justify-between items-end mb-8">
             <div>
                 <h2 class="text-text-heading text-headline-md font-bold">
