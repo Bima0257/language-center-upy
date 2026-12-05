@@ -64,7 +64,9 @@ onBeforeUnmount(removeScrollListener);
         :auto-hide="props.autoHide"
         :handle-resize="false"
     >
-        <slot />
+        <template #default="{ shown }">
+            <slot :open="shown" />
+        </template>
         <template #popper="{ hide }">
             <slot name="items" :hide="hide" />
         </template>

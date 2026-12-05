@@ -1,5 +1,10 @@
 <script setup>
+import { Link } from '@inertiajs/vue3';
+import { IconArrowLeft, IconMoon, IconSun } from '@tabler/icons-vue';
+import { useTheme } from '@/Composables/useTheme';
 import AuthBrandPanel from './AuthBrandPanel.vue';
+
+const { isDark, toggleTheme } = useTheme();
 </script>
 
 <template>
@@ -8,6 +13,36 @@ import AuthBrandPanel from './AuthBrandPanel.vue';
             <div class="absolute -right-24 -top-32 h-[420px] w-[420px] rounded-full bg-pastel-blue/50 blur-3xl"></div>
             <div class="absolute -bottom-40 -left-24 h-[380px] w-[380px] rounded-full bg-pastel-purple/50 blur-3xl"></div>
             <div class="absolute -top-48 left-1/3 h-[560px] w-[560px] rounded-full border border-outline-variant/30"></div>
+        </div>
+
+        <div class="absolute right-4 top-4 z-30 flex items-center gap-2 sm:right-6 sm:top-5">
+            <Link
+                href="/"
+                title="Kembali ke landing page"
+                aria-label="Kembali ke landing page"
+                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-surface-container-high bg-surface-white text-text-body transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1"
+            >
+                <IconArrowLeft :size="18" />
+            </Link>
+
+            <BaseIconButton
+                :size="40"
+                variant="outline"
+                :title="isDark ? 'Mode Terang' : 'Mode Gelap'"
+                :aria-label="isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
+                @click="toggleTheme"
+            >
+                <IconSun
+                    v-if="isDark"
+                    :size="18"
+                    class="transition-transform hover:rotate-90"
+                />
+                <IconMoon
+                    v-else
+                    :size="18"
+                    class="transition-transform hover:rotate-12"
+                />
+            </BaseIconButton>
         </div>
 
         <main class="auth-shell relative mx-auto flex min-h-dvh w-full max-w-[1440px] items-center px-4 py-5 sm:px-8 lg:h-dvh lg:px-app-margin lg:py-6">

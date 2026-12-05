@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Faq;
+use App\Models\KeunggulanPlatform;
+use App\Models\Kontak;
 use App\Models\LangkahAlurTes;
 use App\Models\Pengguna;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\SlideHero;
+use App\Models\TentangKami;
+use App\Models\VisiMisi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -134,5 +139,164 @@ class WelcomeTest extends TestCase
             ['Langkah Pertama', 'Langkah Kedua'],
             collect($page['props']['alurTes'])->pluck('judul')->all(),
         );
+    }
+
+    public function test_landing_menampilkan_faq_aktif_sesuai_urutan(): void
+    {
+        Faq::create([
+            'pertanyaan' => 'FAQ Nonaktif',
+            'jawaban' => 'Tidak tampil.',
+            'urutan' => 1,
+            'aktif' => false,
+        ]);
+        Faq::create([
+            'pertanyaan' => 'FAQ Kedua',
+            'jawaban' => 'Jawaban kedua.',
+            'urutan' => 2,
+            'aktif' => true,
+        ]);
+        Faq::create([
+            'pertanyaan' => 'FAQ Pertama',
+            'jawaban' => 'Jawaban pertama.',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertSame(
+            ['FAQ Pertama', 'FAQ Kedua'],
+            collect($page['props']['faq'])->pluck('pertanyaan')->all(),
+        );
+    }
+
+    public function test_landing_menampilkan_keunggulan_aktif_sesuai_urutan(): void
+    {
+        KeunggulanPlatform::create([
+            'judul' => 'Keunggulan Nonaktif',
+            'deskripsi' => 'Tidak tampil.',
+            'ikon' => 'device-laptop',
+            'urutan' => 1,
+            'aktif' => false,
+        ]);
+        KeunggulanPlatform::create([
+            'judul' => 'Keunggulan Kedua',
+            'deskripsi' => 'Deskripsi kedua.',
+            'ikon' => 'calendar',
+            'urutan' => 2,
+            'aktif' => true,
+        ]);
+        KeunggulanPlatform::create([
+            'judul' => 'Keunggulan Pertama',
+            'deskripsi' => 'Deskripsi pertama.',
+            'ikon' => 'device-laptop',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertSame(
+            ['Keunggulan Pertama', 'Keunggulan Kedua'],
+            collect($page['props']['keunggulan'])->pluck('judul')->all(),
+        );
+    }
+
+    public function test_landing_menampilkan_tentang_yang_aktif(): void
+    {
+        TentangKami::create([
+            'judul' => 'Tentang UPY Language Test',
+            'deskripsi' => 'Deskripsi tentang.',
+            'poin' => [
+                ['judul' => 'Poin Pertama', 'deskripsi' => 'Deskripsi poin pertama.'],
+                ['judul' => 'Poin Kedua', 'deskripsi' => null],
+            ],
+            'teks_alternatif' => 'Gedung kampus',
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertSame('Tentang UPY Language Test', $page['props']['tentang']['judul']);
+        $this->assertNull($page['props']['tentang']['gambar_url']);
+        $this->assertSame(
+            ['Poin Pertama', 'Poin Kedua'],
+            collect($page['props']['tentang']['poin'])->pluck('judul')->all(),
+        );
+        $this->assertSame('Deskripsi poin pertama.', $page['props']['tentang']['poin'][0]['deskripsi']);
+        $this->assertNull($page['props']['tentang']['poin'][1]['deskripsi']);
+
+        TentangKami::query()->firstOrFail()->update(['aktif' => false]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertNull($page['props']['tentang']);
+    }
+
+    public function test_landing_menampilkan_visi_misi_yang_aktif(): void
+    {
+        VisiMisi::create([
+            'visi' => 'Visi UPY Language Test.',
+            'misi' => [
+                'Misi pertama.',
+                'Misi kedua.',
+            ],
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertSame('Visi UPY Language Test.', $page['props']['visiMisi']['visi']);
+        $this->assertSame(['Misi pertama.', 'Misi kedua.'], $page['props']['visiMisi']['misi']);
+
+        VisiMisi::query()->firstOrFail()->update(['aktif' => false]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertNull($page['props']['visiMisi']);
+    }
+
+    public function test_landing_menampilkan_kontak_dan_social_media_yang_aktif(): void
+    {
+        Kontak::create([
+            'alamat' => 'Gedung A, Kampus UPY.',
+            'telepon' => '+62 813-2581-5705',
+            'email' => 'languagecenter@upy.ac.id',
+            'jam_operasional' => 'Senin–Jumat, 08.00–16.00 WIB',
+            'maps_url' => 'https://maps.google.com/?q=UPY',
+            'maps_embed_url' => 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3952.8442607042975!2d110.33840761151558!3d-7.806306477468923!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7a57fac27e70db%3A0x6ac4a4807ca11460!2sUniversitas%20PGRI%20Yogyakarta!5e0!3m2!1sen!2sid!4v1796476807602!5m2!1sen!2sid',
+            'sosial_media' => [
+                ['platform' => 'instagram', 'url' => 'https://instagram.com/upy'],
+                ['platform' => 'whatsapp', 'url' => 'https://wa.me/6281325815705'],
+            ],
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertSame('Gedung A, Kampus UPY.', $page['props']['kontak']['alamat']);
+        $this->assertStringContainsString(
+            'google.com/maps/embed',
+            (string) $page['props']['kontak']['maps_embed_url'],
+        );
+        $this->assertSame(
+            ['instagram', 'whatsapp'],
+            collect($page['props']['kontak']['sosial_media'])->pluck('platform')->all(),
+        );
+
+        Kontak::query()->firstOrFail()->update(['aktif' => false]);
+
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertNull($page['props']['kontak']);
+    }
+
+    public function test_landing_menyediakan_opsi_subjek_kontak(): void
+    {
+        $page = $this->get('/')->assertOk()->inertiaPage();
+
+        $this->assertCount(6, $page['props']['subjekKontak']);
+        $this->assertSame('informasi_program_tes', $page['props']['subjekKontak'][0]['value']);
+        $this->assertSame('Informasi Program Tes', $page['props']['subjekKontak'][0]['label']);
     }
 }

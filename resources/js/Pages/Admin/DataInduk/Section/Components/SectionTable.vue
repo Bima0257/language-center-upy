@@ -182,7 +182,7 @@ function onRowDrop({ from, to }) {
         <template #actions>
             <div class="flex flex-wrap items-center justify-end gap-3">
                 <span v-if="props.canManage && props.section.length" class="text-label-md text-text-muted">
-                    {{ isEditingOrder ? 'Seret baris untuk mengubah urutan' : 'Aktifkan Edit urutan untuk mengatur posisi' }}
+                    {{ isEditingOrder ? 'Seret ikon ⠿ untuk mengubah urutan' : 'Aktifkan Edit urutan untuk mengatur posisi' }}
                 </span>
                 <BaseButton
                     v-if="props.canManage && props.section.length"

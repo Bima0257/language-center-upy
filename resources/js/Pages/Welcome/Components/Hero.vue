@@ -1,8 +1,12 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { Swiper, SwiperSlide } from 'swiper/vue';
+import { A11y, Autoplay } from 'swiper/modules';
 import { IconArrowRight, IconChevronLeft, IconChevronRight } from '@tabler/icons-vue';
 import BaseIconButton from '@/Components/Base/BaseIconButton.vue';
+import 'swiper/css';
+import 'swiper/css/a11y';
 
 const props = defineProps({
     slides: { type: Array, default: () => [] },
@@ -10,6 +14,7 @@ const props = defineProps({
 
 const TRANSITION_DURATION = 800;
 const AUTOPLAY_INTERVAL = 5000;
+const modules = [Autoplay, A11y];
 const fallbackSlide = {
     id: 'fallback-hero',
     judul: 'Kuasai Tes Bahasa. Raih Masa Depanmu.',
@@ -17,54 +22,78 @@ const fallbackSlide = {
     gambar_url: null,
     teks_alternatif: null,
     label_cta: 'Jelajahi Materi',
-    url_cta: '#features',
+    url_cta: '#program-tes',
 };
 
 const activeIndex = ref(0);
-const trackIndex = ref(props.slides.length > 1 ? 1 : 0);
-const trackRef = ref(null);
-const transitionEnabled = ref(true);
-const isAnimating = ref(false);
+const swiperInstance = ref(null);
 const failedImages = ref(new Set());
 const prefersReducedMotion = ref(false);
 
-let transitionTimer = null;
-let autoplayTimer = null;
 let reduceMotionQuery = null;
 
 const daftarSlide = computed(() => (props.slides.length ? props.slides : [fallbackSlide]));
 const totalSlide = computed(() => daftarSlide.value.length);
 const adaBanyakSlide = computed(() => totalSlide.value > 1);
-const renderedSlides = computed(() => {
-    if (!adaBanyakSlide.value) return daftarSlide.value;
+const autoplayOptions = computed(() => {
+    if (!adaBanyakSlide.value || prefersReducedMotion.value) return false;
 
-    return [
-        daftarSlide.value[totalSlide.value - 1],
-        ...daftarSlide.value,
-        daftarSlide.value[0],
-    ];
+    return {
+        delay: AUTOPLAY_INTERVAL,
+        disableOnInteraction: false,
+        pauseOnMouseEnter: false,
+    };
 });
-const slideWidth = computed(() => `${100 / renderedSlides.value.length}%`);
-const trackStyle = computed(() => ({
-    width: `${renderedSlides.value.length * 100}%`,
-    transform: `translate3d(-${(trackIndex.value * 100) / renderedSlides.value.length}%, 0, 0)`,
-}));
-const trackClass = computed(() => (
-    transitionEnabled.value && !prefersReducedMotion.value ? 'hero-track--animated' : ''
-));
-
+const swiperSpeed = computed(() => (prefersReducedMotion.value ? 0 : TRANSITION_DURATION));
 const ctaClass = 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 text-label-md font-semibold text-on-accent transition-colors hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2';
 
 watch(() => props.slides, () => {
     activeIndex.value = 0;
-    isAnimating.value = false;
     failedImages.value = new Set();
-    window.clearTimeout(transitionTimer);
-    transitionTimer = null;
-    hentikanAutoplay();
 
-    posisikanTrack(adaBanyakSlide.value ? 1 : 0, jadwalkanAutoplay);
+    nextTick(() => {
+        const swiper = swiperInstance.value;
+
+        if (!swiper) return;
+
+        swiper.update();
+
+        if (adaBanyakSlide.value) {
+            swiper.slideToLoop(0, 0);
+        } else {
+            swiper.slideTo(0, 0);
+        }
+
+        sinkronkanAksesibilitas(swiper);
+        restartAutoplay(swiper);
+    });
 }, { deep: true });
+
+watch(prefersReducedMotion, (reduced) => {
+    const swiper = swiperInstance.value;
+
+    if (!swiper) return;
+
+    if (reduced) {
+        swiper.autoplay?.stop();
+
+        const index = swiper.realIndex ?? 0;
+
+        if (adaBanyakSlide.value) {
+            swiper.slideToLoop(index, 0);
+        } else {
+            swiper.slideTo(0, 0);
+        }
+
+        return;
+    }
+
+    nextTick(() => {
+        if (swiperInstance.value === swiper) {
+            restartAutoplay(swiper);
+        }
+    });
+});
 
 onMounted(() => {
     if (typeof window === 'undefined') return;
@@ -73,162 +102,102 @@ onMounted(() => {
     prefersReducedMotion.value = reduceMotionQuery.matches;
     reduceMotionQuery.addEventListener('change', handleReducedMotionChange);
     document.addEventListener('visibilitychange', tanganiVisibilitas);
-    jadwalkanAutoplay();
 });
 
 onBeforeUnmount(() => {
-    window.clearTimeout(transitionTimer);
-    hentikanAutoplay();
     reduceMotionQuery?.removeEventListener('change', handleReducedMotionChange);
     document.removeEventListener('visibilitychange', tanganiVisibilitas);
+    swiperInstance.value = null;
 });
-
-function jadwalkanAutoplay() {
-    hentikanAutoplay();
-
-    if (!adaBanyakSlide.value || prefersReducedMotion.value || document.hidden || isAnimating.value) return;
-
-    autoplayTimer = window.setTimeout(() => {
-        autoplayTimer = null;
-
-        if (!adaBanyakSlide.value || prefersReducedMotion.value || document.hidden || isAnimating.value) {
-            jadwalkanAutoplay();
-
-            return;
-        }
-
-        pindahSlide(1);
-    }, AUTOPLAY_INTERVAL);
-}
-
-function hentikanAutoplay() {
-    window.clearTimeout(autoplayTimer);
-    autoplayTimer = null;
-}
-
-function tanganiVisibilitas() {
-    if (document.hidden) {
-        hentikanAutoplay();
-
-        return;
-    }
-
-    jadwalkanAutoplay();
-}
 
 function handleReducedMotionChange(event) {
     prefersReducedMotion.value = event.matches;
+}
 
-    if (!event.matches) {
-        jadwalkanAutoplay();
+function tanganiVisibilitas() {
+    const swiper = swiperInstance.value;
+
+    if (!swiper?.autoplay) return;
+
+    if (document.hidden) {
+        swiper.autoplay.stop();
 
         return;
     }
 
-    hentikanAutoplay();
-    window.clearTimeout(transitionTimer);
-    transitionTimer = null;
-    isAnimating.value = false;
-
-    posisikanTrack(adaBanyakSlide.value ? activeIndex.value + 1 : 0);
+    restartAutoplay(swiper);
 }
 
-function posisikanTrack(index, onSelesai) {
-    transitionEnabled.value = false;
-    trackIndex.value = index;
+function restartAutoplay(swiper) {
+    if (!swiper?.autoplay) return;
+
+    swiper.autoplay.stop();
+
+    if (prefersReducedMotion.value || !adaBanyakSlide.value || document.hidden || !swiper.params.autoplay) return;
+
+    swiper.autoplay.start();
+}
+
+function onSwiper(swiper) {
+    swiperInstance.value = swiper;
 
     nextTick(() => {
-        // Paksa reflow agar posisi baru diterapkan sebelum transisi diaktifkan kembali,
-        // sehingga reset dari clone tidak ikut dianimasikan.
-        void trackRef.value?.offsetWidth;
-        transitionEnabled.value = true;
-        onSelesai?.();
+        sinkronkanAksesibilitas(swiper);
+    });
+}
+
+function onSlideChange(swiper) {
+    activeIndex.value = swiper.realIndex ?? 0;
+    sinkronkanAksesibilitas(swiper);
+}
+
+function onSlideChangeTransitionEnd(swiper) {
+    sinkronkanAksesibilitas(swiper);
+    restartAutoplay(swiper);
+}
+
+function sinkronkanAksesibilitas(swiper) {
+    swiper.slides.forEach((slide, index) => {
+        const aktif = index === swiper.activeIndex;
+
+        slide.toggleAttribute('inert', !aktif);
+
+        if (aktif) {
+            slide.removeAttribute('aria-hidden');
+            slide.setAttribute('aria-live', 'polite');
+        } else {
+            slide.setAttribute('aria-hidden', 'true');
+            slide.removeAttribute('aria-live');
+        }
+
+        slide.querySelectorAll('a, button').forEach((element) => {
+            if (aktif) {
+                element.removeAttribute('tabindex');
+            } else {
+                element.setAttribute('tabindex', '-1');
+            }
+        });
     });
 }
 
 function pindahSlide(arah) {
-    if (!adaBanyakSlide.value) return;
+    const swiper = swiperInstance.value;
 
-    const targetIndex = (activeIndex.value + arah + totalSlide.value) % totalSlide.value;
+    if (!swiper || !adaBanyakSlide.value) return;
 
-    navigasiKe(targetIndex, arah);
+    if (arah > 0) {
+        swiper.slideNext();
+    } else {
+        swiper.slidePrev();
+    }
 }
 
 function pilihSlide(index) {
-    if (!adaBanyakSlide.value) return;
+    const swiper = swiperInstance.value;
 
-    if (index === activeIndex.value) {
-        jadwalkanAutoplay();
+    if (!swiper || !adaBanyakSlide.value || index === activeIndex.value) return;
 
-        return;
-    }
-
-    navigasiKe(index, index > activeIndex.value ? 1 : -1);
-}
-
-function navigasiKe(targetIndex, arah) {
-    if (!adaBanyakSlide.value || isAnimating.value || targetIndex === activeIndex.value) return;
-
-    hentikanAutoplay();
-
-    if (prefersReducedMotion.value) {
-        activeIndex.value = targetIndex;
-        posisikanTrack(targetIndex + 1);
-
-        return;
-    }
-
-    const currentIndex = activeIndex.value;
-    let nextTrackIndex = targetIndex + 1;
-
-    if (arah > 0 && currentIndex === totalSlide.value - 1 && targetIndex === 0) {
-        nextTrackIndex = trackIndex.value + 1;
-    } else if (arah < 0 && currentIndex === 0 && targetIndex === totalSlide.value - 1) {
-        nextTrackIndex = trackIndex.value - 1;
-    }
-
-    isAnimating.value = true;
-    activeIndex.value = targetIndex;
-    trackIndex.value = nextTrackIndex;
-
-    window.clearTimeout(transitionTimer);
-    transitionTimer = window.setTimeout(selesaikanTransisi, TRANSITION_DURATION + 80);
-}
-
-function selesaikanTransisi(event) {
-    if (event && event.target !== event.currentTarget) return;
-    if (!isAnimating.value) return;
-
-    window.clearTimeout(transitionTimer);
-    transitionTimer = null;
-
-    let resetTrackIndex = null;
-
-    if (trackIndex.value === 0) {
-        resetTrackIndex = totalSlide.value;
-    } else if (trackIndex.value === totalSlide.value + 1) {
-        resetTrackIndex = 1;
-    }
-
-    if (resetTrackIndex === null) {
-        isAnimating.value = false;
-        jadwalkanAutoplay();
-
-        return;
-    }
-
-    posisikanTrack(resetTrackIndex, () => {
-        isAnimating.value = false;
-        jadwalkanAutoplay();
-    });
-}
-
-function nomorSlide(index) {
-    if (!adaBanyakSlide.value) return 1;
-    if (index === 0) return totalSlide.value;
-    if (index === totalSlide.value + 1) return 1;
-
-    return index;
+    swiper.slideToLoop(index);
 }
 
 function kelasUkuranJudul(judul) {
@@ -256,7 +225,7 @@ function gambarTampil(slide) {
 function gambarPrioritas(index) {
     if (!adaBanyakSlide.value) return true;
 
-    return index === 0 || index === 1 || index === totalSlide.value + 1;
+    return index <= 1 || index === totalSlide.value - 1;
 }
 
 function tandaiGambarGagal(id) {
@@ -285,7 +254,8 @@ function isSafeCtaUrl(url) {
 
 <template>
     <section
-        class="relative w-full mb-12"
+        id="home"
+        class="relative w-full mb-12 scroll-mt-[88px] md:scroll-mt-4"
         aria-roledescription="carousel"
         aria-label="Sorotan UPY Language Test"
     >
@@ -323,105 +293,109 @@ function isSafeCtaUrl(url) {
             <div class="relative">
                 <div class="pointer-events-none absolute inset-x-2 inset-y-0 rounded-2xl shadow-soft" aria-hidden="true"></div>
 
-                <div class="relative min-h-[340px] overflow-hidden lg:min-h-[360px]">
-                    <div
-                        ref="trackRef"
-                        class="flex"
-                        :class="trackClass"
-                        :style="trackStyle"
-                        @transitionend="selesaikanTransisi"
+                <div class="relative min-h-[340px] lg:min-h-[360px]">
+                    <Swiper
+                        class="hero-swiper"
+                        :modules="modules"
+                        :loop="adaBanyakSlide"
+                        :speed="swiperSpeed"
+                        :slides-per-view="1"
+                        :space-between="0"
+                        :autoplay="autoplayOptions"
+                        :a11y="{ enabled: true }"
+                        @swiper="onSwiper"
+                        @slideChange="onSlideChange"
+                        @slideChangeTransitionEnd="onSlideChangeTransitionEnd"
                     >
-                        <div
-                            v-for="(slide, index) in renderedSlides"
-                            :key="`${slide.id}-${index}`"
-                            class="shrink-0 px-2"
-                            :style="{ width: slideWidth }"
-                            :inert="index !== trackIndex"
-                            :aria-hidden="index !== trackIndex ? 'true' : undefined"
+                        <SwiperSlide
+                            v-for="(slide, index) in daftarSlide"
+                            :key="slide.id"
+                            class="h-auto"
+                            :inert="index !== activeIndex"
+                            :aria-hidden="index !== activeIndex ? 'true' : undefined"
                         >
-                            <div
-                                class="grid h-full min-h-[340px] grid-cols-1 overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white lg:min-h-[360px]"
-                                :class="gambarTampil(slide) ? 'lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]' : ''"
-                                role="group"
-                                aria-roledescription="slide"
-                                :aria-label="`Slide ${nomorSlide(index)} dari ${totalSlide}`"
-                                :aria-live="index === trackIndex ? 'polite' : undefined"
-                            >
+                            <div class="h-full px-2">
                                 <div
-                                    v-if="gambarTampil(slide)"
-                                    class="relative order-first aspect-[16/10] overflow-hidden bg-surface-container-low lg:order-last lg:aspect-auto lg:min-h-full"
+                                    class="grid h-full min-h-[340px] grid-cols-1 overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white lg:min-h-[360px]"
+                                    :class="gambarTampil(slide) ? 'lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]' : ''"
+                                    role="group"
+                                    aria-roledescription="slide"
+                                    :aria-label="`Slide ${index + 1} dari ${totalSlide}`"
                                 >
-                                    <img
-                                        :src="slide.gambar_url"
-                                        :alt="slide.teks_alternatif || slide.judul || ''"
-                                        class="h-full w-full object-cover"
-                                        :loading="gambarPrioritas(index) ? 'eager' : 'lazy'"
-                                        decoding="async"
-                                        @error="tandaiGambarGagal(slide.id)"
-                                    />
-
-                                    <svg
-                                        class="pointer-events-none absolute inset-y-0 left-0 z-10 hidden h-full w-28 text-surface-white lg:block xl:w-36"
-                                        viewBox="0 0 100 800"
-                                        preserveAspectRatio="none"
-                                        aria-hidden="true"
+                                    <div
+                                        v-if="gambarTampil(slide)"
+                                        class="relative order-first aspect-[16/10] overflow-hidden bg-surface-container-low lg:order-last lg:aspect-auto lg:min-h-full"
                                     >
-                                        <path
-                                            fill="currentColor"
-                                            d="M 90 0 C 100 120, 84 260, 64 380 C 44 510, 14 660, 0 800 L 0 0 Z"
+                                        <img
+                                            :src="slide.gambar_url"
+                                            :alt="slide.teks_alternatif || slide.judul || ''"
+                                            class="h-full w-full object-cover"
+                                            :loading="gambarPrioritas(index) ? 'eager' : 'lazy'"
+                                            decoding="async"
+                                            @error="tandaiGambarGagal(slide.id)"
                                         />
-                                    </svg>
-                                </div>
 
-                                <div
-                                    class="order-last flex flex-col justify-center px-6 py-6 sm:px-8 md:px-10 lg:order-first"
-                                    :class="[
-                                        gambarTampil(slide)
-                                            ? 'lg:pl-8 lg:pr-0 xl:pl-10 xl:pr-0'
-                                            : 'lg:px-14',
-                                        gambarTampil(slide) ? '' : 'max-w-3xl',
-                                    ]"
-                                >
-                                    <h1
-                                        class="max-w-2xl text-3xl font-semibold leading-[1.15] text-text-heading sm:text-4xl"
-                                        :class="kelasUkuranJudul(slide.judul)"
-                                    >
-                                        {{ slide.judul }}
-                                    </h1>
-
-                                    <p
-                                        v-if="slide.subjudul"
-                                        class="mt-3 max-w-xl text-body-md leading-relaxed text-text-muted"
-                                        :class="kelasUkuranSubjudul(slide.subjudul)"
-                                    >
-                                        {{ slide.subjudul }}
-                                    </p>
-
-                                    <div v-if="ctaAktif(slide)" class="mt-6">
-                                        <a
-                                            v-if="ctaEksternal(slide)"
-                                            :href="ctaUrl(slide)"
-                                            :class="ctaClass"
-                                            :tabindex="index === trackIndex ? 0 : -1"
-                                            rel="noopener noreferrer"
+                                        <svg
+                                            class="pointer-events-none absolute inset-y-0 left-0 z-10 hidden h-full w-28 text-surface-white lg:block xl:w-36"
+                                            viewBox="0 0 100 800"
+                                            preserveAspectRatio="none"
+                                            aria-hidden="true"
                                         >
-                                            {{ slide.label_cta }}
-                                            <IconArrowRight :size="18" />
-                                        </a>
-                                        <Link
-                                            v-else
-                                            :href="ctaUrl(slide)"
-                                            :class="ctaClass"
-                                            :tabindex="index === trackIndex ? 0 : -1"
+                                            <path
+                                                fill="currentColor"
+                                                d="M 90 0 C 100 120, 84 260, 64 380 C 44 510, 14 660, 0 800 L 0 0 Z"
+                                            />
+                                        </svg>
+                                    </div>
+
+                                    <div
+                                        class="order-last flex flex-col justify-center px-6 py-6 sm:px-8 md:px-10 lg:order-first"
+                                        :class="[
+                                            gambarTampil(slide)
+                                                ? 'lg:pl-8 lg:pr-0 xl:pl-10 xl:pr-0'
+                                                : 'lg:px-14',
+                                            gambarTampil(slide) ? '' : 'max-w-3xl',
+                                        ]"
+                                    >
+                                        <h1
+                                            class="max-w-2xl text-3xl font-semibold leading-[1.15] text-text-heading sm:text-4xl"
+                                            :class="kelasUkuranJudul(slide.judul)"
                                         >
-                                            {{ slide.label_cta }}
-                                            <IconArrowRight :size="18" />
-                                        </Link>
+                                            {{ slide.judul }}
+                                        </h1>
+
+                                        <p
+                                            v-if="slide.subjudul"
+                                            class="mt-3 max-w-xl text-body-md leading-relaxed text-text-muted"
+                                            :class="kelasUkuranSubjudul(slide.subjudul)"
+                                        >
+                                            {{ slide.subjudul }}
+                                        </p>
+
+                                        <div v-if="ctaAktif(slide)" class="mt-6">
+                                            <a
+                                                v-if="ctaEksternal(slide)"
+                                                :href="ctaUrl(slide)"
+                                                :class="ctaClass"
+                                                rel="noopener noreferrer"
+                                            >
+                                                {{ slide.label_cta }}
+                                                <IconArrowRight :size="18" />
+                                            </a>
+                                            <Link
+                                                v-else
+                                                :href="ctaUrl(slide)"
+                                                :class="ctaClass"
+                                            >
+                                                {{ slide.label_cta }}
+                                                <IconArrowRight :size="18" />
+                                            </Link>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    </div>
+                        </SwiperSlide>
+                    </Swiper>
                 </div>
             </div>
         </div>
@@ -444,15 +418,15 @@ function isSafeCtaUrl(url) {
 </template>
 
 <style scoped>
-.hero-track--animated {
-    transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
+.hero-swiper {
+    --swiper-wrapper-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .hero-track--animated {
-        transition: none;
-        will-change: auto;
-    }
+.hero-swiper :deep(.swiper-wrapper) {
+    align-items: stretch;
+}
+
+.hero-swiper :deep(.swiper-slide) {
+    height: auto;
 }
 </style>

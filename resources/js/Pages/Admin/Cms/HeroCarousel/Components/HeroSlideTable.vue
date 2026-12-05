@@ -15,7 +15,7 @@ const props = defineProps({
     canReorder: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['create', 'reorder', 'edit', 'delete']);
+const emit = defineEmits(['create', 'save-order', 'edit', 'delete']);
 
 const isEditingOrder = ref(false);
 const localSlides = ref(props.slides.slice());
@@ -34,6 +34,15 @@ watch(
         if (!canReorder) isEditingOrder.value = false;
     },
     { immediate: true },
+);
+
+watch(
+    () => props.reordering,
+    (reordering, wasReordering) => {
+        if (wasReordering && !reordering) {
+            isEditingOrder.value = false;
+        }
+    },
 );
 
 const bisaDrag = computed(
@@ -162,8 +171,17 @@ function onRowDrop({ from, to }) {
     const [moved] = list.splice(from, 1);
     list.splice(to, 0, moved);
     localSlides.value = list;
+}
 
-    emit('reorder', { oldIndex: from, newIndex: to });
+function simpanUrutan() {
+    if (props.reordering) return;
+
+    emit('save-order', localSlides.value.map((item) => item.id));
+}
+
+function batalEditOrder() {
+    localSlides.value = props.slides.slice();
+    isEditingOrder.value = false;
 }
 </script>
 
@@ -186,22 +204,40 @@ function onRowDrop({ from, to }) {
     >
         <template #actions>
             <div class="flex flex-wrap items-center justify-end gap-3">
-                <span
-                    v-if="props.canReorder && localSlides.length"
-                    class="text-label-md text-text-muted"
-                >
-                    {{ isEditingOrder ? 'Seret baris untuk mengubah urutan' : 'Aktifkan Edit urutan untuk mengatur posisi' }}
-                </span>
-                <BaseButton
-                    v-if="props.canReorder && localSlides.length"
-                    variant="secondary"
-                    size="sm"
-                    :disabled="props.reordering"
-                    @click="isEditingOrder = !isEditingOrder"
-                >
-                    <IconEdit :size="16" />
-                    {{ isEditingOrder ? 'Selesai' : 'Edit urutan' }}
-                </BaseButton>
+                <template v-if="isEditingOrder">
+                    <span class="text-label-md text-text-muted">
+                        Seret ikon ⠿ untuk mengubah urutan
+                    </span>
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        :disabled="props.reordering"
+                        @click="batalEditOrder"
+                    >
+                        Batal
+                    </BaseButton>
+                    <BaseButton
+                        size="sm"
+                        :disabled="props.reordering"
+                        @click="simpanUrutan"
+                    >
+                        {{ props.reordering ? 'Menyimpan...' : 'Simpan Urutan' }}
+                    </BaseButton>
+                </template>
+                <template v-else-if="props.canReorder && localSlides.length">
+                    <span class="text-label-md text-text-muted">
+                        Aktifkan Edit urutan untuk mengatur posisi
+                    </span>
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        :disabled="props.reordering"
+                        @click="isEditingOrder = true"
+                    >
+                        <IconEdit :size="16" />
+                        Edit urutan
+                    </BaseButton>
+                </template>
                 <BaseTambahData v-if="props.canCreate" label="Tambah Slide" @click="emit('create')" />
             </div>
         </template>

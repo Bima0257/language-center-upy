@@ -6,6 +6,7 @@ const consumedHighlightTokens = new Set();
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { FlexRender } from '@tanstack/vue-table-v9';
+import { IconGripVertical } from '@tabler/icons-vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import AppDropdown from '@/Components/Ui/AppDropdown.vue';
 import AppFilterDropdown from '@/Components/Ui/AppFilterDropdown.vue';
@@ -2142,6 +2143,13 @@ onBeforeUnmount(() => {
                                 <thead data-shimmer-ignore :class="tableHeadClass">
                                     <template v-if="hasGroupedHeader">
                                         <tr>
+                                            <th
+                                                v-if="props.draggable"
+                                                :rowspan="2"
+                                                class="sticky top-0 z-10 w-10 border-b border-surface-container-high px-2 py-4"
+                                                :class="headerBackgroundClass"
+                                                aria-label="Kolom urutan"
+                                            ></th>
                                             <template
                                                 v-for="(segment, segmentIndex) in headerSegments"
                                                 :key="segment.type === 'group'
@@ -2235,6 +2243,12 @@ onBeforeUnmount(() => {
 
                                     <tr v-else>
                                         <th
+                                            v-if="props.draggable"
+                                            class="sticky top-0 z-10 w-10 border-b border-surface-container-high px-2 py-4"
+                                            :class="headerBackgroundClass"
+                                            aria-label="Kolom urutan"
+                                        ></th>
+                                        <th
                                             v-for="column in visibleColumns"
                                             :key="column.id"
                                             :aria-sort="column.getIsSorted() === 'asc'
@@ -2272,6 +2286,10 @@ onBeforeUnmount(() => {
                                     <template v-if="isTableLoading">
                                         <tr v-for="skeletonRow in 5" :key="`skeleton-${skeletonRow}`">
                                             <td
+                                                v-if="props.draggable"
+                                                class="w-10 px-2 py-3"
+                                            ></td>
+                                            <td
                                                 v-for="column in visibleColumns"
                                                 :key="`skeleton-${skeletonRow}-${column.id}`"
                                                 :class="bodyCellClasses(column)"
@@ -2288,7 +2306,7 @@ onBeforeUnmount(() => {
 
                                     <template v-else-if="rows.length === 0">
                                         <tr>
-                                            <td :colspan="visibleColumns.length || 1" class="px-6 py-16 text-center">
+                                            <td :colspan="(visibleColumns.length || 1) + (props.draggable ? 1 : 0)" class="px-6 py-16 text-center">
                                                 <AppIcon name="search_off" :size="40" class="mx-auto mb-2 text-text-muted opacity-40" />
                                                 <p class="text-body-md text-text-muted">{{ props.emptyMessage }}</p>
                                             </td>
@@ -2304,15 +2322,28 @@ onBeforeUnmount(() => {
                                             v-for="(row, rowIndex) in rows"
                                             :key="row.id"
                                             :data-row-id="rowIdOf(row)"
-                                            :draggable="props.draggable"
                                             :class="rowClass(row, rowIndex)"
                                             :aria-label="rowHighlighted(row) ? 'Baris baru diperbarui' : undefined"
                                             @click.capture="captureRowAction(row, $event)"
-                                            @dragstart="onDragStart(rowIndex, $event)"
                                             @dragover="onDragOver(rowIndex, $event)"
                                             @drop.prevent="onDrop(rowIndex)"
                                             @dragend="onDragEnd"
                                         >
+                                            <td
+                                                v-if="props.draggable"
+                                                class="w-10 px-2 py-3 align-middle"
+                                            >
+                                                <span
+                                                    class="drag-handle inline-flex cursor-grab items-center justify-center rounded-lg p-1 text-text-muted transition-colors hover:bg-surface-container-low hover:text-secondary active:cursor-grabbing"
+                                                    draggable="true"
+                                                    title="Seret untuk mengubah urutan"
+                                                    aria-label="Seret untuk mengubah urutan"
+                                                    @dragstart="onDragStart(rowIndex, $event)"
+                                                    @click.stop
+                                                >
+                                                    <IconGripVertical :size="18" />
+                                                </span>
+                                            </td>
                                             <td
                                                 v-for="cell in row.getVisibleCells()"
                                                 :key="cell.id"

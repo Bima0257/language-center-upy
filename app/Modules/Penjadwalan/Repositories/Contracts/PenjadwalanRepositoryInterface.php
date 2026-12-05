@@ -57,6 +57,11 @@ interface PenjadwalanRepositoryInterface
      */
     public function slotMendatang(int $batas = 5): Collection;
 
+    /**
+     * @return Collection<int, SlotUjian>
+     */
+    public function slotLandingPublik(int $batas = 5): Collection;
+
     public function create(array $data): PeriodeUjian;
 
     public function update(PeriodeUjian $periode, array $data): PeriodeUjian;

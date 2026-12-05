@@ -1,6 +1,6 @@
 <script setup>
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import LangkahAlurTesTable from './Components/LangkahAlurTesTable.vue';
 import LangkahAlurTesFormModal from './Components/LangkahAlurTesFormModal.vue';
@@ -19,7 +19,6 @@ const showModal = ref(false);
 const creating = ref(true);
 const editingLangkah = ref(null);
 const reordering = ref(false);
-const originalOrder = ref('');
 
 const isSuperadmin = computed(() => (page.props.auth?.roles || []).includes('superadmin'));
 const permissions = computed(() => page.props.auth?.permissions || []);
@@ -45,14 +44,6 @@ const form = useForm(formData());
 const editForm = useForm(formData());
 
 const modalForm = computed(() => (creating.value ? form : editForm));
-
-watch(
-    () => props.langkah,
-    (langkah) => {
-        originalOrder.value = langkah.map((item) => item.id).join(',');
-    },
-    { immediate: true },
-);
 
 function openCreate() {
     if (!canCreate.value) return;
@@ -109,24 +100,10 @@ async function destroy(langkah) {
     });
 }
 
-function onReorder(event) {
+function onSaveOrder(ids) {
     if (!canReorder.value || reordering.value) return;
 
-    const previousIds = originalOrder.value.split(',').filter(Boolean);
-
-    if (
-        previousIds.length === 0
-        || typeof event.oldIndex !== 'number'
-        || typeof event.newIndex !== 'number'
-    ) {
-        return;
-    }
-
-    const ids = [...previousIds];
-    const [moved] = ids.splice(event.oldIndex, 1);
-    ids.splice(event.newIndex, 0, moved);
-
-    if (ids.join(',') === previousIds.join(',')) return;
+    if (!Array.isArray(ids) || ids.length === 0) return;
 
     reordering.value = true;
 
@@ -159,7 +136,7 @@ function onReorder(event) {
             @create="openCreate"
             @edit="startEdit"
             @delete="destroy"
-            @reorder="onReorder"
+            @save-order="onSaveOrder"
         />
 
         <LangkahAlurTesFormModal

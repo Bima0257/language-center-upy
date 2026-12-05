@@ -1,6 +1,6 @@
 <script setup>
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
-import { IconSelector, IconCheck, IconX } from '@tabler/icons-vue'
+import { IconChevronDown, IconCheck, IconX } from '@tabler/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -212,6 +212,7 @@ const sizeClasses = {
             <div class="relative">
                 <ListboxButton
                     ref="buttonElement"
+                    v-slot="{ open }"
                     class="w-full flex items-center justify-between gap-2 bg-surface-container-lowest border border-outline-variant text-text-body focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     :class="[sizeClasses[size], buttonClass]"
                     @click="toggleMenu"
@@ -231,7 +232,11 @@ const sizeClasses = {
                         >
                             <IconX :size="14" />
                         </BaseIconButton>
-                        <IconSelector :size="16" class="text-text-muted" />
+                        <IconChevronDown
+                            :size="16"
+                            class="shrink-0 text-text-muted transition-transform duration-200"
+                            :class="{ 'rotate-180': open }"
+                        />
                     </span>
                 </ListboxButton>
 

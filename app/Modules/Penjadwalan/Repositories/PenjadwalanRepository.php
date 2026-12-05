@@ -204,6 +204,49 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
             ->get();
     }
 
+    public function slotLandingPublik(int $batas = 5): Collection
+    {
+        $sekarang = now();
+        $tanggalSekarang = $sekarang->toDateString();
+        $jamSekarang = $sekarang->format('H:i:s');
+
+        return SlotUjian::query()
+            ->with([
+                'periodeUjian:id,ujian_id,judul,tanggal_mulai,tanggal_selesai,aktif',
+                'periodeUjian.ujian:id,program_tes_id,judul,mode,lingkup,aktif',
+                'periodeUjian.ujian.programTes:id,kode,nama,aktif',
+                'periodeUjian.periodePendaftaran:id,periode_ujian_id,nama,tanggal_dibuka,jam_dibuka,tanggal_ditutup,jam_ditutup,aktif',
+            ])
+            ->withCount([
+                'pendaftaranUjian as pendaftaran_aktif_count' => fn (Builder $query) => $query
+                    ->whereIn('status', [
+                        StatusPendaftaranUjian::PENDING,
+                        StatusPendaftaranUjian::APPROVED,
+                    ]),
+            ])
+            ->where('aktif', true)
+            ->where(function (Builder $query) use ($tanggalSekarang, $jamSekarang): void {
+                $query->whereDate('tanggal', '>', $tanggalSekarang)
+                    ->orWhere(function (Builder $query) use ($tanggalSekarang, $jamSekarang): void {
+                        $query->whereDate('tanggal', $tanggalSekarang)
+                            ->whereTime('waktu_mulai', '>', $jamSekarang);
+                    });
+            })
+            ->whereHas('periodeUjian', function (Builder $query): void {
+                $query->where('aktif', true)
+                    ->whereHas('ujian', fn (Builder $query) => $query
+                        ->where('aktif', true)
+                        ->where('mode', ModeUjian::OFFICIAL)
+                        ->where('lingkup', LingkupUjian::UMUM)
+                        ->whereHas('programTes', fn (Builder $query) => $query->where('aktif', true)))
+                    ->whereHas('periodePendaftaran', fn (Builder $query) => $query->where('aktif', true));
+            })
+            ->orderBy('tanggal')
+            ->orderBy('waktu_mulai')
+            ->limit($batas)
+            ->get();
+    }
+
     public function create(array $data): PeriodeUjian
     {
         return PeriodeUjian::create($data);

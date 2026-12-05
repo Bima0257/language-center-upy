@@ -11,6 +11,9 @@ import {
     IconFolders,
     IconCategory,
     IconListDetails,
+    IconHelpCircle,
+    IconSparkles,
+    IconInfoCircle,
     IconCalendarEvent,
     IconHistory,
     IconSettings,
@@ -19,6 +22,9 @@ import {
     IconPlayerPlay,
     IconTemplate,
     IconCarouselHorizontal,
+    IconTarget,
+    IconMapPin,
+    IconMailbox,
 } from "@tabler/icons-vue";
 
 export function getNav(roles, permissions = []) {
@@ -217,6 +223,42 @@ export function getNav(roles, permissions = []) {
                         icon: IconListDetails,
                         route: "admin.cms.alur-tes.daftar",
                         permission: "admin.cms.alur-tes.daftar",
+                    },
+                    {
+                        label: "FAQ",
+                        icon: IconHelpCircle,
+                        route: "admin.cms.faq.daftar",
+                        permission: "admin.cms.faq.daftar",
+                    },
+                    {
+                        label: "Keunggulan",
+                        icon: IconSparkles,
+                        route: "admin.cms.keunggulan.daftar",
+                        permission: "admin.cms.keunggulan.daftar",
+                    },
+                    {
+                        label: "Tentang",
+                        icon: IconInfoCircle,
+                        route: "admin.cms.tentang.daftar",
+                        permission: "admin.cms.tentang.daftar",
+                    },
+                    {
+                        label: "Visi & Misi",
+                        icon: IconTarget,
+                        route: "admin.cms.visi-misi.daftar",
+                        permission: "admin.cms.visi-misi.daftar",
+                    },
+                    {
+                        label: "Kontak",
+                        icon: IconMapPin,
+                        route: "admin.cms.kontak.daftar",
+                        permission: "admin.cms.kontak.daftar",
+                    },
+                    {
+                        label: "Pesan Kontak",
+                        icon: IconMailbox,
+                        route: "admin.cms.pesan-kontak.daftar",
+                        permission: "admin.cms.pesan-kontak.daftar",
                     },
                 ],
             },

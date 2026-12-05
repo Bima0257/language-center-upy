@@ -1,26 +1,47 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { IconArrowRight } from '@tabler/icons-vue';
+import BaseButton from '@/Components/Base/BaseButton.vue';
 </script>
 
 <template>
-    <section class="w-full mb-16">
-        <div class="bg-surface-white rounded-2xl p-8 md:p-12 text-center border border-outline-variant/30 shadow-standard relative overflow-hidden">
-            <div class="absolute -top-24 -left-24 w-64 h-64 bg-pastel-blue/40 rounded-full blur-3xl"></div>
-            <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-pastel-purple/40 rounded-full blur-3xl"></div>
-            <div class="relative z-10">
-                <h2 class="text-text-heading text-headline-md font-bold mb-4">
-                    Siap capai skor impianmu?
+    <section class="mb-16 w-full" aria-labelledby="cta-heading">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div class="max-w-3xl">
+                <span class="block h-[3px] w-10 rounded-full bg-accent" aria-hidden="true" />
+
+                <h2
+                    id="cta-heading"
+                    class="mt-3 text-[26px] font-bold leading-tight text-text-heading sm:text-[30px] lg:text-[34px]"
+                >
+                    Siap Melangkah ke Tahap Berikutnya?
                 </h2>
-                <p class="text-text-body text-body-md mb-10 max-w-xl mx-auto">
-                    Bergabunglah dengan ribuan mahasiswa yang telah meningkatkan skor Tes Bahasa mereka.
+                <p class="mt-3 text-[14px] leading-relaxed text-text-muted md:text-[15px]">
+                    Mulai perjalanan Anda menuju kompetensi bahasa Inggris yang lebih baik. Temukan program tes yang sesuai dan daftarkan diri Anda sekarang.
                 </p>
-                <Link :href="route('register')"
-                      class="inline-block bg-accent text-on-accent px-10 py-4 rounded-full font-bold text-title-lg hover:scale-105 active:scale-95 transition-all">
-                    Mulai Uji Coba Gratis
-                </Link>
-                <p class="mt-4 text-text-muted text-label-md">
-                    Tidak perlu kartu kredit. Batalkan kapan saja.
-                </p>
+            </div>
+
+            <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap lg:justify-end">
+                <BaseButton
+                    :href="route('register')"
+                    variant="primary"
+                    shape="pill"
+                    size="xs"
+                    class="group/cta h-11 w-full sm:w-auto"
+                >
+                    Daftar Sekarang
+                    <IconArrowRight
+                        :size="16"
+                        class="transition-transform duration-150 group-hover/cta:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
+                        aria-hidden="true"
+                    />
+                </BaseButton>
+
+                <a
+                    href="#program-tes"
+                    class="inline-flex h-11 w-full items-center justify-center rounded-full border border-outline-variant bg-transparent px-5 text-label-md font-semibold text-text-heading transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-2 sm:w-auto"
+                >
+                    Lihat Program Tes
+                </a>
             </div>
         </div>
     </section>

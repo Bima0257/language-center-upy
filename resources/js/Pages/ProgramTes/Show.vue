@@ -21,7 +21,7 @@ defineProps({
         <Navbar :can-login="canLogin" :can-register="canRegister" anchor-base="/" />
 
         <main class="w-full flex-1 py-8 md:py-12">
-            <div class="mx-auto w-full max-w-[1600px] px-4 md:px-12 xl:px-20">
+            <div class="w-full px-4 md:px-12 xl:px-20">
                 <nav class="mb-6 flex flex-wrap items-center gap-2 text-label-md text-text-muted" aria-label="Breadcrumb">
                     <Link href="/" class="transition-colors hover:text-primary">Beranda</Link>
                     <IconChevronRight :size="14" />
@@ -131,6 +131,6 @@ defineProps({
             </div>
         </main>
 
-        <Footer />
+        <Footer anchor-base="/" />
     </div>
 </template>

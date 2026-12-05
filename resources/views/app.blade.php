@@ -6,34 +6,22 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         @php
-            $landingComponents = ['Welcome/index', 'Auth/Login/index', 'Auth/Register/index', 'Auth/ConfirmPassword/index', 'Auth/ForgotPassword/index', 'Auth/ResetPassword/index', 'Auth/VerifyEmail/index'];
-            $authComponents = ['Auth/Login/index', 'Auth/Register/index', 'Auth/ConfirmPassword/index', 'Auth/ForgotPassword/index', 'Auth/ResetPassword/index', 'Auth/VerifyEmail/index'];
-            $isLanding = in_array($page['component'], $landingComponents);
-            $isAuth = in_array($page['component'], $authComponents);
             $usesTurnstile = in_array($page['component'], ['Auth/Login/index', 'Auth/Register/index'])
                 && (bool) config('services.turnstile.site_key');
         @endphp
-        @if($isLanding && !$isAuth)
         <script>
-            if (sessionStorage.theme === 'dark') {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
+            (function () {
+                try {
+                    const storedTheme = localStorage.getItem('theme')
+                        || sessionStorage.getItem('theme')
+                        || localStorage.getItem('dashboardTheme');
+
+                    document.documentElement.classList.toggle('dark', storedTheme === 'dark');
+                } catch (error) {
+                    document.documentElement.classList.remove('dark');
+                }
+            })();
         </script>
-        @elseif($isAuth)
-        <script>
-            document.documentElement.classList.remove('dark');
-        </script>
-        @else
-        <script>
-            if (localStorage.dashboardTheme === 'dark') {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-        </script>
-        @endif
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 

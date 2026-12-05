@@ -1,15 +1,9 @@
 <script setup>
 import { IconUsers, IconBooks, IconTrendingUp } from '@tabler/icons-vue';
-import { onMounted } from 'vue';
 
 defineProps({
     title: String,
     subtitle: String,
-});
-
-onMounted(() => {
-    document.documentElement.classList.remove('dark');
-    sessionStorage.theme = 'light';
 });
 </script>
 

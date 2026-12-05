@@ -2,6 +2,7 @@
 import { Link } from "@inertiajs/vue3";
 import { IconMenu2, IconSearch, IconMail, IconBell, IconSun, IconMoon, IconSettings, IconLogout } from "@tabler/icons-vue";
 import { ref, onMounted, onUnmounted } from "vue";
+import { useTheme } from "@/Composables/useTheme";
 
 defineEmits(["toggle-sidebar"]);
 
@@ -27,27 +28,9 @@ function onEscape(event) {
     }
 }
 
-const isDark = ref(false);
-
-function syncTheme() {
-    isDark.value = document.documentElement.classList.contains('dark');
-}
-
-function toggleTheme() {
-    isDark.value = !isDark.value;
-    if (isDark.value) {
-        document.documentElement.classList.add('dark');
-        localStorage.dashboardTheme = 'dark';
-    } else {
-        document.documentElement.classList.remove('dark');
-        localStorage.dashboardTheme = 'light';
-    }
-    document.dispatchEvent(new CustomEvent('dashboard-theme-changed'));
-}
+const { isDark, toggleTheme } = useTheme();
 
 onMounted(() => {
-    syncTheme();
-    document.addEventListener('dashboard-theme-changed', syncTheme);
     document.addEventListener('click', onDocumentClick);
     document.addEventListener('keydown', onEscape);
 });

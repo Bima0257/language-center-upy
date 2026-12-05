@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { IconLock, IconMail, IconUser } from '@tabler/icons-vue';
-import { onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import AuthInputField from '@/Pages/Auth/Components/AuthInputField.vue';
 import AuthPageIntro from '@/Pages/Auth/Components/AuthPageIntro.vue';
 import AuthShell from '@/Pages/Auth/Components/AuthShell.vue';
@@ -60,11 +60,6 @@ const submit = () => {
 const handleGoogleClick = () => {
     googleLoading.value = true;
 };
-
-onMounted(() => {
-    document.documentElement.classList.remove('dark');
-    sessionStorage.theme = 'light';
-});
 </script>
 
 <template>

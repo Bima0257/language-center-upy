@@ -70,20 +70,28 @@ function choose(option, hide) {
         :hide-on-scroll="props.hideOnScroll"
         popper-class="min-w-48 rounded-xl border border-surface-container-high bg-surface-white p-1 shadow-soft"
     >
-        <button
-            type="button"
-            class="inline-flex w-full items-center justify-between gap-2 rounded-full border border-surface-container-high px-4 text-body-md text-text-body transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary disabled:cursor-not-allowed disabled:opacity-50 font-semibold"
-            :class="[
-                props.tall ? 'h-10' : 'h-9',
-                props.solidBackground ? 'bg-surface-container-low' : 'bg-surface-white',
-                'hover:bg-surface-container-low',
-            ]"
-            :aria-label="props.label"
-            aria-haspopup="menu"
-        >
-            <span class="truncate">{{ triggerLabel }}</span>
-            <AppIcon name="chevron_down" class="shrink-0 text-text-muted" :size="14" />
-        </button>
+        <template #default="{ open }">
+            <button
+                type="button"
+                class="inline-flex w-full items-center justify-between gap-2 rounded-full border border-surface-container-high px-4 text-body-md text-text-body transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary disabled:cursor-not-allowed disabled:opacity-50 font-semibold"
+                :class="[
+                    props.tall ? 'h-10' : 'h-9',
+                    props.solidBackground ? 'bg-surface-container-low' : 'bg-surface-white',
+                    'hover:bg-surface-container-low',
+                ]"
+                :aria-label="props.label"
+                aria-haspopup="menu"
+                :aria-expanded="open"
+            >
+                <span class="truncate">{{ triggerLabel }}</span>
+                <AppIcon
+                    name="chevron_down"
+                    class="shrink-0 text-text-muted transition-transform duration-200"
+                    :class="{ 'rotate-180': open }"
+                    :size="14"
+                />
+            </button>
+        </template>
 
         <template #items="{ hide }">
             <div role="menu" :aria-label="props.label" class="max-h-64 overflow-y-auto modal-scrollbar">
