@@ -11,6 +11,7 @@ const props = defineProps({
     programTes: { type: Object, required: true },
     skema: { type: Object, required: true },
     interpretasiSkor: { type: Array, default: () => [] },
+    interpretasiLengkap: { type: Boolean, default: true },
     memilikiUjianAktif: { type: Boolean, default: false },
 });
 
@@ -89,6 +90,10 @@ async function destroy(interp) {
             </p>
             <p v-if="props.memilikiUjianAktif" class="mt-2 text-label-md text-text-muted">
                 Program tes dipakai ujian aktif — interpretasi skor dikunci.
+            </p>
+
+            <p v-if="!props.interpretasiLengkap" class="mt-2 rounded-xl bg-warning-container px-4 py-3 text-label-md text-on-warning-container">
+                Interpretasi skor belum mencakup seluruh total skor. Ujian tidak dapat dimulai sampai rentang interpretasi dilengkapi.
             </p>
         </BaseCard>
 

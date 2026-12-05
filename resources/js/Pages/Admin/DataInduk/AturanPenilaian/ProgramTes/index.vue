@@ -10,6 +10,7 @@ const props = defineProps({
     skema: { type: Object, required: true },
     aturanPenilaian: { type: Array, default: () => [] },
     interpretasiSkor: { type: Array, default: () => [] },
+    interpretasiLengkap: { type: Boolean, default: true },
     total: { type: Object, default: () => ({ minimum: 0, maksimum: 0 }) },
     memilikiUjianAktif: { type: Boolean, default: false },
 });
@@ -56,6 +57,10 @@ function ubahUrl(rule) {
 
             <p v-if="props.memilikiUjianAktif" class="mt-2 text-label-md text-text-muted">
                 Program tes dipakai ujian aktif — aturan penilaian dikunci.
+            </p>
+
+            <p v-if="!props.interpretasiLengkap" class="mt-2 rounded-xl bg-warning-container px-4 py-3 text-label-md text-on-warning-container">
+                Interpretasi skor belum mencakup seluruh total skor. Ujian tidak dapat dimulai sampai rentang interpretasi dilengkapi.
             </p>
 
             <p class="mt-2 text-label-md text-text-muted">

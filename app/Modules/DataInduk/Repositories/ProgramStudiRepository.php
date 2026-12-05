@@ -23,7 +23,10 @@ class ProgramStudiRepository implements ProgramStudiRepositoryInterface
 
     public function semuaAktifBerurutan(): Collection
     {
-        return ProgramStudi::where('aktif', true)->orderBy('nama')->get();
+        return ProgramStudi::where('aktif', true)
+            ->whereHas('fakultas', fn ($query) => $query->where('aktif', true))
+            ->orderBy('nama')
+            ->get();
     }
 
     public function create(array $data): ProgramStudi

@@ -13,6 +13,7 @@ use App\Modules\Penilaian\Repositories\Contracts\SkemaPenilaianRepositoryInterfa
 use App\Modules\Ujian\Services\LayananUjian;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LayananAturanPenilaian
 {
@@ -24,6 +25,7 @@ class LayananAturanPenilaian
         private InterpretasiSkorRepositoryInterface $interpretasiRepo,
         private LayananKonversiSkor $layananKonversi,
         private LayananInterpretasiSkor $layananInterpretasi,
+        private LayananValidasiInterpretasiSkor $validasiInterpretasi,
         private LayananUjian $layananUjian,
     ) {}
 
@@ -87,6 +89,7 @@ class LayananAturanPenilaian
             'skema' => $skema,
             'aturanPenilaian' => $aturanPenilaian,
             'interpretasiSkor' => $this->interpretasiRepo->semuaUntukSkema($skema->id),
+            'interpretasiLengkap' => $this->interpretasiLengkap($skema),
             'memilikiUjianAktif' => $this->layananUjian->adaUjianAktifUntukProgramTes($programTes->id),
             'total' => [
                 'minimum' => $totalMinimum,
@@ -136,6 +139,7 @@ class LayananAturanPenilaian
             'programTes' => $programTes,
             'skema' => $skema,
             'interpretasiSkor' => $this->interpretasiRepo->semuaUntukSkema($skema->id),
+            'interpretasiLengkap' => $this->interpretasiLengkap($skema),
             'memilikiUjianAktif' => $this->layananUjian->adaUjianAktifUntukProgramTes($programTes->id),
         ];
     }
@@ -152,6 +156,14 @@ class LayananAturanPenilaian
         if ($this->layananUjian->adaUjianAktifUntukProgramTes($skema->program_tes_id)) {
             throw new \RuntimeException('Aturan penilaian tidak dapat diubah karena program tes dipakai ujian aktif.');
         }
+
+        $tabelKonversi = collect($data['tabel_konversi'])
+            ->mapWithKeys(fn (mixed $nilai, int|string $kunci): array => [(int) $kunci => (int) $nilai])
+            ->sortKeys();
+
+        $data['skor_mentah_maksimum'] = (int) $tabelKonversi->keys()->max();
+        $data['skor_skala_minimum'] = (int) $tabelKonversi->min();
+        $data['skor_skala_maksimum'] = (int) $tabelKonversi->max();
 
         DB::transaction(function () use ($skema, $section, $data): void {
             $this->aturanRepo->updateOrCreate($skema->id, $section->id, [
@@ -284,6 +296,30 @@ class LayananAturanPenilaian
             'interpretasi' => $interpretasi,
             'lulus' => (bool) ($interpretasi['lulus'] ?? false),
         ];
+    }
+
+    private function interpretasiLengkap(SkemaPenilaian $skema): bool
+    {
+        $rentang = $this->interpretasiRepo->semuaUntukSkema($skema->id)
+            ->map(fn ($interpretasi): array => [
+                'skor_minimum' => $interpretasi->skor_minimum,
+                'skor_maksimum' => $interpretasi->skor_maksimum,
+            ])
+            ->values()
+            ->all();
+
+        try {
+            $this->validasiInterpretasi->pastikanValid(
+                $rentang,
+                $skema->skala_total_minimum !== null ? (float) $skema->skala_total_minimum : null,
+                $skema->skala_total_maksimum !== null ? (float) $skema->skala_total_maksimum : null,
+                true,
+            );
+        } catch (ValidationException) {
+            return false;
+        }
+
+        return true;
     }
 
     private function perbaruiTotalSkema(SkemaPenilaian $skema): void

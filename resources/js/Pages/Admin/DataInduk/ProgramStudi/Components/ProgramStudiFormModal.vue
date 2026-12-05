@@ -8,6 +8,7 @@ const props = defineProps({
     form: { type: Object, required: true },
     fakultas: { type: Array, default: () => [] },
     lockFaculty: { type: Boolean, default: false },
+    fakultasAktif: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['close', 'submit']);
@@ -62,7 +63,15 @@ const emit = defineEmits(['close', 'submit']);
                         <p v-if="props.form.errors.kode" class="text-error-red text-xs mt-1">{{ props.form.errors.kode }}</p>
                     </div>
                 </BaseFormGrid>
-                <BaseToggle v-model="props.form.aktif" label="Program studi aktif" />
+                <BaseToggle
+                    v-model="props.form.aktif"
+                    label="Program studi aktif"
+                    :disabled="!props.fakultasAktif && !props.form.aktif"
+                />
+                <p v-if="!props.fakultasAktif" class="mt-1 text-xs text-text-muted">
+                    Fakultas nonaktif. Aktifkan fakultas terlebih dahulu untuk mengaktifkan program studi.
+                </p>
+                <p v-if="props.form.errors.aktif" class="mt-1 text-xs text-error-red">{{ props.form.errors.aktif }}</p>
             </form>
         </template>
         <template #footer>

@@ -19,13 +19,21 @@ class SoalRepository implements SoalRepositoryInterface
         $materiId = $filter['materi_soal_id'] ?? null;
         $partSoalId = $filter['part_soal_id'] ?? null;
 
-        return Soal::with(['materiSoal.mediaMateriSoal', 'bankSoal', 'section', 'partSoal'])
+        return Soal::query()
+            ->with(['materiSoal.mediaMateriSoal', 'bankSoal', 'section', 'partSoal'])
             ->withCount('partUjian')
-            ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
-            ->when($bankSoalId, fn ($q) => $q->where('bank_soal_id', $bankSoalId))
-            ->when($materiId, fn ($q) => $q->where('materi_soal_id', $materiId))
-            ->when($partSoalId, fn ($q) => $q->where('part_soal_id', $partSoalId))
-            ->orderBy('created_at', 'desc')
+            ->leftJoin('part_soal', 'part_soal.id', '=', 'soal.part_soal_id')
+            ->leftJoin('materi_soal', 'materi_soal.id', '=', 'soal.materi_soal_id')
+            ->select('soal.*')
+            ->when($sectionId, fn ($q) => $q->where('soal.section_id', $sectionId))
+            ->when($bankSoalId, fn ($q) => $q->where('soal.bank_soal_id', $bankSoalId))
+            ->when($materiId, fn ($q) => $q->where('soal.materi_soal_id', $materiId))
+            ->when($partSoalId, fn ($q) => $q->where('soal.part_soal_id', $partSoalId))
+            ->orderByRaw('COALESCE(part_soal.urutan, 999999)')
+            ->orderByRaw('COALESCE(materi_soal.urutan, 999999)')
+            ->orderBy('materi_soal.id')
+            ->orderBy('soal.urutan')
+            ->orderBy('soal.id')
             ->paginate($perPage)
             ->withQueryString();
     }
@@ -123,6 +131,24 @@ class SoalRepository implements SoalRepositoryInterface
         return Soal::where('materi_soal_id', $materiId)->max('urutan') ?? 0;
     }
 
+    public function urutanMaksimumSoal(
+        string $bankId,
+        string $sectionId,
+        string $partSoalId,
+        ?string $materiId = null,
+    ): int {
+        return (int) (Soal::query()
+            ->where('bank_soal_id', $bankId)
+            ->where('section_id', $sectionId)
+            ->where('part_soal_id', $partSoalId)
+            ->when(
+                $materiId !== null,
+                fn ($query) => $query->where('materi_soal_id', $materiId),
+                fn ($query) => $query->whereNull('materi_soal_id'),
+            )
+            ->max('urutan') ?? 0);
+    }
+
     public function semuaUntukPratinjauBank(string $bankId): Collection
     {
         return Soal::with(['materiSoal.mediaMateriSoal', 'section', 'partSoal'])
@@ -134,8 +160,21 @@ class SoalRepository implements SoalRepositoryInterface
 
     public function semuaKunciJawabanUntukBank(string $bankId): Collection
     {
-        return Soal::with(['section:id,nama,urutan', 'partSoal:id,nama,urutan'])
-            ->select(['id', 'bank_soal_id', 'section_id', 'part_soal_id', 'teks_soal', 'kunci_jawaban', 'urutan'])
+        return Soal::with([
+            'section:id,nama,urutan',
+            'partSoal:id,nama,urutan',
+            'materiSoal:id,urutan',
+        ])
+            ->select([
+                'id',
+                'bank_soal_id',
+                'section_id',
+                'part_soal_id',
+                'materi_soal_id',
+                'teks_soal',
+                'kunci_jawaban',
+                'urutan',
+            ])
             ->where('bank_soal_id', $bankId)
             ->orderBy('urutan')
             ->orderBy('id')
@@ -144,10 +183,22 @@ class SoalRepository implements SoalRepositoryInterface
 
     public function soalDenganSectionUntukProgramTes(string $sectionId, ?string $programTesId, ?string $bankId = null): Collection
     {
-        return Soal::where('section_id', $sectionId)
-            ->when($bankId, fn ($q) => $q->where('bank_soal_id', $bankId))
+        return Soal::query()
+            ->select('soal.*')
+            ->leftJoin('part_soal', 'part_soal.id', '=', 'soal.part_soal_id')
+            ->leftJoin('materi_soal', 'materi_soal.id', '=', 'soal.materi_soal_id')
+            ->where('soal.section_id', $sectionId)
+            ->when($bankId, fn ($q) => $q->where('soal.bank_soal_id', $bankId))
             ->when($programTesId, fn ($q) => $q->whereHas('bankSoal', fn ($b) => $b->where('program_tes_id', $programTesId)))
-            ->orderBy('id')
+            ->where(function ($query): void {
+                $query->whereNull('soal.part_soal_id')
+                    ->orWhere('part_soal.aktif', true);
+            })
+            ->orderByRaw('COALESCE(part_soal.urutan, 999999)')
+            ->orderByRaw('COALESCE(materi_soal.urutan, 999999)')
+            ->orderBy('materi_soal.id')
+            ->orderBy('soal.urutan')
+            ->orderBy('soal.id')
             ->get();
     }
 

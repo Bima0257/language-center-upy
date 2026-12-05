@@ -437,6 +437,7 @@ class UjianSeeder extends Seeder
                 'skema_penilaian_id' => $skema?->id,
                 'snapshot_penilaian' => $snapshotPenilaian,
                 'snapshot_identitas' => $this->snapshotIdentitas($pengguna),
+                'batas_pelanggaran' => $slot->periodeUjian->ujian->programTes->batas_pelanggaran,
                 'jenis_perangkat' => 'desktop',
                 'agen_pengguna_perangkat' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                 ...$tambahan,

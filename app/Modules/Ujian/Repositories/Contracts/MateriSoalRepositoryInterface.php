@@ -17,6 +17,13 @@ interface MateriSoalRepositoryInterface
      */
     public function semuaUntukBank(string $bankSoalId): Collection;
 
+    /**
+     * Materi pada bank yang tidak dipakai soal mana pun.
+     *
+     * @return Collection<int, MateriSoal>
+     */
+    public function semuaTanpaSoalUntukBank(string $bankSoalId): Collection;
+
     public function find(string $id): ?MateriSoal;
 
     public function create(array $data): MateriSoal;

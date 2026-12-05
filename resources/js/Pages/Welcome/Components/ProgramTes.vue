@@ -11,7 +11,7 @@ defineProps({
 <template>
     <section id="program-tes" class="w-full mb-16 scroll-mt-[88px] md:scroll-mt-4" aria-labelledby="program-tes-heading">
         <div class="mb-6">
-            <span class="block h-0.5 w-8 rounded-full bg-accent" aria-hidden="true" />
+            <span class="block h-[3px] w-10 rounded-full bg-accent" aria-hidden="true" />
 
             <h2 id="program-tes-heading" class="mt-3 text-headline-md font-bold text-text-heading">
                 Program Tes yang Tersedia

@@ -145,6 +145,7 @@ class MulaiSesiUjian
                     'snapshot_penilaian' => $snapshotPenilaian,
                     'snapshot_identitas' => $snapshotIdentitas,
                     'skor_total_maksimum' => $snapshotPenilaian['skala_total_maksimum'],
+                    'batas_pelanggaran' => $ujian->programTes->batas_pelanggaran,
                     'jenis_perangkat' => $jenisPerangkat,
                     'agen_pengguna_perangkat' => $agenPenggunaPerangkat,
                     'lokasi_swafoto' => $lokasiSwafoto,
@@ -231,6 +232,7 @@ class MulaiSesiUjian
                 'snapshot_penilaian' => $snapshotPenilaian,
                 'snapshot_identitas' => $snapshotIdentitas,
                 'skor_total_maksimum' => $snapshotPenilaian['skala_total_maksimum'],
+                'batas_pelanggaran' => $ujian->programTes->batas_pelanggaran,
             ]);
 
             $this->sesiPartRepo->mulai(

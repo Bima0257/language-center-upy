@@ -11,6 +11,7 @@ const MAX_ROWS = 10;
 const props = defineProps({
     programTes: { type: Object, required: true },
     skema: { type: Object, required: true },
+    interpretasiLengkap: { type: Boolean, default: true },
     memilikiUjianAktif: { type: Boolean, default: false },
 });
 
@@ -153,6 +154,10 @@ function submit() {
     >
         <div v-if="props.memilikiUjianAktif" class="mb-4 rounded-2xl bg-surface-container px-5 py-4 text-label-md text-text-muted">
             Program tes dipakai ujian aktif — interpretasi skor dikunci.
+        </div>
+
+        <div v-if="!props.interpretasiLengkap" class="mb-4 rounded-2xl bg-warning-container px-5 py-4 text-label-md text-on-warning-container">
+            Interpretasi skor belum mencakup seluruh total skor. Ujian tidak dapat dimulai sampai rentang interpretasi dilengkapi.
         </div>
 
         <InterpretasiSkorBulkTable

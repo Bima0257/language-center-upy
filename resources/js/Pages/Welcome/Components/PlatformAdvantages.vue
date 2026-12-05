@@ -25,7 +25,7 @@ defineProps({
                 href="#program-tes"
                 class="group inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-md text-[14px] font-semibold text-primary transition-colors hover:text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 sm:min-h-0 sm:self-auto"
             >
-                Pelajari Layanan
+                Lihat Program Tes
                 <IconArrowRight
                     :size="16"
                     class="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"

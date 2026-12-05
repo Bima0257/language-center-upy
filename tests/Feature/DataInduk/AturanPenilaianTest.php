@@ -93,6 +93,34 @@ class AturanPenilaianTest extends TestCase
         $this->assertEquals([0 => 100, 1 => 155, 2 => 200], $aturan->tabel_konversi);
     }
 
+    public function test_skor_skala_dihitung_ulang_dari_tabel_konversi(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Reading')
+            ->firstOrFail();
+        $skema = $this->skema($programTes);
+
+        $this->put(
+            "/admin/data-induk/aturan-penilaian/skema/{$skema->id}/section/{$section->id}",
+            [
+                'tabel_konversi' => [0 => 100, 1 => 150, 2 => 200],
+                'skor_mentah_maksimum' => 2,
+                'skor_skala_minimum' => 0,
+                'skor_skala_maksimum' => 400,
+            ],
+        )->assertRedirect();
+
+        $aturan = AturanPenilaian::where('skema_penilaian_id', $skema->id)
+            ->where('section_id', $section->id)
+            ->firstOrFail();
+
+        $this->assertSame(2, $aturan->skor_mentah_maksimum);
+        $this->assertSame(100, $aturan->skor_skala_minimum);
+        $this->assertSame(200, $aturan->skor_skala_maksimum);
+    }
+
     public function test_tabel_konversi_harus_lengkap(): void
     {
         $this->masukSebagai('admin');

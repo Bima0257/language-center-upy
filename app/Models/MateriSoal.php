@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $bank_soal_id
  * @property string $judul
  * @property string|null $isi_teks
+ * @property int $urutan
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read string|null $url_audio
@@ -37,13 +38,29 @@ class MateriSoal extends Model
         'bank_soal_id',
         'judul',
         'isi_teks',
+        'urutan',
     ];
 
     protected $appends = ['url_audio', 'url_gambar', 'memiliki_audio', 'memiliki_gambar'];
 
     protected function casts(): array
     {
-        return [];
+        return [
+            'urutan' => 'integer',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (MateriSoal $materi): void {
+            if ((int) $materi->urutan > 0) {
+                return;
+            }
+
+            $materi->urutan = (int) (static::query()
+                ->where('bank_soal_id', $materi->bank_soal_id)
+                ->max('urutan') ?? 0) + 1;
+        });
     }
 
     public function bankSoal(): BelongsTo

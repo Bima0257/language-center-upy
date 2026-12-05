@@ -114,8 +114,13 @@ const hasLockedPart = computed(() =>
                                             <BaseButton
                                                 variant="danger"
                                                 icon-only
-                                                title="Hapus"
-                                                aria-label="Hapus"
+                                                :disabled="Number(element.soal_count || 0) > 0"
+                                                :title="Number(element.soal_count || 0) > 0
+                                                    ? 'Tidak bisa dihapus karena masih memiliki soal'
+                                                    : 'Hapus'"
+                                                :aria-label="Number(element.soal_count || 0) > 0
+                                                    ? 'Tidak bisa dihapus karena masih memiliki soal'
+                                                    : 'Hapus'"
                                                 @click="emit('delete', element)"
                                             >
                                                 <IconTrash :size="16" />

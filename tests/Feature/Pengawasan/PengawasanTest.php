@@ -150,6 +150,20 @@ class PengawasanTest extends TestCase
         );
     }
 
+    public function test_batas_pelanggaran_sesi_memakai_snapshot(): void
+    {
+        $this->masukSebagai('admin');
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi(3);
+        $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
+            'batas_pelanggaran' => 3,
+        ]);
+
+        $ujianResmi->programTes->update(['batas_pelanggaran' => 5]);
+
+        $this->assertSame(3, $sesi->fresh()->batasPelanggaranMaksimum());
+    }
+
     public function test_detail_sesi_tidak_mengirim_kunci_jawaban(): void
     {
         $this->masukSebagai('admin');

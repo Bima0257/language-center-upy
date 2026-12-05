@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ujian;
 
 use App\Models\BankSoal;
+use App\Models\MateriSoal;
 use App\Models\PartSoal;
 use App\Models\PartUjian;
 use App\Models\Pengguna;
@@ -310,12 +311,111 @@ class UjianTest extends TestCase
                 ->values()
                 ->all();
             $soalUjian = $partUjian->soalPartUjian()
-                ->orderBy('soal_id')
                 ->pluck('soal_id')
+                ->sort()
+                ->values()
                 ->all();
 
             $this->assertSame($soalBank, $soalUjian);
         }
+    }
+
+    public function test_attach_soal_ujian_mengikuti_urutan_materi_dan_melewati_part_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $section = Section::where('nama', 'Reading')->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $section->program_tes_id,
+            'nama' => 'Bank Urutan Materi Ujian '.uniqid(),
+            'aktif' => true,
+        ]);
+        $partAktif = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Aktif',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+        $partNonaktif = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Nonaktif',
+            'urutan' => 2,
+            'aktif' => false,
+        ]);
+
+        $materiPertama = MateriSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Materi Pertama',
+            'isi_teks' => '<p>Materi pertama.</p>',
+        ]);
+        $materiKedua = MateriSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Materi Kedua',
+            'isi_teks' => '<p>Materi kedua.</p>',
+        ]);
+        $materiNonaktif = MateriSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Materi Part Nonaktif',
+            'isi_teks' => '<p>Materi nonaktif.</p>',
+        ]);
+
+        MateriSoal::whereKey($materiPertama->id)->update([
+            'created_at' => now()->subMinutes(3),
+            'updated_at' => now()->subMinutes(3),
+        ]);
+        MateriSoal::whereKey($materiKedua->id)->update([
+            'created_at' => now()->subMinutes(2),
+            'updated_at' => now()->subMinutes(2),
+        ]);
+        MateriSoal::whereKey($materiNonaktif->id)->update([
+            'created_at' => now()->subMinute(),
+            'updated_at' => now()->subMinute(),
+        ]);
+
+        $buatSoal = function (MateriSoal $materi, PartSoal $part, string $teks, int $urutan): Soal {
+            return Soal::create([
+                'bank_soal_id' => $materi->bank_soal_id,
+                'materi_soal_id' => $materi->id,
+                'section_id' => $part->section_id,
+                'part_soal_id' => $part->id,
+                'teks_soal' => $teks,
+                'pilihan_a' => 'A',
+                'pilihan_b' => 'B',
+                'pilihan_c' => 'C',
+                'pilihan_d' => 'D',
+                'kunci_jawaban' => 'A',
+                'urutan' => $urutan,
+            ]);
+        };
+
+        $soalMateriPertama = $buatSoal($materiPertama, $partAktif, 'Soal materi pertama', 2);
+        $soalMateriKedua = $buatSoal($materiKedua, $partAktif, 'Soal materi kedua', 1);
+        $soalPartNonaktif = $buatSoal($materiNonaktif, $partNonaktif, 'Soal part nonaktif', 1);
+
+        $ujian = app(LayananUjian::class)->buatDenganPart([
+            'program_tes_id' => $section->program_tes_id,
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Ujian Urutan Materi '.uniqid(),
+            'deskripsi' => '',
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 120,
+            'aktif' => true,
+        ]);
+
+        $partUjian = $ujian->partUjian()
+            ->where('section_id', $section->id)
+            ->firstOrFail();
+
+        $urutanSoal = $partUjian->soalPartUjian()
+            ->orderBy('urutan')
+            ->pluck('soal_id')
+            ->all();
+
+        $this->assertSame([$soalMateriPertama->id, $soalMateriKedua->id], $urutanSoal);
+        $this->assertNotContains($soalPartNonaktif->id, $urutanSoal);
     }
 
     public function test_deskripsi_ujian_disimpan_sebagai_html_tersanitasi(): void

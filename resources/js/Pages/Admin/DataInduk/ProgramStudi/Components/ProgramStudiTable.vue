@@ -9,6 +9,7 @@ import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 const props = defineProps({
     programStudi: { type: Array, default: () => [] },
     tableKey: { type: String, default: 'admin-program-studi' },
+    canCreate: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['create', 'edit', 'delete']);
@@ -71,7 +72,7 @@ const columns = [
         searchable
     >
         <template #actions>
-            <BaseTambahData @click="emit('create')" />
+            <BaseTambahData :disabled="!props.canCreate" @click="emit('create')" />
         </template>
     </AppDataTable>
 </template>

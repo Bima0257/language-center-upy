@@ -57,8 +57,10 @@ class LayananSoal
 
         return [
             'bankSoal' => $this->bankSoalRepo->semuaAktifBerurutan(),
-            'opsiSection' => $this->opsiSection($bankSoal?->program_tes_id),
-            'partSoal' => $this->partSoalRepo->semuaAktifBerurutan(),
+            'opsiSection' => $bankSoal !== null ? $this->opsiSection($bankSoal->program_tes_id) : [],
+            'partSoal' => $bankSoal !== null
+                ? $this->partSoalRepo->semuaAktifDenganBank($bankSoal->id)
+                : new Collection,
             'materiSoal' => $bankSoal !== null
                 ? $this->materiSoalRepo->semuaUntukBank($bankSoal->id)
                 : new Collection,
@@ -73,12 +75,9 @@ class LayananSoal
     public function dataDaftar(array $filter): array
     {
         $bankSoalId = $filter['bank_soal_id'] ?? null;
-        $partSoal = $this->partSoalRepo->semuaAktifBerurutan();
 
         if (empty($bankSoalId) && ! empty($filter['part_soal_id'])) {
-            $partSoalTerpilih = $partSoal->first(
-                fn (PartSoal $part): bool => $part->id === $filter['part_soal_id'],
-            );
+            $partSoalTerpilih = $this->partSoalRepo->find($filter['part_soal_id']);
             $bankSoalId = $partSoalTerpilih?->bank_soal_id;
         }
 
@@ -88,7 +87,11 @@ class LayananSoal
         if ($bankSoal !== null) {
             $programTesId = $bankSoal->program_tes_id;
         }
-        $opsiSection = $this->opsiSection($bankSoal?->program_tes_id);
+
+        $opsiSection = $bankSoal !== null ? $this->opsiSection($bankSoal->program_tes_id) : [];
+        $partSoal = $bankSoal !== null
+            ? $this->partSoalRepo->semuaAktifDenganBank($bankSoal->id)
+            : new Collection;
         $normalizedFilter = $filter;
 
         if ($bankSoalId !== null) {
@@ -156,6 +159,9 @@ class LayananSoal
             'soal' => $soal,
             'programTes' => $this->programTesRepo->semuaAktifBerurutan(),
             'bankSoal' => $this->bankSoalRepo->semuaAktifDenganProgramTesDanJumlah($programTesId),
+            'materiYatim' => $bankSoal !== null
+                ? $this->materiSoalRepo->semuaTanpaSoalUntukBank($bankSoal->id)
+                : new Collection,
             'bankSoalTerpilih' => $bankSoal,
             'bankTerkunci' => $bankTerkunci,
             'opsiSection' => $opsiSection,
@@ -180,12 +186,17 @@ class LayananSoal
 
         $soal = $this->soalRepo->semuaKunciJawabanUntukBank($bankSoal->id)
             ->sortBy(function (Soal $item): string {
+                $materi = $item->materiSoal;
                 $urutanPart = $item->partSoal === null ? 999 : $item->partSoal->urutan;
+                $urutanMateri = $materi === null ? 999 : $materi->urutan;
+                $idMateri = $materi === null ? '' : $materi->id;
 
                 return sprintf(
-                    '%03d-%03d-%03d-%s',
+                    '%03d-%03d-%03d-%s-%03d-%s',
                     $item->section->urutan,
                     $urutanPart,
+                    $urutanMateri,
+                    $idMateri,
                     $item->urutan,
                     $item->id,
                 );
@@ -221,9 +232,10 @@ class LayananSoal
     public function simpanPustaka(array $validated, ?Request $request): int
     {
         $storedFiles = [];
+        $materiTercatatId = null;
 
         try {
-            $count = DB::transaction(function () use ($validated, $request, &$storedFiles) {
+            $count = DB::transaction(function () use ($validated, $request, &$storedFiles, &$materiTercatatId) {
                 $bankSoalId = $validated['bank_soal_id'];
                 $this->pastikanBankBelumDipakai($bankSoalId);
                 $materiId = $validated['materi_soal_id'] ?? null;
@@ -235,24 +247,25 @@ class LayananSoal
                 }
 
                 $materi = $materiId ? $this->materiSoalRepo->find($materiId) : null;
+                $materiTercatatId = $materiId;
 
                 if ($materi !== null) {
                     $this->pastikanMateriMilikBank($materi, $bankSoalId);
                 }
 
-                $urutan = $materiId ? $this->soalRepo->urutanMaksimumMateriSoal($materiId) + 1 : 1;
-
+                $urutanPerGrup = [];
                 $konfigurasiKebijakan = [];
 
                 $baris = [];
                 foreach ($validated['soal'] as $dataSoal) {
                     $sectionId = $dataSoal['section_id'];
+                    $partSoalId = $dataSoal['part_soal_id'];
                     $konfigurasi = $konfigurasiKebijakan[$sectionId] ??= $this->selesaikanKebijakanAtauGagal($sectionId, 'soal');
 
                     $this->pastikanKonteksSoal(
                         $bankSoalId,
                         $sectionId,
-                        $dataSoal['part_soal_id'],
+                        $partSoalId,
                         'soal',
                     );
                     $this->kebijakanMateri->pastikanMateriDiizinkan($konfigurasi, $materi, 'soal');
@@ -261,10 +274,21 @@ class LayananSoal
                         $this->pastikanIntegritasTeks($dataSoal, 'soal');
                     }
 
+                    $kunciGrup = $sectionId.'|'.$partSoalId.'|'.($materiId ?? 'tanpa-materi');
+
+                    if (! isset($urutanPerGrup[$kunciGrup])) {
+                        $urutanPerGrup[$kunciGrup] = $this->soalRepo->urutanMaksimumSoal(
+                            $bankSoalId,
+                            $sectionId,
+                            $partSoalId,
+                            $materiId,
+                        ) + 1;
+                    }
+
                     $baris[] = [
                         'bank_soal_id' => $bankSoalId,
                         'section_id' => $sectionId,
-                        'part_soal_id' => $dataSoal['part_soal_id'],
+                        'part_soal_id' => $partSoalId,
                         'materi_soal_id' => $materiId,
                         'teks_soal' => $dataSoal['teks_soal'] ?? '',
                         'pilihan_a' => $dataSoal['pilihan_a'] ?? '',
@@ -272,7 +296,7 @@ class LayananSoal
                         'pilihan_c' => $dataSoal['pilihan_c'] ?? '',
                         'pilihan_d' => $dataSoal['pilihan_d'] ?? '',
                         'kunci_jawaban' => $dataSoal['kunci_jawaban'],
-                        'urutan' => $urutan++,
+                        'urutan' => $urutanPerGrup[$kunciGrup]++,
                         'pembuat_id' => auth()->id(),
                     ];
                 }
@@ -299,7 +323,7 @@ class LayananSoal
                 ->event('created')
                 ->withProperties([
                     'jumlah' => $count,
-                    'materi_soal_id' => $validated['materi_soal_id'] ?? null,
+                    'materi_soal_id' => $materiTercatatId,
                 ])
                 ->log('Soal dibuat');
         }
@@ -339,6 +363,18 @@ class LayananSoal
             $section->id => $this->kebijakanMateri->materiUntuk($section->id),
         ]);
 
+        $urutkanSoal = function (Soal $item): string {
+            $materi = $item->materiSoal;
+
+            return sprintf(
+                '%03d-%s-%03d-%s',
+                $materi === null ? 999 : $materi->urutan,
+                $materi === null ? '' : $materi->id,
+                $item->urutan,
+                $item->id,
+            );
+        };
+
         $blocks = [];
         $nomorGlobal = 1;
 
@@ -354,7 +390,7 @@ class LayananSoal
             foreach ($partsSection as $part) {
                 $soalPart = $soalSection
                     ->where('part_soal_id', $part->id)
-                    ->sortBy('urutan')
+                    ->sortBy($urutkanSoal)
                     ->values();
 
                 if ($soalPart->isEmpty()) {
@@ -374,7 +410,7 @@ class LayananSoal
 
             $soalStandalone = $soalSection
                 ->whereNull('part_soal_id')
-                ->sortBy('urutan')
+                ->sortBy($urutkanSoal)
                 ->values();
 
             if ($soalStandalone->isNotEmpty()) {
@@ -480,6 +516,7 @@ class LayananSoal
     public function perbaruiPustaka(Soal $soal, array $validated): void
     {
         $this->pastikanSoalBelumDikunci($soal, $validated['bank_soal_id']);
+        $this->pastikanKonteksTidakBerubah($soal, $validated);
         $this->pastikanKonteksSoal(
             $validated['bank_soal_id'],
             $validated['section_id'],
@@ -600,6 +637,7 @@ class LayananSoal
     public function perbarui(Soal $soal, array $validated): void
     {
         $this->pastikanSoalBelumDikunci($soal, $validated['bank_soal_id']);
+        $this->pastikanKonteksTidakBerubah($soal, $validated);
         $this->pastikanKonteksSoal(
             $validated['bank_soal_id'],
             $validated['section_id'],
@@ -780,6 +818,20 @@ class LayananSoal
                     ]);
                 }
             }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function pastikanKonteksTidakBerubah(Soal $soal, array $validated): void
+    {
+        if (($validated['bank_soal_id'] ?? null) !== $soal->bank_soal_id
+            || ($validated['section_id'] ?? null) !== $soal->section_id
+            || ($validated['part_soal_id'] ?? null) !== $soal->part_soal_id) {
+            throw ValidationException::withMessages([
+                'part_soal_id' => 'Bank soal, section, dan part soal tidak dapat diubah setelah soal dibuat.',
+            ]);
         }
     }
 

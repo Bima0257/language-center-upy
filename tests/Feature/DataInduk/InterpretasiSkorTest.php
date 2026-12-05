@@ -152,6 +152,27 @@ class InterpretasiSkorTest extends TestCase
         $this->assertStringNotContainsString('<script', (string) $interpretasiSkor->deskripsi);
     }
 
+    public function test_interpretasi_baru_harus_menutup_total_skor(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $skema = $this->skema($programTes);
+
+        InterpretasiSkor::where('skema_penilaian_id', $skema->id)->delete();
+
+        $this->post('/admin/data-induk/interpretasi-skor', [
+            'skema_penilaian_id' => $skema->id,
+            'program_tes_id' => $programTes->id,
+            'skor_minimum' => 300,
+            'skor_maksimum' => 400,
+            'tingkat_cefr' => 'B2',
+            'label_tingkat' => 'Partial',
+            'lulus' => true,
+        ])->assertSessionHasErrors('skor_maksimum');
+
+        $this->assertDatabaseCount('interpretasi_skor', 0);
+    }
+
     public function test_rentang_skor_tidak_valid_ditolak_saat_memperbarui(): void
     {
         $this->masukSebagai('admin');

@@ -19,7 +19,7 @@ defineProps({
             </p>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div class="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <div class="rounded-xl border border-outline-variant/60 bg-surface-white p-5 md:p-6">
                 <h3 class="text-label-md font-semibold uppercase tracking-wide text-primary">Visi</h3>
                 <RichTextViewer

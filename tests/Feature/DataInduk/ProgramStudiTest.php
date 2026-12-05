@@ -4,7 +4,9 @@ namespace Tests\Feature\DataInduk;
 
 use App\Models\Fakultas;
 use App\Models\Pengguna;
+use App\Models\ProfilPeserta;
 use App\Models\ProgramStudi;
+use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -218,5 +220,69 @@ class ProgramStudiTest extends TestCase
             'kode' => $programStudi->kode,
             'aktif' => true,
         ])->assertSessionHasErrors('kode');
+    }
+
+    public function test_prodi_tidak_dapat_diaktifkan_saat_fakultas_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Nonaktif Uji',
+            'kode' => 'FNU',
+            'aktif' => false,
+        ]);
+
+        $programStudi = ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Prodi Nonaktif Uji',
+            'kode' => 'PNU',
+            'aktif' => false,
+        ]);
+
+        $this->put("/admin/data-induk/program-studi/{$programStudi->id}", [
+            'fakultas_id' => $fakultas->id,
+            'nama' => $programStudi->nama,
+            'kode' => $programStudi->kode,
+            'aktif' => true,
+        ])->assertSessionHasErrors('aktif');
+
+        $this->assertDatabaseHas('program_studi', [
+            'id' => $programStudi->id,
+            'aktif' => false,
+        ]);
+    }
+
+    public function test_daftar_prodi_aktif_tidak_memuat_prodi_dari_fakultas_nonaktif(): void
+    {
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Nonaktif Filter',
+            'kode' => 'FNF',
+            'aktif' => false,
+        ]);
+
+        $programStudi = ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Prodi Aktif Filter',
+            'kode' => 'PAF',
+            'aktif' => true,
+        ]);
+
+        $daftar = app(ProgramStudiRepositoryInterface::class)->semuaAktifBerurutan();
+
+        $this->assertFalse($daftar->contains('id', $programStudi->id));
+    }
+
+    public function test_prodi_yang_dipakai_profil_tidak_dapat_dihapus(): void
+    {
+        $this->masukSebagai('admin');
+
+        $profil = ProfilPeserta::whereNotNull('program_studi_id')->firstOrFail();
+
+        $this->delete("/admin/data-induk/program-studi/{$profil->program_studi_id}")
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('program_studi', [
+            'id' => $profil->program_studi_id,
+        ]);
     }
 }

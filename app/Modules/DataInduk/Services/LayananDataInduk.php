@@ -18,6 +18,7 @@ use App\Modules\DataInduk\Repositories\Contracts\SectionRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\UrutanKodeRepositoryInterface;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
+use App\Modules\Penilaian\Repositories\Contracts\SkemaPenilaianRepositoryInterface;
 use App\Modules\Penilaian\Services\LayananValidasiInterpretasiSkor;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
@@ -37,6 +38,7 @@ class LayananDataInduk
         private FakultasRepositoryInterface $fakultasRepo,
         private ProgramStudiRepositoryInterface $programStudiRepo,
         private InterpretasiSkorRepositoryInterface $interpretasiSkorRepo,
+        private SkemaPenilaianRepositoryInterface $skemaRepo,
         private SertifikatRepositoryInterface $sertifikatRepo,
         private UrutanKodeRepositoryInterface $urutanKodeRepo,
         private BankSoalRepositoryInterface $bankSoalRepo,
@@ -509,6 +511,14 @@ class LayananDataInduk
 
     public function perbaruiFakultas(Fakultas $fakultas, array $data): void
     {
+        if (array_key_exists('aktif', $data)
+            && ! $data['aktif']
+            && $fakultas->programStudi()->where('aktif', true)->exists()) {
+            throw ValidationException::withMessages([
+                'aktif' => 'Fakultas tidak dapat dinonaktifkan karena masih memiliki program studi aktif. Nonaktifkan program studi terlebih dahulu.',
+            ]);
+        }
+
         $this->fakultasRepo->update($fakultas, $data);
 
         if (auth()->check()) {
@@ -621,6 +631,17 @@ class LayananDataInduk
     {
         unset($data['fakultas_id']);
 
+        $akanAktif = array_key_exists('aktif', $data)
+            ? (bool) $data['aktif']
+            : $programStudi->aktif;
+
+        if ($akanAktif
+            && ! $programStudi->fakultas()->where('aktif', true)->exists()) {
+            throw ValidationException::withMessages([
+                'aktif' => 'Program studi tidak dapat diaktifkan karena fakultas tidak aktif.',
+            ]);
+        }
+
         $this->programStudiRepo->update($programStudi, $data);
 
         if (auth()->check()) {
@@ -683,7 +704,12 @@ class LayananDataInduk
             'Interpretasi skor tidak dapat ditambahkan karena program tes dipakai ujian aktif.',
         );
 
-        $this->validasiRentangInterpretasi($data['skema_penilaian_id'], [$data], atribut: 'skor_maksimum');
+        $this->validasiRentangInterpretasi(
+            $data['skema_penilaian_id'],
+            [$data],
+            atribut: 'skor_maksimum',
+            wajibMenutupTotal: true,
+        );
 
         $interpretasi = $this->interpretasiSkorRepo->create($this->bersihkanTeksOpsional($data));
 
@@ -726,7 +752,11 @@ class LayananDataInduk
             $data,
         );
 
-        $this->validasiRentangInterpretasi($skemaPenilaianId, $interpretasiSkor);
+        $this->validasiRentangInterpretasi(
+            $skemaPenilaianId,
+            $interpretasiSkor,
+            wajibMenutupTotal: true,
+        );
 
         DB::transaction(function () use ($interpretasiSkor): void {
             $this->interpretasiSkorRepo->createMany($interpretasiSkor);
@@ -754,7 +784,13 @@ class LayananDataInduk
         );
 
         if ($interpretasi->skema_penilaian_id !== null) {
-            $this->validasiRentangInterpretasi($interpretasi->skema_penilaian_id, [$data], $interpretasi->id, 'skor_maksimum');
+            $this->validasiRentangInterpretasi(
+                $interpretasi->skema_penilaian_id,
+                [$data],
+                $interpretasi->id,
+                'skor_maksimum',
+                true,
+            );
         }
 
         $this->interpretasiSkorRepo->update($interpretasi, $this->bersihkanTeksOpsional($data));
@@ -875,6 +911,7 @@ class LayananDataInduk
         array $rentangBaru = [],
         ?string $kecualiId = null,
         string $atribut = 'interpretasi_skor',
+        bool $wajibMenutupTotal = false,
     ): void {
         $rentangLama = $this->interpretasiSkorRepo->semuaUntukSkema($skemaPenilaianId)
             ->when($kecualiId !== null, fn ($items) => $items->where('id', '!=', $kecualiId))
@@ -885,9 +922,20 @@ class LayananDataInduk
             ->values()
             ->all();
 
+        $skema = $this->skemaRepo->temukanDenganRelasi($skemaPenilaianId);
+
+        if ($skema === null) {
+            throw ValidationException::withMessages([
+                $atribut => 'Skema penilaian tidak ditemukan.',
+            ]);
+        }
+
         $this->validasiInterpretasi->pastikanValid(
             [...$rentangLama, ...$rentangBaru],
-            atribut: $atribut,
+            $skema->skala_total_minimum !== null ? (float) $skema->skala_total_minimum : null,
+            $skema->skala_total_maksimum !== null ? (float) $skema->skala_total_maksimum : null,
+            $wajibMenutupTotal,
+            $atribut,
         );
     }
 

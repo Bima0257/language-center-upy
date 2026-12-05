@@ -958,7 +958,7 @@ class PustakaSoalTest extends TestCase
         $this->assertDatabaseMissing('soal', ['teks_soal' => 'Soal satuan group kedua']);
     }
 
-    public function test_edit_soal_menolak_materi_jika_masih_dipakai_group_lain(): void
+    public function test_edit_soal_tidak_dapat_dipindah_ke_part_lain(): void
     {
         $this->masukSebagai('admin');
 
@@ -1007,7 +1007,7 @@ class PustakaSoalTest extends TestCase
             'pilihan_c' => 'C',
             'pilihan_d' => 'D',
             'kunci_jawaban' => 'A',
-        ])->assertSessionHasErrors('materi_soal_id');
+        ])->assertSessionHasErrors('part_soal_id');
 
         $this->assertDatabaseHas('soal', [
             'id' => $soalPertama->id,
@@ -1671,5 +1671,84 @@ class PustakaSoalTest extends TestCase
             'jenis_media' => 'audio',
             'lokasi_berkas' => 'passages/audio/test-audio.mp3',
         ]);
+    }
+
+    public function test_materi_tanpa_soal_ditampilkan_dan_dapat_dihapus(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => ProgramTes::firstOrFail()->id,
+            'nama' => 'Bank Soal Materi Yatim '.uniqid(),
+            'aktif' => true,
+        ]);
+        $materiSoal = MateriSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Materi Tanpa Soal',
+            'isi_teks' => null,
+        ]);
+
+        $page = $this->get('/pustaka-soal?bank_soal_id='.$bankSoal->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertTrue(collect($page['props']['materiYatim'])->contains(
+            fn (array $materi): bool => $materi['id'] === $materiSoal->id,
+        ));
+
+        $this->delete('/pustaka-soal/materi-soal/'.$materiSoal->id)
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('materi_soal', ['id' => $materiSoal->id]);
+
+        $this->delete(route('pustaka-soal.bank-soal.hapus', $bankSoal->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('bank_soal', ['id' => $bankSoal->id]);
+    }
+
+    public function test_urutan_soal_tanpa_materi_berlanjut_antar_batch(): void
+    {
+        $this->masukSebagai('admin');
+
+        $section = Section::where('nama', 'Reading')->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $section->program_tes_id,
+            'nama' => 'Bank Soal Urutan Standalone '.uniqid(),
+            'aktif' => true,
+        ]);
+        $partSoal = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Standalone',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+
+        $payload = fn (string $teksSoal): array => [
+            'bank_soal_id' => $bankSoal->id,
+            'soal' => [[
+                'section_id' => $section->id,
+                'part_soal_id' => $partSoal->id,
+                'teks_soal' => $teksSoal,
+                'pilihan_a' => 'A',
+                'pilihan_b' => 'B',
+                'pilihan_c' => 'C',
+                'pilihan_d' => 'D',
+                'kunci_jawaban' => 'A',
+            ]],
+        ];
+
+        $this->post('/pustaka-soal', $payload('Soal standalone pertama'))->assertRedirect();
+        $this->post('/pustaka-soal', $payload('Soal standalone kedua'))->assertRedirect();
+
+        $urutan = Soal::where('bank_soal_id', $bankSoal->id)
+            ->orderBy('urutan')
+            ->pluck('urutan')
+            ->all();
+
+        $this->assertSame([1, 2], $urutan);
     }
 }

@@ -108,6 +108,7 @@ class SoalEptSeeder extends Seeder
         $mediaRows = [];
         $soalRows = [];
 
+        $urutanMateri = 1;
         $urutanMembaca = 1;
         $urutanMenyimak = 1;
 
@@ -120,6 +121,7 @@ class SoalEptSeeder extends Seeder
         $buatMateri = function (string $judul, ?string $isiTeks, bool $denganAudio) use (
             &$materiRows,
             &$mediaRows,
+            &$urutanMateri,
             $bank,
             $waktu,
             $audioLokasi,
@@ -132,6 +134,7 @@ class SoalEptSeeder extends Seeder
                 'bank_soal_id' => $bank->id,
                 'judul' => $judul,
                 'isi_teks' => $isiTeks,
+                'urutan' => $urutanMateri++,
                 'created_at' => $waktu,
                 'updated_at' => $waktu,
             ];

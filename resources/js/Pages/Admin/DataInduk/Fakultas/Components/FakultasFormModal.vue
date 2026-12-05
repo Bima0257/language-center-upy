@@ -47,6 +47,7 @@ const emit = defineEmits(['close', 'submit']);
                     </div>
                 </BaseFormGrid>
                 <BaseToggle v-model="props.form.aktif" label="Fakultas aktif" />
+                <p v-if="props.form.errors.aktif" class="text-error-red text-xs">{{ props.form.errors.aktif }}</p>
             </form>
         </template>
         <template #footer>

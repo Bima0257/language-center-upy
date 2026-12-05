@@ -48,6 +48,7 @@ use Illuminate\Support\Carbon;
  * @property bool $ditandai
  * @property string|null $alasan_penandaan
  * @property int $jumlah_pelanggaran
+ * @property int|null $batas_pelanggaran
  * @property string|null $jenis_perangkat
  * @property string|null $agen_pengguna_perangkat
  * @property string|null $lokasi_swafoto
@@ -75,7 +76,7 @@ use Illuminate\Support\Carbon;
     'peninjau_id', 'ditinjau_pada', 'sertifikat_gagal_pada', 'sertifikat_error', 'skor_membaca', 'skor_menyimak',
     'skor_berbicara', 'skor_menulis', 'skor_total', 'skor_total_maksimum',
     'lulus', 'tingkat_cefr', 'label_tingkat', 'deskripsi_tingkat', 'ditandai',
-    'alasan_penandaan', 'jumlah_pelanggaran', 'jenis_perangkat',
+    'alasan_penandaan', 'jumlah_pelanggaran', 'batas_pelanggaran', 'jenis_perangkat',
     'agen_pengguna_perangkat', 'lokasi_swafoto', 'swafoto_diambil_pada',
 ])]
 class SesiUjian extends Model
@@ -96,6 +97,7 @@ class SesiUjian extends Model
             'sertifikat_gagal_pada' => 'datetime',
             'ditandai' => 'boolean',
             'jumlah_pelanggaran' => 'integer',
+            'batas_pelanggaran' => 'integer',
             'swafoto_diambil_pada' => 'datetime',
             'skor_membaca' => 'decimal:1',
             'skor_menyimak' => 'decimal:1',
@@ -176,6 +178,10 @@ class SesiUjian extends Model
 
     public function batasPelanggaranMaksimum(): int
     {
+        if ($this->batas_pelanggaran !== null) {
+            return $this->batas_pelanggaran;
+        }
+
         $ujian = $this->ujian ?? $this->slotUjian?->periodeUjian?->ujian;
         $programTes = $ujian?->programTes;
 

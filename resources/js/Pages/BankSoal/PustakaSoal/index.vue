@@ -28,6 +28,7 @@ const props = defineProps({
     bankTerkunci: { type: Boolean, default: false },
     opsiSection: { type: Array, default: () => [] },
     partSoal: { type: Array, default: () => [] },
+    materiYatim: { type: Array, default: () => [] },
     kebijakanMateriSoal: { type: Array, default: () => [] },
     filter: { type: Object, default: () => ({}) },
     bankSoalTerpilihId: { type: [String, null], default: null },
@@ -203,8 +204,7 @@ const editSoalForm = useForm({
 const editingMateriSoal = computed(() => {
     if (!editingPassageId.value) return null;
 
-    return props.soal.data
-        .map((question) => question.materi_soal)
+    return [...props.soal.data.map((question) => question.materi_soal), ...props.materiYatim]
         .find((materiSoal) => materiSoal && String(materiSoal.id) === String(editingPassageId.value)) || null;
 });
 
@@ -301,7 +301,7 @@ function savePassage() {
             editingPassageId.value = null;
             materiSoalForm.reset();
             router.reload({
-                only: ["soal"],
+                only: ["soal", "materiYatim"],
                 preserveState: true,
                 preserveScroll: true,
             });
@@ -358,7 +358,7 @@ async function removePassageMedia(materiSoal, jenisMedia) {
     router.delete(route('pustaka-soal.materi-soal.media.hapus', [materiSoal.id, jenisMedia]), {
         preserveScroll: true,
         preserveState: true,
-        onSuccess: () => router.reload({ only: ['soal'], preserveState: true, preserveScroll: true }),
+        onSuccess: () => router.reload({ only: ['soal', 'materiYatim'], preserveState: true, preserveScroll: true }),
     });
 }
 
@@ -451,6 +451,24 @@ const semuaSoalTampilTerpilih = computed(() => (
     && soalTampil.value.every((question) => soalTerpilih.value.includes(question.id))
 ));
 
+function bandingkanMateri(kiri, kanan) {
+    const urutanKiri = Number(kiri.materiSoal?.urutan ?? 0);
+    const urutanKanan = Number(kanan.materiSoal?.urutan ?? 0);
+
+    if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
+
+    return String(kiri.materiSoal?.id ?? '').localeCompare(String(kanan.materiSoal?.id ?? ''));
+}
+
+function bandingkanSoal(kiri, kanan) {
+    const urutanKiri = Number(kiri.urutan ?? 0);
+    const urutanKanan = Number(kanan.urutan ?? 0);
+
+    if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
+
+    return String(kiri.id).localeCompare(String(kanan.id));
+}
+
 const kelompokSoalPerSection = computed(() => {
     const sectionMap = new Map();
 
@@ -491,13 +509,13 @@ const kelompokSoalPerSection = computed(() => {
             partSoal: Array.from(s.partSoal.values())
                 .map((p) => ({
                     partSoal: p.partSoal,
-                    groups: Array.from(p.materiSoalGroups.values()).map((group) => ({
-                        ...group,
-                        soal: [...group.soal].sort(
-                            (left, right) => (left.urutan ?? 0) - (right.urutan ?? 0),
-                        ),
-                    })),
-                    standalone: p.standalone,
+                    groups: Array.from(p.materiSoalGroups.values())
+                        .map((group) => ({
+                            ...group,
+                            soal: [...group.soal].sort(bandingkanSoal),
+                        }))
+                        .sort(bandingkanMateri),
+                    standalone: [...p.standalone].sort(bandingkanSoal),
                 }))
                 .sort((a, b) => (a.partSoal?.urutan ?? 99) - (b.partSoal?.urutan ?? 99)),
         }))
@@ -621,6 +639,60 @@ watch(search, bersihkanPilihanSoal);
         </template>
 
         <template v-else>
+            <BaseCard
+                v-if="materiYatim.length"
+                :padding="false"
+                class="mb-4 overflow-hidden"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30 px-5 py-3.5">
+                    <div class="min-w-0">
+                        <h2 class="text-title-md font-semibold text-text-heading">Materi tanpa soal</h2>
+                        <p class="mt-0.5 text-label-md text-text-muted">
+                            {{ materiYatim.length }} materi tidak dipakai soal. Hapus materi ini agar bank soal bisa dihapus.
+                        </p>
+                    </div>
+                </div>
+
+                <ul class="divide-y divide-outline-variant/20">
+                    <li
+                        v-for="materi in materiYatim"
+                        :key="materi.id"
+                        class="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                    >
+                        <div class="min-w-0">
+                            <p class="truncate text-body-md font-medium text-text-heading">
+                                {{ stripHtml(materi.judul) }}
+                            </p>
+                            <div class="mt-1 flex flex-wrap items-center gap-2 text-label-md text-text-muted">
+                                <span>{{ materiSoalTypeLabel(materi) }}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>0 soal</span>
+                            </div>
+                        </div>
+
+                        <div class="flex shrink-0 items-center gap-1">
+                            <BaseButton
+                                variant="secondary"
+                                size="sm"
+                                :disabled="bankIsLocked"
+                                @click="startEditPassage(materi)"
+                            >
+                                Ubah
+                            </BaseButton>
+                            <BaseButton
+                                variant="danger"
+                                size="sm"
+                                :disabled="bankIsLocked"
+                                @click="deletePassage(materi)"
+                            >
+                                <IconTrash :size="14" />
+                                Hapus
+                            </BaseButton>
+                        </div>
+                    </li>
+                </ul>
+            </BaseCard>
+
             <div class="relative mb-6">
                 <div
                     v-if="tabsSection.length"

@@ -26,7 +26,18 @@ class MateriSoalRepository implements MateriSoalRepositoryInterface
     {
         return MateriSoal::with('mediaMateriSoal')
             ->where('bank_soal_id', $bankSoalId)
-            ->orderBy('judul')
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function semuaTanpaSoalUntukBank(string $bankSoalId): Collection
+    {
+        return MateriSoal::with('mediaMateriSoal')
+            ->where('bank_soal_id', $bankSoalId)
+            ->whereDoesntHave('soal')
+            ->orderBy('urutan')
+            ->orderBy('id')
             ->get();
     }
 

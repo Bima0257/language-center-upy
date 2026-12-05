@@ -8,6 +8,7 @@ use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\SkemaPenilaian;
 use App\Modules\Penilaian\Services\LayananAturanPenilaian;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -50,6 +51,8 @@ class AturanPenilaianController extends Controller
     ): RedirectResponse {
         try {
             $this->layananAturan->simpanAturan($skema, $section, $request->validated());
+        } catch (ModelNotFoundException) {
+            abort(404);
         } catch (\RuntimeException $exception) {
             return back()->with('error', $exception->getMessage());
         }

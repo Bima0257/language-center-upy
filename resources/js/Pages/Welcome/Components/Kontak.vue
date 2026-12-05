@@ -16,7 +16,6 @@ import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseFieldLabel from '@/Components/Base/BaseFieldLabel.vue';
 import BaseInput from '@/Components/Base/BaseInput.vue';
 import BaseTextarea from '@/Components/Base/BaseTextarea.vue';
-import { sosialMediaMeta } from '@/constants/sosialMedia';
 
 const props = defineProps({
     kontak: { type: Object, required: true },
@@ -68,17 +67,6 @@ const infoKontak = computed(() => [
     },
 ].filter(Boolean));
 
-const socialLinks = computed(() => (props.kontak.sosial_media ?? []).map((item) => {
-    const meta = sosialMediaMeta(item.platform);
-
-    return {
-        platform: item.platform,
-        url: item.url,
-        label: meta.label,
-        icon: meta.icon,
-    };
-}));
-
 function teleponHref(value) {
     return `tel:${String(value).replace(/[^\d+]/g, '')}`;
 }
@@ -105,8 +93,8 @@ function kirim() {
             <div class="contact-header">
                 <span class="block h-[3px] w-10 rounded-full bg-accent" aria-hidden="true" />
 
-                <h2 id="kontak-heading" class="mt-3 text-[26px] font-bold leading-tight text-text-heading md:text-[28px]">
-                    Contact Us
+                <h2 id="kontak-heading" class="mt-3 text-headline-md font-bold text-text-heading">
+                    Hubungi Kami
                 </h2>
                 <p class="mt-2 max-w-[640px] text-[14px] leading-relaxed text-text-muted">
                     Hubungi kami untuk informasi program tes, jadwal, pendaftaran, dan layanan lainnya.
@@ -153,24 +141,6 @@ function kirim() {
                     </div>
                 </div>
 
-                <div v-if="socialLinks.length" class="mt-4 flex flex-wrap items-center gap-3">
-                    <h3 class="text-[14px] font-semibold text-text-heading">Ikuti Kami</h3>
-                    <span class="h-6 w-px bg-outline-variant/60" aria-hidden="true" />
-
-                    <div class="flex flex-wrap gap-2">
-                        <a
-                            v-for="item in socialLinks"
-                            :key="item.platform"
-                            :href="item.url"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            :aria-label="item.label"
-                            class="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container-low text-text-body transition-colors hover:bg-surface-white hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-2 motion-reduce:transition-none"
-                        >
-                            <component :is="item.icon" :size="17" aria-hidden="true" />
-                        </a>
-                    </div>
-                </div>
             </div>
 
             <form
@@ -183,7 +153,7 @@ function kirim() {
                         Kirim Pesan Kepada Kami
                     </h3>
                     <p class="mt-1.5 text-[13px] leading-relaxed text-text-muted">
-                        Sampaikan pertanyaan, masukan, atau informasi yang Anda butuhkan melalui formulir berikut.
+                        Sampaikan pertanyaan, masukan, atau informasi yang Anda butuhkan melalui formulir berikut. Semua kolom wajib diisi.
                     </p>
                 </div>
 

@@ -23,6 +23,8 @@ const editForm = useForm({
 });
 
 function goToBulkCreate() {
+    if (!props.fakultas.aktif) return;
+
     router.visit(route('admin.data-induk.program-studi.fakultas.tambah-massal', props.fakultas.id));
 }
 
@@ -61,8 +63,16 @@ async function destroy(programStudi) {
         :subtitle="`Kelola program studi pada ${props.fakultas.nama}`"
         :back-href="route('admin.data-induk.program-studi.daftar')"
     >
+        <div
+            v-if="!props.fakultas.aktif"
+            class="mb-4 rounded-xl border border-warning/30 bg-warning-container/60 px-4 py-3 text-label-md text-on-warning-container"
+        >
+            Fakultas nonaktif. Aktifkan fakultas terlebih dahulu untuk menambah atau mengaktifkan program studi.
+        </div>
+
         <ProgramStudiTable
             :program-studi="props.programStudi"
+            :can-create="props.fakultas.aktif"
             @create="goToBulkCreate"
             @edit="startEdit"
             @delete="destroy"
@@ -73,6 +83,7 @@ async function destroy(programStudi) {
             :form="editForm"
             :fakultas="[props.fakultas]"
             lock-faculty
+            :fakultas-aktif="props.fakultas.aktif"
             @close="closeModal"
             @submit="saveEdit"
         />

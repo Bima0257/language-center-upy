@@ -50,7 +50,11 @@ class DataIndukController extends Controller
 
     public function simpanSection(SimpanSectionRequest $request): RedirectResponse
     {
-        $this->layananDataInduk->buatSection($request->validated());
+        try {
+            $this->layananDataInduk->buatSection($request->validated());
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('success', 'Section berhasil ditambahkan.');
     }
@@ -92,7 +96,11 @@ class DataIndukController extends Controller
 
     public function simpanProgramTes(SimpanProgramTesRequest $request): RedirectResponse
     {
-        $this->layananDataInduk->buatProgramTes($request->validated());
+        try {
+            $this->layananDataInduk->buatProgramTes($request->validated());
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('success', 'Program tes berhasil ditambahkan.');
     }

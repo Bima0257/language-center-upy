@@ -56,6 +56,13 @@ interface SoalRepositoryInterface
 
     public function urutanMaksimumMateriSoal(string $materiId): int;
 
+    public function urutanMaksimumSoal(
+        string $bankId,
+        string $sectionId,
+        string $partSoalId,
+        ?string $materiId = null,
+    ): int;
+
     /**
      * @return Collection<int, Soal>
      */

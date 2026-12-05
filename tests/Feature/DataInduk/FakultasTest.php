@@ -4,6 +4,7 @@ namespace Tests\Feature\DataInduk;
 
 use App\Models\Fakultas;
 use App\Models\Pengguna;
+use App\Models\ProgramStudi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -112,5 +113,63 @@ class FakultasTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('fakultas', ['id' => $fakultas->id]);
+    }
+
+    public function test_fakultas_dengan_prodi_aktif_tidak_dapat_dinonaktifkan(): void
+    {
+        $this->masukSebagai('admin');
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Uji Aktif',
+            'kode' => 'FUA',
+            'aktif' => true,
+        ]);
+
+        ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Prodi Uji Aktif',
+            'kode' => 'PUA',
+            'aktif' => true,
+        ]);
+
+        $this->put("/admin/data-induk/fakultas/{$fakultas->id}", [
+            'nama' => $fakultas->nama,
+            'kode' => $fakultas->kode,
+            'aktif' => false,
+        ])->assertSessionHasErrors('aktif');
+
+        $this->assertDatabaseHas('fakultas', [
+            'id' => $fakultas->id,
+            'aktif' => true,
+        ]);
+    }
+
+    public function test_fakultas_dapat_dinonaktifkan_setelah_prodi_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Uji Nonaktif',
+            'kode' => 'FUN',
+            'aktif' => true,
+        ]);
+
+        ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Prodi Uji Nonaktif',
+            'kode' => 'PUN',
+            'aktif' => false,
+        ]);
+
+        $this->put("/admin/data-induk/fakultas/{$fakultas->id}", [
+            'nama' => $fakultas->nama,
+            'kode' => $fakultas->kode,
+            'aktif' => false,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('fakultas', [
+            'id' => $fakultas->id,
+            'aktif' => false,
+        ]);
     }
 }
