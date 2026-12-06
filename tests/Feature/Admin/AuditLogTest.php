@@ -52,6 +52,18 @@ class AuditLogTest extends TestCase
         return $admin;
     }
 
+    private function masukSebagaiSuperadmin(): Pengguna
+    {
+        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+
+        $this->post('/login', [
+            'email' => $superadmin->email,
+            'password' => 'password',
+        ]);
+
+        return $superadmin;
+    }
+
     public function test_pembuatan_perubahan_dan_penghapusan_pengguna_dicatat(): void
     {
         $this->masukSebagaiAdmin();
@@ -179,7 +191,7 @@ class AuditLogTest extends TestCase
 
     public function test_perubahan_pengaturan_dicatat(): void
     {
-        $this->masukSebagaiAdmin();
+        $this->masukSebagaiSuperadmin();
 
         $this->patch(route('admin.pengaturan.perbarui'), [
             'nilai' => [

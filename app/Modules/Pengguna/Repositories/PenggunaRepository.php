@@ -7,6 +7,7 @@ use App\Models\ProfilPeserta;
 use App\Models\Role;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class PenggunaRepository implements PenggunaRepositoryInterface
 {
@@ -124,7 +125,16 @@ class PenggunaRepository implements PenggunaRepositoryInterface
 
     public function temukanDenganEmail(string $email): ?Pengguna
     {
-        return Pengguna::where('email', $email)->first();
+        return Pengguna::query()
+            ->where('email', Str::lower(trim($email)))
+            ->first();
+    }
+
+    public function temukanDenganGoogleId(string $googleId): ?Pengguna
+    {
+        return Pengguna::query()
+            ->where('google_id', $googleId)
+            ->first();
     }
 
     public function create(array $data): Pengguna

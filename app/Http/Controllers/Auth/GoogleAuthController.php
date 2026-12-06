@@ -9,10 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as GoogleUser;
 
 class GoogleAuthController extends Controller
 {
@@ -28,6 +30,16 @@ class GoogleAuthController extends Controller
             $action = 'login';
         }
 
+        if (
+            ! filled(config('services.google.client_id'))
+            || ! filled(config('services.google.client_secret'))
+            || ! filled(config('services.google.redirect'))
+        ) {
+            return redirect()
+                ->route($action === 'register' ? 'register' : 'login')
+                ->with('error', 'Login dengan Google belum tersedia.');
+        }
+
         session(['google_auth_action' => $action]);
         session(['google_auth_remember' => $request->boolean('remember')]);
 
@@ -37,6 +49,8 @@ class GoogleAuthController extends Controller
     public function callback(Request $request): RedirectResponse
     {
         if (! $request->has('code') || $request->has('error')) {
+            session()->forget(['google_auth_action', 'google_auth_remember', 'state']);
+
             return redirect()->route('login')
                 ->with('error', 'Login dengan Google dibatalkan.');
         }
@@ -47,8 +61,54 @@ class GoogleAuthController extends Controller
 
         try {
             $googleUser = Socialite::driver('google')->user();
+            $googleId = (string) $googleUser->getId();
+            $googleEmail = $googleUser->getEmail();
+            $rawGoogleUser = $googleUser instanceof GoogleUser
+                ? $googleUser->getRaw()
+                : [];
+            $emailVerified = ($rawGoogleUser['email_verified']
+                ?? $rawGoogleUser['verified_email']
+                ?? false) === true;
 
-            $pengguna = $this->layananAutentikasiGoogle->temukanDenganEmail($googleUser->getEmail());
+            if (blank($googleId)) {
+                throw new \RuntimeException('Identitas Google tidak valid.');
+            }
+
+            if (
+                ! is_string($googleEmail)
+                || blank($googleEmail)
+                || filter_var($googleEmail, FILTER_VALIDATE_EMAIL) === false
+            ) {
+                throw new \RuntimeException('Email Google tidak tersedia.');
+            }
+
+            if (! $emailVerified) {
+                throw new \RuntimeException('Email Google belum terverifikasi.');
+            }
+
+            $googleEmail = Str::lower(trim($googleEmail));
+            $penggunaDenganGoogle = $this->layananAutentikasiGoogle
+                ->temukanDenganGoogleId($googleId);
+            $penggunaDenganEmail = $this->layananAutentikasiGoogle
+                ->temukanDenganEmail($googleEmail);
+
+            if (
+                $penggunaDenganGoogle !== null
+                && $penggunaDenganEmail !== null
+                && $penggunaDenganGoogle->id !== $penggunaDenganEmail->id
+            ) {
+                throw new \RuntimeException('Identitas Google terhubung ke akun yang berbeda.');
+            }
+
+            if (
+                $penggunaDenganGoogle === null
+                && $penggunaDenganEmail?->google_id !== null
+                && $penggunaDenganEmail->google_id !== $googleId
+            ) {
+                throw new \RuntimeException('Email sudah terhubung ke akun Google lain.');
+            }
+
+            $pengguna = $penggunaDenganGoogle ?? $penggunaDenganEmail;
 
             if ($action === 'register' && $pengguna) {
                 return redirect()->route('login')
@@ -61,12 +121,23 @@ class GoogleAuthController extends Controller
                         ->with('error', 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.');
                 }
 
-                $this->layananAutentikasiGoogle->sinkronkanIdentitasGoogle($pengguna, $googleUser->getId(), $googleUser->getAvatar());
+                $this->layananAutentikasiGoogle->sinkronkanIdentitasGoogle(
+                    $pengguna,
+                    $googleId,
+                    $googleUser->getAvatar(),
+                    $googleEmail,
+                );
             } else {
+                $googleName = $googleUser->getName();
+
+                if (! is_string($googleName) || blank($googleName)) {
+                    $googleName = Str::before($googleEmail, '@') ?: 'Pengguna Google';
+                }
+
                 $pengguna = $this->layananAutentikasiGoogle->buatPenggunaGoogle(
-                    $googleUser->getName(),
-                    $googleUser->getEmail(),
-                    $googleUser->getId(),
+                    $googleName,
+                    $googleEmail,
+                    $googleId,
                     $googleUser->getAvatar(),
                 );
             }
@@ -79,13 +150,25 @@ class GoogleAuthController extends Controller
 
         Auth::login($pengguna, $remember);
 
-        $request->session()->regenerate();
+        if (filled($pengguna->getRememberToken())) {
+            $pengguna->rotasiTokenIngat();
+            if ($remember) {
+                Auth::guard('web')->login($pengguna, true);
+            }
+        }
 
-        $pengguna->batalkanSesiLain();
+        $request->session()->regenerate();
+        $pengguna->update(['last_login' => now()]);
+        $request->session()->put(
+            'auth.session_version',
+            $pengguna->rotasiVersiSesi(),
+        );
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
         if ($pengguna->wasRecentlyCreated) {
+            session(['google_set_password_user' => $pengguna->id]);
+
             return redirect()->route('google.set-password');
         }
 
@@ -94,11 +177,15 @@ class GoogleAuthController extends Controller
 
     public function showSetPassword(): Response
     {
+        $this->pastikanBolehSetPassword();
+
         return Inertia::render('Auth/SetPassword/index');
     }
 
     public function storeSetPassword(Request $request): RedirectResponse
     {
+        $this->pastikanBolehSetPassword();
+
         $request->validate([
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
@@ -107,11 +194,22 @@ class GoogleAuthController extends Controller
         $pengguna->password = Hash::make($request->password);
         $pengguna->save();
 
-        $pengguna->batalkanSesiLain();
+        $request->session()->put(
+            'auth.session_version',
+            $pengguna->rotasiVersiSesi(),
+        );
+        session()->forget('google_set_password_user');
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
         return redirect()->intended(route('dasbor'))
             ->with('success', 'Password berhasil dibuat. Sekarang Anda bisa login dengan email dan password.');
+    }
+
+    private function pastikanBolehSetPassword(): void
+    {
+        if (session('google_set_password_user') !== auth()->id()) {
+            abort(403, 'Halaman ini hanya tersedia untuk akun Google yang baru dibuat.');
+        }
     }
 }

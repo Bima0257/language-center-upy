@@ -29,6 +29,18 @@ class PengaturanTest extends TestCase
         return $pengguna;
     }
 
+    private function masukSebagaiSuperadmin(): Pengguna
+    {
+        $pengguna = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+
+        $this->post('/login', [
+            'email' => $pengguna->email,
+            'password' => 'password',
+        ]);
+
+        return $pengguna;
+    }
+
     public function test_admin_dapat_melihat_setting_sertifikat(): void
     {
         $this->masukSebagaiAdmin();
@@ -49,9 +61,9 @@ class PengaturanTest extends TestCase
         $this->assertArrayHasKey('certificate_number_format', $certificateSettings);
     }
 
-    public function test_admin_dapat_mengubah_setting_sertifikat(): void
+    public function test_superadmin_dapat_mengubah_setting_sertifikat(): void
     {
-        $this->masukSebagaiAdmin();
+        $this->masukSebagaiSuperadmin();
 
         $this->patch(route('admin.pengaturan.perbarui'), [
             'nilai' => [
@@ -70,9 +82,22 @@ class PengaturanTest extends TestCase
         ]);
     }
 
+    public function test_key_pengaturan_tidak_dikenal_ditolak(): void
+    {
+        $this->masukSebagaiSuperadmin();
+
+        $this->patch(route('admin.pengaturan.perbarui'), [
+            'nilai' => [
+                ['kunci' => 'key_tidak_dikenal', 'nilai' => 'nilai'],
+            ],
+        ])->assertSessionHasErrors('nilai');
+
+        $this->assertDatabaseMissing('pengaturan', ['kunci' => 'key_tidak_dikenal']);
+    }
+
     public function test_format_nomor_sertifikat_wajib_memiliki_placeholder_nomor_dan_tahun(): void
     {
-        $this->masukSebagaiAdmin();
+        $this->masukSebagaiSuperadmin();
 
         $this->patch(route('admin.pengaturan.perbarui'), [
             'nilai' => [

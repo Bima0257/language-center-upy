@@ -39,6 +39,10 @@ class SerahkanUjian
                 throw new \RuntimeException('Ujian sudah disubmit sebelumnya.');
             }
 
+            if ($sesi->status !== StatusSesi::IN_PROGRESS) {
+                throw new \RuntimeException('Sesi ujian sudah tidak aktif dan tidak dapat dinilai.');
+            }
+
             $this->sesiPartRepo->selesaikanSemuaTerbuka($sesiId, $alasan, now());
 
             $snapshot = $this->snapshotUntukSesi($sesi);
@@ -46,8 +50,13 @@ class SerahkanUjian
 
             $this->hasilPenilaianRepo->buatBanyak($this->barisHasilPenilaian($sesiId, $hasil));
 
-            $skorMembaca = $hasil->skorUntukNamaSection('Reading') ?? 0.0;
-            $skorMenyimak = $hasil->skorUntukNamaSection('Listening') ?? 0.0;
+            $skorMembaca = $hasil->skorUntukNamaSection('Reading')
+                ?? $hasil->skorUntukNamaSection('Membaca')
+                ?? 0.0;
+            $skorMenyimak = $hasil->skorUntukNamaSection('Listening')
+                ?? $hasil->skorUntukNamaSection('Menyimak')
+                ?? $hasil->skorUntukNamaSection('Mendengar')
+                ?? 0.0;
 
             $updates = [
                 'status' => StatusSesi::SUBMITTED,

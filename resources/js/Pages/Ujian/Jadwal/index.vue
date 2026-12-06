@@ -6,7 +6,7 @@ import ContextSummaryTable from '@/Components/Ujian/ContextSummaryTable.vue';
 import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { formatProgramTes } from '@/constants/programTes';
-import { bisaMulaiSlot, slotStatus, slotStatusLabel } from '@/constants/statusSlotUjian';
+import { bisaLanjutkanSlot, bisaMulaiSlot, slotStatus, slotStatusLabel } from '@/constants/statusSlotUjian';
 import { IconCalendarEvent, IconClipboardCheck, IconClock, IconUsers } from '@tabler/icons-vue';
 
 const props = defineProps({
@@ -306,7 +306,14 @@ async function cancelRegistration(slotUjian) {
                                 {{ registrationLabel(slotUjian.pendaftaran_status) }}
                             </span>
                             <BaseButton
-                                v-if="canRegister(slotUjian) && !adaPendaftaranAktifDiUjian(periode)"
+                                v-if="bisaLanjutkanSlot(slotUjian)"
+                                :href="route('ujian.kerjakan', slotUjian.sesi_aktif_id)"
+                                size="sm"
+                            >
+                                <IconClipboardCheck :size="16" /> Lanjutkan Ujian
+                            </BaseButton>
+                            <BaseButton
+                                v-else-if="canRegister(slotUjian) && !adaPendaftaranAktifDiUjian(periode)"
                                 type="button"
                                 size="sm"
                                 @click="openRegistration(slotUjian)"

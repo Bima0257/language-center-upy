@@ -52,6 +52,7 @@ class LayananTentang
         bool $hapusGambar = false,
     ): TentangKami {
         $data['deskripsi'] = Purifier::clean((string) ($data['deskripsi'] ?? ''));
+        unset($data['hapus_gambar']);
         $tentang = $this->tentangRepo->pertama();
         $pathGambarBaru = $gambar !== null
             ? $this->imageCompression->storeCompressed($gambar, self::DIREKTORI_GAMBAR)
@@ -67,10 +68,31 @@ class LayananTentang
                 }
 
                 if ($tentang === null) {
-                    return $this->tentangRepo->simpan($data);
+                    $tentangBaru = $this->tentangRepo->simpan($data);
+                    $event = 'tentang_created';
+                    $changedFields = array_keys($data);
+                } else {
+                    $tentangBaru = $this->tentangRepo->perbarui($tentang, $data);
+                    $event = 'tentang_updated';
+                    $changedFields = array_values(array_diff(
+                        array_keys($tentang->getChanges()),
+                        ['updated_at'],
+                    ));
                 }
 
-                return $this->tentangRepo->perbarui($tentang, $data);
+                activity()
+                    ->performedOn($tentangBaru)
+                    ->event($event)
+                    ->withProperties([
+                        'id' => $tentangBaru->id,
+                        'judul' => $tentangBaru->judul,
+                        'changed_fields' => $changedFields,
+                    ])
+                    ->log($event === 'tentang_created'
+                        ? 'Konten Tentang dibuat'
+                        : 'Konten Tentang diperbarui');
+
+                return $tentangBaru;
             });
         } catch (\Throwable $exception) {
             if ($pathGambarBaru !== null) {

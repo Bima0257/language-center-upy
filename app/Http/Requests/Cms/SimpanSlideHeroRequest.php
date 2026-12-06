@@ -81,15 +81,26 @@ class SimpanSlideHeroRequest extends FormRequest
                 return;
             }
 
-            if (str_starts_with($value, '/') || str_starts_with($value, '#')) {
+            if (str_starts_with($value, '#')) {
                 return;
             }
 
-            if (filter_var($value, FILTER_VALIDATE_URL) !== false) {
+            if (str_starts_with($value, '/')) {
+                if (str_starts_with($value, '//') || str_starts_with($value, '/\\')) {
+                    $fail('URL CTA tidak boleh berupa protocol-relative URL.');
+                }
+
                 return;
             }
 
-            $fail('URL CTA harus diawali dengan /, #, atau berupa URL lengkap.');
+            $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+
+            if (in_array($scheme, ['http', 'https'], true)
+                && filter_var($value, FILTER_VALIDATE_URL) !== false) {
+                return;
+            }
+
+            $fail('URL CTA harus berupa path internal yang diawali /, anchor #, atau URL http/https.');
         };
     }
 }

@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
  * Konten singleton section Tentang pada landing page.
  *
  * @property string $id
+ * @property string $singleton_key
  * @property string $judul
  * @property string $deskripsi
  * @property array<int, mixed>|null $poin

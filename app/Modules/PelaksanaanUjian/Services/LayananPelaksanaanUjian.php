@@ -2,6 +2,7 @@
 
 namespace App\Modules\PelaksanaanUjian\Services;
 
+use App\Models\Jawaban;
 use App\Models\SesiUjian;
 use App\Models\Soal;
 use App\Models\Ujian;
@@ -21,19 +22,58 @@ class LayananPelaksanaanUjian
     ) {}
 
     /**
+     * Soal yang boleh dilihat peserta saat ini: hanya section yang sedang aktif.
+     *
      * @return Collection<int, Soal>
      */
     public function soalUntukSesi(SesiUjian $sesi): Collection
     {
-        $ujian = $sesi->ujian ?? $sesi->slotUjian?->periodeUjian?->ujian;
+        $partAktif = $sesi->partUjianAktif;
 
-        if ($ujian === null) {
+        if ($partAktif === null) {
             return new Collection;
         }
 
-        return $this->kumpulkanSoalUntukUjian($ujian, true)->each(function (Soal $dataSoal): void {
-            $dataSoal->makeHidden('kunci_jawaban');
-        });
+        $idSoal = $this->idSoalUntukSectionAktif($sesi);
+
+        if ($idSoal === []) {
+            return new Collection;
+        }
+
+        $urutanSoal = array_flip($idSoal);
+        $materi = $this->kebijakanMateri->materiUntuk($partAktif->section_id);
+
+        return $this->soalRepo
+            ->temukanDenganIdDenganMateriSoal($idSoal)
+            ->sortBy(fn (Soal $dataSoal): int => $urutanSoal[$dataSoal->id] ?? PHP_INT_MAX)
+            ->values()
+            ->each(function (Soal $dataSoal) use ($materi): void {
+                if ($materi !== null) {
+                    $dataSoal->materi = $materi;
+                }
+
+                $dataSoal->makeHidden('kunci_jawaban');
+            });
+    }
+
+    /**
+     * @return array{total: int, terjawab: int}
+     */
+    public function ringkasanSoalUntukSesi(SesiUjian $sesi): array
+    {
+        $sesi->loadMissing('jawaban');
+
+        $idSoal = $this->soalUntukPenilaian($sesi)->pluck('id');
+        $petaSoal = $idSoal->flip();
+        $terjawab = $sesi->jawaban
+            ->filter(fn (Jawaban $jawaban): bool => $petaSoal->has($jawaban->soal_id)
+                && trim((string) $jawaban->teks_jawaban) !== '')
+            ->count();
+
+        return [
+            'total' => $idSoal->count(),
+            'terjawab' => $terjawab,
+        ];
     }
 
     public function soalDalamSectionAktif(SesiUjian $sesi, string $soalId): ?Soal

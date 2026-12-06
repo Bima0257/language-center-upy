@@ -152,12 +152,22 @@ const tabsPartSoal = computed(() => partSoalUntukSection.value.map((part) => ({
     label: partTabLabel(part),
 })));
 
-const canViewKunciJawaban = computed(() =>
-    (page.props.auth?.permissions || []).includes("pustaka-soal.kunci-jawaban"),
-);
+const izinAkses = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => izinAkses.value.includes(nama);
+
+const canViewKunciJawaban = computed(() => punyaIzin("pustaka-soal.kunci-jawaban"));
+const canUpdateSoal = computed(() => punyaIzin("pustaka-soal.perbarui"));
+const canDeleteSoal = computed(() => punyaIzin("pustaka-soal.hapus"));
+const canBulkDeleteSoal = computed(() => punyaIzin("pustaka-soal.hapus-massal"));
+const canQuickAddSoal = computed(() => punyaIzin("pustaka-soal.simpan"));
+const canEditMateri = computed(() => punyaIzin("pustaka-soal.materi-soal.perbarui"));
+const canDeleteMateri = computed(() => punyaIzin("pustaka-soal.materi-soal.hapus"));
+const canDeleteMedia = computed(() => punyaIzin("pustaka-soal.materi-soal.media.hapus"));
 
 const canCreateSoal = computed(() => Boolean(
     !bankIsLocked.value &&
+    punyaIzin("pustaka-soal.tambah") &&
+    punyaIzin("pustaka-soal.simpan") &&
     tabsSection.value.length &&
     tabsPartSoal.value.length &&
     sectionTerpilih.value &&
@@ -278,7 +288,7 @@ function togglePassage(id) {
 }
 
 function startEditPassage(materiSoal) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canEditMateri.value) return;
 
     editingPassageId.value = materiSoal.id;
     materiSoalForm.clearErrors();
@@ -293,7 +303,7 @@ function cancelEditPassage() {
 }
 
 function savePassage() {
-    if (!editingMateriSoal.value || bankIsLocked.value) return;
+    if (!editingMateriSoal.value || bankIsLocked.value || !canEditMateri.value) return;
 
     materiSoalForm.put(route("pustaka-soal.materi-soal.perbarui", editingMateriSoal.value.id), {
         preserveScroll: true,
@@ -310,7 +320,7 @@ function savePassage() {
 }
 
 function startEditSoal(question) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canUpdateSoal.value) return;
 
     editingSoalId.value = question.id;
     editSoalForm.clearErrors();
@@ -333,7 +343,7 @@ function cancelEditSoal() {
 }
 
 function saveEditSoal() {
-    if (!editingSoal.value || bankIsLocked.value) return;
+    if (!editingSoal.value || bankIsLocked.value || !canUpdateSoal.value) return;
 
     editSoalForm.put(route("pustaka-soal.perbarui", editingSoal.value.id), {
         preserveScroll: true,
@@ -350,7 +360,7 @@ function saveEditSoal() {
 }
 
 async function removePassageMedia(materiSoal, jenisMedia) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canDeleteMedia.value) return;
 
     const label = jenisMedia === 'audio' ? 'audio' : 'gambar';
     if (!(await confirm.confirm(`Hapus ${label} dari materi soal "${stripHtml(materiSoal.judul)}"?`))) return;
@@ -365,7 +375,7 @@ async function removePassageMedia(materiSoal, jenisMedia) {
 const { showUploadProgress, uploadLabel, mediaType } = useUploadProgress(materiSoalForm);
 
 function openQuickAdd(materiSoal) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canQuickAddSoal.value) return;
 
     addingPassageId.value = materiSoal.id;
     quickQuestionForm.clearErrors();
@@ -382,7 +392,7 @@ function closeQuickAdd() {
 }
 
 function saveQuickQuestion() {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canQuickAddSoal.value) return;
 
     quickQuestionForm
         .transform((data) => ({
@@ -416,7 +426,7 @@ function saveQuickQuestion() {
 }
 
 async function deletePassage(materiSoal) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canDeleteMateri.value) return;
 
     if (
         !(await confirm.confirm(
@@ -532,7 +542,7 @@ function applyFilters() {
 }
 
 async function deleteQuestion(id, text) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canDeleteSoal.value) return;
 
     if (!(await confirm.confirm(`Hapus soal: "${text.substring(0, 50)}..."?`)))
         return;
@@ -542,7 +552,7 @@ async function deleteQuestion(id, text) {
 }
 
 function toggleSoalTerpilih(id) {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canBulkDeleteSoal.value) return;
 
     if (soalTerpilih.value.includes(id)) {
         soalTerpilih.value = soalTerpilih.value.filter((soalId) => soalId !== id);
@@ -557,7 +567,7 @@ function bersihkanPilihanSoal() {
 }
 
 function togglePilihSemuaSoal() {
-    if (bankIsLocked.value) return;
+    if (bankIsLocked.value || !canBulkDeleteSoal.value) return;
 
     if (semuaSoalTampilTerpilih.value) {
         bersihkanPilihanSoal();
@@ -570,7 +580,7 @@ function togglePilihSemuaSoal() {
 }
 
 async function hapusSoalTerpilih() {
-    if (bankIsLocked.value || soalTerpilih.value.length === 0) return;
+    if (bankIsLocked.value || !canBulkDeleteSoal.value || soalTerpilih.value.length === 0) return;
 
     if (!(await confirm.confirm(`Hapus ${soalTerpilih.value.length} soal terpilih?`))) {
         return;
@@ -670,8 +680,9 @@ watch(search, bersihkanPilihanSoal);
                             </div>
                         </div>
 
-                        <div class="flex shrink-0 items-center gap-1">
+                        <div v-if="canEditMateri || canDeleteMateri" class="flex shrink-0 items-center gap-1">
                             <BaseButton
+                                v-if="canEditMateri"
                                 variant="secondary"
                                 size="sm"
                                 :disabled="bankIsLocked"
@@ -680,6 +691,7 @@ watch(search, bersihkanPilihanSoal);
                                 Ubah
                             </BaseButton>
                             <BaseButton
+                                v-if="canDeleteMateri"
                                 variant="danger"
                                 size="sm"
                                 :disabled="bankIsLocked"
@@ -745,7 +757,7 @@ watch(search, bersihkanPilihanSoal);
                                 </button>
                             </div>
                             <BaseButton
-                                v-if="!bankIsLocked && soalTampil.length"
+                                v-if="!bankIsLocked && canBulkDeleteSoal && soalTampil.length"
                                 type="button"
                                 variant="secondary"
                                 size="sm"
@@ -762,7 +774,7 @@ watch(search, bersihkanPilihanSoal);
                     </div>
 
                     <div
-                        v-if="soalTerpilih.length"
+                        v-if="soalTerpilih.length && canBulkDeleteSoal"
                         class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/30 bg-error-container/20 px-5 py-2.5"
                     >
                         <span class="text-label-md font-medium text-text-heading">
@@ -812,6 +824,12 @@ watch(search, bersihkanPilihanSoal);
                         :is-materi-soal-expanded-fn="isPassageExpanded"
                         :bank-locked="bankIsLocked"
                         :selected-soal-ids="soalTerpilih"
+                        :can-add-soal="canQuickAddSoal"
+                        :can-edit-soal="canUpdateSoal"
+                        :can-delete-soal="canDeleteSoal"
+                        :can-edit-materi="canEditMateri"
+                        :can-delete-materi="canDeleteMateri"
+                        :can-select-soal="canBulkDeleteSoal"
                         attached
                         @start-edit="startEditPassage"
                         @add-soal="openQuickAdd"
@@ -830,8 +848,8 @@ watch(search, bersihkanPilihanSoal);
             />
 
             <TambahSoalMateriModal
-                v-if="addingPassageId && !bankIsLocked"
-                :show="Boolean(addingPassageId) && !bankIsLocked"
+                v-if="addingPassageId && !bankIsLocked && canQuickAddSoal"
+                :show="Boolean(addingPassageId) && !bankIsLocked && canQuickAddSoal"
                 :form="quickQuestionForm"
                 :quick-is-audio="quickIsAudio"
                 :option-keys="optionKeys"
@@ -840,19 +858,20 @@ watch(search, bersihkanPilihanSoal);
             />
 
             <EditMateriSoalModal
-                v-if="editingMateriSoal && !bankIsLocked"
-                :show="Boolean(editingMateriSoal) && !bankIsLocked"
+                v-if="editingMateriSoal && !bankIsLocked && canEditMateri"
+                :show="Boolean(editingMateriSoal) && !bankIsLocked && canEditMateri"
                 :materi-soal="editingMateriSoal"
                 :form="materiSoalForm"
                 :policy="editingMateriPolicy"
+                :can-delete-media="canDeleteMedia"
                 @close="cancelEditPassage"
                 @submit="savePassage"
                 @remove-media="(jenisMedia) => removePassageMedia(editingMateriSoal, jenisMedia)"
             />
 
             <EditSoalModal
-                v-if="editingSoal && !bankIsLocked"
-                :show="Boolean(editingSoal) && !bankIsLocked"
+                v-if="editingSoal && !bankIsLocked && canUpdateSoal"
+                :show="Boolean(editingSoal) && !bankIsLocked && canUpdateSoal"
                 :soal="editingSoal"
                 :form="editSoalForm"
                 :kebijakan-materi-soal="kebijakanMateriSoal"

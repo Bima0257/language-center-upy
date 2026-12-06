@@ -32,6 +32,8 @@ interface UjianRepositoryInterface
 
     public function memilikiSesi(Ujian $ujian): bool;
 
+    public function memilikiSesiAktif(Ujian $ujian): bool;
+
     public function memilikiProgramStudi(string $programStudiId): bool;
 
     /**

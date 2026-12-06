@@ -18,7 +18,7 @@ class HentikanSesi
     public function execute(string $sesiId, string $alasan): void
     {
         DB::transaction(function () use ($sesiId, $alasan): void {
-            $sesi = $this->sesiRepo->findOrFail($sesiId);
+            $sesi = $this->sesiRepo->temukanUntukUpdate($sesiId);
 
             if ($sesi->status !== StatusSesi::IN_PROGRESS) {
                 throw new \RuntimeException('Hanya sesi ujian yang sedang berjalan yang dapat dihentikan.');

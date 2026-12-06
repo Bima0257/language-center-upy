@@ -39,6 +39,12 @@ const finishTitle = computed(() => {
     return 'Semua soal pada section ini harus terjawab';
 });
 
+function sudahDijawab(soalId) {
+    const nilai = props.answers[soalId];
+
+    return nilai !== undefined && nilai !== null && String(nilai).trim() !== '';
+}
+
 function onBeforeLeaveStrip(el) {
     el.style.left = `${el.offsetLeft}px`;
     el.style.top = `${el.offsetTop}px`;
@@ -116,7 +122,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
                         :class="[
                             i === currentQuestionIndex
                                 ? 'bg-primary text-on-primary border-2 border-primary shadow-xs'
-                                : answers[currentQuestions[i].id] !== undefined
+                                : sudahDijawab(currentQuestions[i].id)
                                     ? 'bg-secondary/10 text-secondary hover:bg-secondary/20'
                                     : 'bg-surface-container-lowest text-text-muted hover:bg-surface-container-highest'
                         ]"

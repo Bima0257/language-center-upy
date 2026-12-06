@@ -326,6 +326,37 @@ class KelolaPenggunaTest extends TestCase
         $this->assertSame($programStudi->nama, $baris['program_studi_nama']);
     }
 
+    public function test_user_nonaktif_langsung_dilogout_dari_sesi_aktif(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+
+        $this->actingAs($peserta);
+        $peserta->update(['status' => false, 'aktif' => false]);
+
+        $this->get('/dasbor')
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+
+        $this->assertGuest();
+    }
+
+    public function test_perubahan_email_mereset_verifikasi_email(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta->forceFill(['email_verified_at' => now()])->save();
+
+        $this->put(route('admin.identity.users.update', $peserta), [
+            'email' => 'peserta-baru@toefl.test',
+        ])->assertRedirect();
+
+        $peserta->refresh();
+
+        $this->assertSame('peserta-baru@toefl.test', $peserta->email);
+        $this->assertNull($peserta->email_verified_at);
+    }
+
     public function test_daftar_peserta_dapat_disaring_per_jenis_peserta(): void
     {
         $this->masukSebagai('superadmin');

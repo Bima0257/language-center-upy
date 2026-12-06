@@ -266,7 +266,7 @@ class PartSoalTest extends TestCase
 
     public function test_part_dihapus_dari_pivot_ujian_nonaktif(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $partSoal = PartSoal::where('nama', 'Listening Part 1')
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
@@ -291,7 +291,7 @@ class PartSoalTest extends TestCase
 
     public function test_part_yang_dipakai_ujian_aktif_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $partSoal = PartSoal::where('nama', 'Listening Part 1')
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))

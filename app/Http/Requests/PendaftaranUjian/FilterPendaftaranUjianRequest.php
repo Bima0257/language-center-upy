@@ -23,6 +23,7 @@ class FilterPendaftaranUjianRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', Rule::in([15, 25, 50, 100])],
+            'tab' => ['nullable', Rule::in(['dibuka', 'riwayat'])],
             'program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'f_program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'ujian_id' => ['nullable', 'uuid', 'exists:ujian,id'],

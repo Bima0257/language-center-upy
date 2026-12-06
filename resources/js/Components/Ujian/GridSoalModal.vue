@@ -15,19 +15,21 @@ const jumlahSoal = computed(() =>
     props.groups.reduce((sum, g) => sum + g.jumlahSoal, 0),
 );
 
+function isAnswered(soal) {
+    const nilai = props.answers[soal.id];
+
+    return nilai !== undefined && nilai !== null && String(nilai).trim() !== '';
+}
+
 const answeredCount = computed(() => {
     let count = 0;
     for (const group of props.groups) {
         for (const soal of group.soal) {
-            if (props.answers[soal.id] !== undefined) count++;
+            if (isAnswered(soal)) count++;
         }
     }
     return count;
 });
-
-function isAnswered(soal) {
-    return props.answers[soal.id] !== undefined;
-}
 
 function isCurrent(number) {
     return number === props.currentGlobalNumber;

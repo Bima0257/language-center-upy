@@ -5,6 +5,7 @@ namespace App\Modules\Cms\Services;
 use App\Models\PesanKontak;
 use App\Modules\Cms\Repositories\Contracts\PesanKontakRepositoryInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -34,14 +35,27 @@ class LayananPesanKontak
      */
     public function simpan(array $data, ?string $ipAddress, ?string $userAgent): PesanKontak
     {
-        $pesanKontak = $this->pesanKontakRepo->simpan([
-            'nama' => $data['nama'],
-            'email' => $data['email'],
-            'subjek' => $data['subjek'],
-            'pesan' => $data['pesan'],
-            'ip_address' => $ipAddress,
-            'user_agent' => $userAgent === null ? null : Str::limit($userAgent, 500, ''),
-        ]);
+        $pesanKontak = DB::transaction(function () use ($data, $ipAddress, $userAgent): PesanKontak {
+            $pesanKontak = $this->pesanKontakRepo->simpan([
+                'nama' => $data['nama'],
+                'email' => $data['email'],
+                'subjek' => $data['subjek'],
+                'pesan' => $data['pesan'],
+                'ip_address' => $ipAddress,
+                'user_agent' => $userAgent === null ? null : Str::limit($userAgent, 500, ''),
+            ]);
+
+            activity()
+                ->performedOn($pesanKontak)
+                ->event('pesan_kontak_created')
+                ->withProperties([
+                    'pesan_kontak_id' => $pesanKontak->id,
+                    'subjek' => $pesanKontak->subjek->value,
+                ])
+                ->log('Pesan kontak diterima');
+
+            return $pesanKontak;
+        });
 
         Log::info('Pesan kontak diterima.', [
             'pesan_kontak_id' => $pesanKontak->id,
@@ -57,6 +71,17 @@ class LayananPesanKontak
             return;
         }
 
-        $this->pesanKontakRepo->tandaiDibaca($pesanKontak);
+        DB::transaction(function () use ($pesanKontak): void {
+            $this->pesanKontakRepo->tandaiDibaca($pesanKontak);
+
+            activity()
+                ->performedOn($pesanKontak)
+                ->event('pesan_kontak_read')
+                ->withProperties([
+                    'pesan_kontak_id' => $pesanKontak->id,
+                    'subjek' => $pesanKontak->subjek->value,
+                ])
+                ->log('Pesan kontak ditandai sudah dibaca');
+        });
     }
 }

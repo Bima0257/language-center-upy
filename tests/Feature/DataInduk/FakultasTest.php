@@ -81,6 +81,11 @@ class FakultasTest extends TestCase
             'aktif' => false,
         ]);
 
+        $this->delete("/admin/data-induk/fakultas/{$fakultas->id}")
+            ->assertForbidden();
+
+        $this->post('/logout');
+        $this->masukSebagai('superadmin');
         $this->delete("/admin/data-induk/fakultas/{$fakultas->id}")->assertRedirect();
 
         $this->assertDatabaseMissing('fakultas', ['id' => $fakultas->id]);
@@ -106,7 +111,7 @@ class FakultasTest extends TestCase
 
     public function test_fakultas_dengan_program_studi_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $fakultas = Fakultas::whereHas('programStudi')->firstOrFail();
 
         $this->delete("/admin/data-induk/fakultas/{$fakultas->id}")

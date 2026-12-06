@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { computed, h, ref } from 'vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
@@ -17,6 +17,14 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const page = usePage();
+
+const izinAkses = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => izinAkses.value.includes(nama);
+const canCreateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.simpan'));
+const canUpdateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.perbarui'));
+const canDeleteBank = computed(() => punyaIzin('pustaka-soal.bank-soal.hapus'));
+const canManageSoal = computed(() => punyaIzin('pustaka-soal.daftar'));
 
 const form = useForm({
     program_tes_id: '',
@@ -131,6 +139,8 @@ function openDetail(bank) {
 }
 
 function kelolaSoal(bank) {
+    if (!canManageSoal.value) return;
+
     router.get(route('pustaka-soal.daftar'), {
         bank_soal_id: bank.id,
         program_tes_id: bank.program_tes_id,
@@ -142,6 +152,8 @@ function closeDetail() {
 }
 
 function openCreate() {
+    if (!canCreateBank.value) return;
+
     creating.value = true;
     editingBank.value = null;
     form.clearErrors();
@@ -155,6 +167,8 @@ function openCreate() {
 }
 
 function submit() {
+    if (!canCreateBank.value) return;
+
     form.post(route('pustaka-soal.bank-soal.simpan'), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -162,6 +176,8 @@ function submit() {
 }
 
 function startEdit(bank) {
+    if (!canUpdateBank.value) return;
+
     creating.value = false;
     editingBank.value = bank;
     editForm.clearErrors();
@@ -174,6 +190,8 @@ function startEdit(bank) {
 }
 
 function saveEdit() {
+    if (!canUpdateBank.value) return;
+
     editForm.put(route('pustaka-soal.bank-soal.perbarui', editingBank.value.id), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -185,6 +203,8 @@ function closeModal() {
 }
 
 async function destroy(bank) {
+    if (!canDeleteBank.value) return;
+
     if (!await confirm.confirm(`Hapus bank soal "${bank.nama}"? Bank hanya dapat dihapus jika tidak memiliki soal, part soal, materi, dan tidak dipakai ujian.`)) return;
     router.delete(route('pustaka-soal.bank-soal.hapus', bank.id), { preserveScroll: true });
 }
@@ -202,6 +222,7 @@ async function destroy(bank) {
                 table-key="admin-program-tes-bank-soal"
                 :data="ringkasanProgramTes"
                 :columns="programTesKolom"
+                :can-create="canCreateBank"
                 @create="openCreate"
             />
         </template>
@@ -211,6 +232,10 @@ async function destroy(bank) {
                 table-key="admin-bank-soal"
                 :data="bankSoal"
                 :columns="kolom"
+                :can-create="canCreateBank"
+                :can-update="canUpdateBank"
+                :can-delete="canDeleteBank"
+                :can-manage-soal="canManageSoal"
                 @create="openCreate"
                 @detail="openDetail"
                 @kelola-soal="kelolaSoal"

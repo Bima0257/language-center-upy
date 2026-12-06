@@ -199,9 +199,9 @@ class PustakaSoalTest extends TestCase
         ]))->assertForbidden();
     }
 
-    public function test_admin_dapat_menghapus_beberapa_soal_sekaligus(): void
+    public function test_superadmin_dapat_menghapus_beberapa_soal_sekaligus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = $this->bankSoal();
         $partSoal = $this->partMembaca();
@@ -221,7 +221,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_bulk_delete_menolak_soal_dari_bank_lain(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = $this->bankSoal();
         $bankSoalLain = BankSoal::create([
@@ -251,7 +251,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_bulk_delete_ditolak_jika_bank_dipakai_ujian(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = $this->bankSoalTerkunci();
         $soal = Soal::where('bank_soal_id', $bankSoal->id)->firstOrFail();
@@ -266,7 +266,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_bulk_delete_memerlukan_soal_ids(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $this->delete(route('pustaka-soal.hapus-massal'), [
             'bank_soal_id' => $this->bankSoal()->id,
@@ -339,7 +339,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_penghapusan_section_dari_pustaka_bank_terkunci_ditolak(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $bankSoal = $this->bankSoalTerkunci();
         $section = Section::where('program_tes_id', $bankSoal->program_tes_id)
             ->where('nama', 'Reading')
@@ -392,7 +392,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_penghapusan_part_soal_dari_pustaka_bank_terkunci_ditolak(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $bankSoal = $this->bankSoalTerkunci();
         $partSoal = PartSoal::where('bank_soal_id', $bankSoal->id)->firstOrFail();
 
@@ -731,6 +731,37 @@ class PustakaSoalTest extends TestCase
         ]);
     }
 
+    public function test_bank_soal_dengan_materi_tidak_dapat_dipindah_ke_program_tes_lain(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTesAwal = ProgramTes::firstOrFail();
+        $programTesBaru = ProgramTes::create([
+            'kode' => '996',
+            'nama' => 'Program Tes Tujuan Materi',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTesAwal->id,
+            'nama' => 'Bank Soal Materi Pindah '.uniqid(),
+            'aktif' => true,
+        ]);
+        $this->buatMateriTeks($bankSoal);
+
+        $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
+            'program_tes_id' => $programTesBaru->id,
+            'nama' => $bankSoal->nama,
+            'deskripsi' => $bankSoal->deskripsi,
+            'aktif' => true,
+        ])->assertSessionHasErrors('program_tes_id');
+
+        $this->assertDatabaseHas('bank_soal', [
+            'id' => $bankSoal->id,
+            'program_tes_id' => $programTesAwal->id,
+        ]);
+    }
+
     public function test_bank_soal_dengan_soal_tidak_dapat_dipindah_ke_program_tes_lain(): void
     {
         $this->masukSebagai('admin');
@@ -760,7 +791,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_bank_soal_dengan_part_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = $this->bankSoal();
         $jumlahPart = $bankSoal->partSoal()->count();
@@ -775,7 +806,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_bank_soal_dengan_materi_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = BankSoal::create([
             'program_tes_id' => ProgramTes::first()->id,
@@ -1294,7 +1325,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_media_materi_soal_dapat_dihapus_jika_materi_tetap_valid(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $materiSoal = $this->buatMateriTeks();
         $materiSoal->mediaMateriSoal()->create([
@@ -1314,7 +1345,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_media_materi_tidak_dapat_dihapus_jika_bank_sudah_dipakai_ujian(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $materiSoal = $this->buatMateriAudio($this->bankSoalTerkunci());
 
@@ -1330,7 +1361,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_materi_soal_tidak_dapat_dihapus_jika_bank_sudah_dipakai_ujian(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $materiSoal = $this->buatMateriTeks($this->bankSoalTerkunci());
 
@@ -1441,7 +1472,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_media_wajib_tidak_dapat_dihapus_jika_materi_menjadi_kosong(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $materiSoal = $this->buatMateriAudio();
 
@@ -1675,7 +1706,7 @@ class PustakaSoalTest extends TestCase
 
     public function test_materi_tanpa_soal_ditampilkan_dan_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = BankSoal::create([
             'program_tes_id' => ProgramTes::firstOrFail()->id,

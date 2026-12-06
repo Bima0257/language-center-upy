@@ -315,9 +315,9 @@ class PengawasanTest extends TestCase
         $this->assertNull($sesi->fresh()->status_tinjauan);
     }
 
-    public function test_admin_dapat_mengoreksi_dan_membatalkan_pendaftaran_ujian_ulang(): void
+    public function test_superadmin_dapat_mengoreksi_dan_membatalkan_pendaftaran_ujian_ulang(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
@@ -348,7 +348,7 @@ class PengawasanTest extends TestCase
 
     public function test_koreksi_ditolak_jika_ujian_ulang_sudah_dimulai(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();

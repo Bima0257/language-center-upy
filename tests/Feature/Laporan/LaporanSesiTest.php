@@ -4,6 +4,7 @@ namespace Tests\Feature\Laporan;
 
 use App\Enums\StatusSesi;
 use App\Models\Pengguna;
+use App\Models\ProgramTes;
 use App\Models\SesiUjian;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,6 +99,34 @@ class LaporanSesiTest extends TestCase
 
         $this->assertSame(1, $page['props']['sesiUjian']['total']);
         $this->assertSame('submitted', $page['props']['sesiUjian']['data'][0]['status']);
+    }
+
+    public function test_filter_laporan_menyertakan_program_dan_ujian_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTesNonaktif = ProgramTes::create([
+            'kode' => '098',
+            'nama' => 'Program Laporan Nonaktif',
+            'batas_pelanggaran' => 3,
+            'aktif' => false,
+        ]);
+        $ujianNonaktif = Ujian::create([
+            'program_tes_id' => $programTesNonaktif->id,
+            'judul' => 'Ujian Laporan Nonaktif',
+            'mode' => 'tryout',
+            'durasi_menit' => 60,
+            'aktif' => false,
+        ]);
+
+        $page = $this->get('/admin/laporan/sesi')
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertTrue(collect($page['props']['programTes'])
+            ->contains(fn (array $program): bool => $program['value'] === $programTesNonaktif->id));
+        $this->assertTrue(collect($page['props']['ujian'])
+            ->contains(fn (array $ujian): bool => $ujian['value'] === $ujianNonaktif->id));
     }
 
     public function test_admin_dapat_mengekspor_laporan_sesi_excel(): void

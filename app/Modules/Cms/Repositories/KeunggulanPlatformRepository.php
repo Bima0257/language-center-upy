@@ -3,12 +3,19 @@
 namespace App\Modules\Cms\Repositories;
 
 use App\Models\KeunggulanPlatform;
+use App\Modules\Cms\Repositories\Contracts\CmsUrutanRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\KeunggulanPlatformRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
 class KeunggulanPlatformRepository implements KeunggulanPlatformRepositoryInterface
 {
+    private const KUNCI_URUTAN = 'keunggulan_platform';
+
+    public function __construct(
+        private CmsUrutanRepositoryInterface $cmsUrutanRepo,
+    ) {}
+
     /**
      * @return Collection<int, KeunggulanPlatform>
      */
@@ -47,7 +54,10 @@ class KeunggulanPlatformRepository implements KeunggulanPlatformRepositoryInterf
 
     public function urutanBerikutnya(): int
     {
-        return (int) (KeunggulanPlatform::query()->max('urutan') ?? 0) + 1;
+        return $this->cmsUrutanRepo->nilaiBerikutnya(
+            self::KUNCI_URUTAN,
+            (int) (KeunggulanPlatform::query()->max('urutan') ?? 0),
+        );
     }
 
     /**

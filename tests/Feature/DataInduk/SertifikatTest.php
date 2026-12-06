@@ -9,6 +9,7 @@ use App\Models\ProgramTes;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Models\Ujian;
+use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -192,6 +193,18 @@ class SertifikatTest extends TestCase
 
         $this->assertSame(1, $page['props']['sertifikat']['total']);
         $this->assertSame('PROGRAM-001/UJI/2026', $page['props']['sertifikat']['data'][0]['nomor_sertifikat']);
+    }
+
+    public function test_statistik_sertifikat_peserta_tidak_menghitung_sertifikat_kedaluwarsa(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $repo = app(SertifikatRepositoryInterface::class);
+
+        $this->buatSertifikat($peserta, 'STATISTIK-KEDALUWARSA/UJI/2026', now()->subDay());
+        $this->assertSame(0, $repo->hitungUntukPengguna($peserta->id));
+
+        $this->buatSertifikat($peserta, 'STATISTIK-AKTIF/UJI/2026', now()->addYear());
+        $this->assertSame(1, $repo->hitungUntukPengguna($peserta->id));
     }
 
     public function test_daftar_sertifikat_menggunakan_pagination_server_side(): void
@@ -486,9 +499,9 @@ class SertifikatTest extends TestCase
         $this->assertNull($sesi->fresh()->sertifikat_gagal_pada);
     }
 
-    public function test_admin_dapat_mencabut_sertifikat_dengan_alasan(): void
+    public function test_superadmin_dapat_mencabut_sertifikat_dengan_alasan(): void
     {
-        $admin = $this->masukSebagai('admin');
+        $admin = $this->masukSebagai('superadmin');
         $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $sertifikat = $this->buatSertifikat($peserta);
 

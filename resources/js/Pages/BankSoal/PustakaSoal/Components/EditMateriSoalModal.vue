@@ -9,6 +9,7 @@ const props = defineProps({
     materiSoal: { type: Object, required: true },
     form: { type: Object, required: true },
     policy: { type: Object, default: null },
+    canDeleteMedia: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close', 'submit', 'remove-media']);
@@ -134,7 +135,7 @@ const hasMediaArea = computed(() =>
                                 Audio tersimpan tidak sesuai dengan aturan section ini. Hapus audio sebelum menyimpan perubahan.
                             </p>
                             <button
-                                v-if="materiSoal.url_audio"
+                                v-if="materiSoal.url_audio && canDeleteMedia"
                                 type="button"
                                 class="mt-2 inline-flex items-center gap-1.5 text-label-md text-error-red transition-colors hover:text-error-red/80 font-semibold"
                                 @click="emit('remove-media', 'audio')"
@@ -167,7 +168,7 @@ const hasMediaArea = computed(() =>
                                 Gambar tersimpan tidak sesuai dengan aturan section ini. Hapus gambar sebelum menyimpan perubahan.
                             </p>
                             <button
-                                v-if="materiSoal.url_gambar"
+                                v-if="materiSoal.url_gambar && canDeleteMedia"
                                 type="button"
                                 class="mt-2 inline-flex items-center gap-1.5 text-label-md text-error-red transition-colors hover:text-error-red/80 font-semibold"
                                 @click="emit('remove-media', 'image')"

@@ -126,6 +126,7 @@ class LayananWaktuUjian
                 pesan: $sudahDiserahkan
                     ? 'Ujian telah selesai dan dinilai.'
                     : 'Sesi ujian dihentikan karena penilaian gagal diproses.',
+                sesiMasihAktif: $sesiTerkini->status === StatusSesi::IN_PROGRESS,
             );
         }
 
@@ -154,6 +155,7 @@ class LayananWaktuUjian
             pesan: $sudahDiserahkan
                 ? 'Ujian telah selesai dan dinilai.'
                 : 'Sesi ujian dihentikan karena penilaian gagal diproses.',
+            sesiMasihAktif: $sesiTerkini->status === StatusSesi::IN_PROGRESS,
         );
     }
 }

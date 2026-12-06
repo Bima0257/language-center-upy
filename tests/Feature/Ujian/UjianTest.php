@@ -71,7 +71,7 @@ class UjianTest extends TestCase
 
     public function test_part_ujian_tidak_dapat_dihapus_jika_ujian_sudah_punya_jadwal(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $ujian = $this->ujianTanpaJadwal();
         $ujian->update(['aktif' => false]);
@@ -483,7 +483,7 @@ class UjianTest extends TestCase
 
     public function test_soal_yang_dipakai_ujian_tidak_dapat_diubah_atau_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $soal = Soal::whereHas('partUjian')->firstOrFail();
 
@@ -508,7 +508,7 @@ class UjianTest extends TestCase
 
     public function test_bank_soal_yang_dipakai_ujian_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
 
@@ -730,7 +730,7 @@ class UjianTest extends TestCase
 
     public function test_part_ujian_dari_parent_lain_tidak_dapat_diakses(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $partUjian = PartUjian::where('judul', 'Reading Section')->firstOrFail();
         $ujianLain = Ujian::create([
@@ -747,9 +747,9 @@ class UjianTest extends TestCase
         $this->assertDatabaseHas('part_ujian', ['id' => $partUjian->id]);
     }
 
-    public function test_admin_dapat_menghapus_ujian_tanpa_periode(): void
+    public function test_superadmin_dapat_menghapus_ujian_tanpa_periode(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $programTes = ProgramTes::where('nama', 'EPT')->first();
 
@@ -766,9 +766,9 @@ class UjianTest extends TestCase
         $this->assertDatabaseMissing('ujian', ['id' => $ujian->id]);
     }
 
-    public function test_admin_tidak_dapat_menghapus_ujian_dengan_periode(): void
+    public function test_superadmin_tidak_dapat_menghapus_ujian_dengan_periode(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $programTes = ProgramTes::where('nama', 'EPT')->first();
 

@@ -56,6 +56,17 @@ class PengaturanController extends Controller
         ]);
 
         $nilai = collect($validated['nilai'])->keyBy('kunci');
+        $kunciDiizinkan = collect(self::DEFAULTS)
+            ->flatMap(fn (array $items): array => array_keys($items))
+            ->all();
+
+        foreach ($nilai as $item) {
+            if (! in_array($item['kunci'], $kunciDiizinkan, true)) {
+                throw ValidationException::withMessages([
+                    'nilai' => "Pengaturan dengan kunci {$item['kunci']} tidak dikenal.",
+                ]);
+            }
+        }
 
         if ($nilai->has('certificate_validity_days')) {
             $hari = (string) ($nilai->get('certificate_validity_days')['nilai'] ?? '');

@@ -47,7 +47,7 @@ Route::middleware('auth')->prefix('onboarding')->name('onboarding.')->group(func
     Route::post('/upload-identity', [OrientasiController::class, 'unggahIdentitas'])->name('upload-identity');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'verified.user'])->group(function () {
     Route::get('/dasbor', [DasborController::class, 'index'])->name('dasbor');
 
     Route::middleware('route.permission')->prefix('admin')->name('admin.')->group(function () {

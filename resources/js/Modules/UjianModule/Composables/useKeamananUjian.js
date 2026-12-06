@@ -1,10 +1,17 @@
 import { ref, onUnmounted } from 'vue';
 import axios from 'axios';
 
-export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHeartbeat = null }) {
+export function useKeamananUjian({
+    sesiUjianId,
+    heartbeatInterval = 30000,
+    batasPelanggaran: batasPelanggaranInput = 3,
+    jumlahPelanggaran: jumlahPelanggaranAwal = 0,
+    onHeartbeat = null,
+}) {
     const violations = ref([]);
     const isFullscreen = ref(false);
-    const strikeCount = ref(0);
+    const batasPelanggaran = Math.max(1, Number(batasPelanggaranInput) || 3);
+    const strikeCount = ref(Math.max(0, Number(jumlahPelanggaranAwal) || 0));
     let heartbeatTimer = null;
     let abaikanPelanggaranFullscreen = false;
 
@@ -43,16 +50,28 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
         abaikanPelanggaranFullscreen = Boolean(nilai);
     }
 
+    function tanganiSesiTidakAktif(error) {
+        if (error?.response?.status === 409) {
+            window.location.href = '/dasbor';
+        }
+    }
+
     function logViolation(type, metadata = {}) {
         axios.post(`/ujian/sesi/${sesiUjianId}/catat-pelanggaran`, {
             jenis: type,
             metadata,
         }).then(res => {
-            strikeCount.value = res.data.jumlahPelanggaran;
-            if (!res.data.sesiAktif) {
+            const jumlah = res.data?.jumlah_pelanggaran ?? res.data?.jumlahPelanggaran;
+            const sesiAktif = res.data?.sesi_aktif ?? res.data?.sesiAktif;
+
+            if (Number.isFinite(Number(jumlah))) {
+                strikeCount.value = Number(jumlah);
+            }
+
+            if (sesiAktif === false) {
                 window.location.href = '/dasbor';
             }
-        }).catch(() => {});
+        }).catch(tanganiSesiTidakAktif);
     }
 
     function handleVisibilityChange() {
@@ -91,7 +110,7 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
         heartbeatTimer = setInterval(() => {
             axios.post(`/ujian/sesi/${sesiUjianId}/keaktifan`)
                 .then((res) => onHeartbeat?.(res.data))
-                .catch(() => {});
+                .catch(tanganiSesiTidakAktif);
         }, heartbeatInterval);
     }
 
@@ -119,6 +138,7 @@ export function useKeamananUjian({ sesiUjianId, heartbeatInterval = 30000, onHea
         violations,
         isFullscreen,
         strikeCount,
+        batasPelanggaran,
         activate,
         deactivate,
         enterFullscreen,

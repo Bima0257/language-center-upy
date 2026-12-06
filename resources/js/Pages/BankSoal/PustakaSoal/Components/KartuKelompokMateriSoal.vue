@@ -20,6 +20,12 @@ const props = defineProps({
     attached: { type: Boolean, default: false },
     bankLocked: { type: Boolean, default: false },
     selectedSoalIds: { type: Array, default: () => [] },
+    canAddSoal: { type: Boolean, default: false },
+    canEditSoal: { type: Boolean, default: false },
+    canDeleteSoal: { type: Boolean, default: false },
+    canEditMateri: { type: Boolean, default: false },
+    canDeleteMateri: { type: Boolean, default: false },
+    canSelectSoal: { type: Boolean, default: false },
 });
 
 defineEmits([
@@ -85,6 +91,7 @@ function stripHtml(html) {
                         <IconEye :size="16" />
                     </Link>
                     <BaseIconButton
+                        v-if="canAddSoal"
                         :size="28"
                         :disabled="bankLocked"
                         title="Tambah soal pada materi"
@@ -94,6 +101,7 @@ function stripHtml(html) {
                         <IconPlus :size="16" />
                     </BaseIconButton>
                     <BaseIconButton
+                        v-if="canEditMateri"
                         :size="28"
                         :disabled="bankLocked"
                         :title="bankLocked ? 'Tidak bisa diubah karena bank soal sudah digunakan di ujian.' : 'Ubah materi soal'"
@@ -102,6 +110,7 @@ function stripHtml(html) {
                         <IconEdit :size="16" />
                     </BaseIconButton>
                     <BaseIconButton
+                        v-if="canDeleteMateri"
                         :size="28"
                         variant="ghost-danger"
                         :disabled="bankLocked || group.soal.length > 0"
@@ -130,6 +139,9 @@ function stripHtml(html) {
                 :soal="group.soal"
                 :bank-locked="bankLocked"
                 :selected-ids="selectedSoalIds"
+                :can-edit="canEditSoal"
+                :can-delete="canDeleteSoal"
+                :can-select="canSelectSoal"
                 @edit="(...args) => $emit('soal-edit', ...args)"
                 @delete="(...args) => $emit('soal-delete', ...args)"
                 @toggle-select="(...args) => $emit('toggle-soal-select', ...args)"

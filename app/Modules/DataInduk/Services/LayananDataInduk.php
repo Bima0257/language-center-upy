@@ -131,6 +131,15 @@ class LayananDataInduk
             if ($section->aktif
                 && array_key_exists('aktif', $data)
                 && ! $data['aktif']
+                && ($section->partSoal()->exists() || $section->soal()->exists())) {
+                throw ValidationException::withMessages([
+                    'aktif' => 'Section tidak dapat dinonaktifkan karena masih memiliki part soal atau soal.',
+                ]);
+            }
+
+            if ($section->aktif
+                && array_key_exists('aktif', $data)
+                && ! $data['aktif']
                 && $this->sectionMemilikiAturanPenilaian($section)) {
                 throw ValidationException::withMessages([
                     'aktif' => 'Section tidak dapat dinonaktifkan karena masih memiliki aturan penilaian.',

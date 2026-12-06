@@ -3,12 +3,19 @@
 namespace App\Modules\Cms\Repositories;
 
 use App\Models\SlideHero;
+use App\Modules\Cms\Repositories\Contracts\CmsUrutanRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\SlideHeroRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
 class SlideHeroRepository implements SlideHeroRepositoryInterface
 {
+    private const KUNCI_URUTAN = 'slide_hero';
+
+    public function __construct(
+        private CmsUrutanRepositoryInterface $cmsUrutanRepo,
+    ) {}
+
     /**
      * @return Collection<int, SlideHero>
      */
@@ -47,7 +54,10 @@ class SlideHeroRepository implements SlideHeroRepositoryInterface
 
     public function urutanBerikutnya(): int
     {
-        return (int) (SlideHero::query()->max('urutan') ?? 0) + 1;
+        return $this->cmsUrutanRepo->nilaiBerikutnya(
+            self::KUNCI_URUTAN,
+            (int) (SlideHero::query()->max('urutan') ?? 0),
+        );
     }
 
     /**

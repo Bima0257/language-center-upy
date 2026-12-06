@@ -590,9 +590,9 @@ class PeriodeUjianTest extends TestCase
         $this->assertTrue($slotUjian->fresh()->aktif);
     }
 
-    public function test_admin_tidak_dapat_menghapus_periode_dengan_slot(): void
+    public function test_superadmin_tidak_dapat_menghapus_periode_dengan_slot(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $periodeUjian = PeriodeUjian::first();
 
@@ -601,9 +601,9 @@ class PeriodeUjianTest extends TestCase
         $this->assertDatabaseHas('periode_ujian', ['id' => $periodeUjian->id]);
     }
 
-    public function test_admin_dapat_menghapus_periode_tanpa_slot(): void
+    public function test_superadmin_dapat_menghapus_periode_tanpa_slot(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $periodeUjian = PeriodeUjian::create([
             'ujian_id' => $this->ujian()->id,
@@ -618,9 +618,9 @@ class PeriodeUjianTest extends TestCase
         $this->assertDatabaseMissing('periode_ujian', ['id' => $periodeUjian->id]);
     }
 
-    public function test_admin_tidak_dapat_menghapus_slot_dengan_peserta(): void
+    public function test_superadmin_tidak_dapat_menghapus_slot_dengan_peserta(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $slotUjian = SlotUjian::whereHas('sesiUjian')->first();
         $this->assertNotNull($slotUjian);
@@ -630,9 +630,9 @@ class PeriodeUjianTest extends TestCase
         $this->assertDatabaseHas('slot_ujian', ['id' => $slotUjian->id]);
     }
 
-    public function test_admin_dapat_menghapus_slot_kosong(): void
+    public function test_superadmin_dapat_menghapus_slot_kosong(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $periodeUjian = PeriodeUjian::first();
 

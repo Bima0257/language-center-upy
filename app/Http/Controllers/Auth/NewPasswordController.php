@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -22,8 +22,10 @@ class NewPasswordController extends Controller
      */
     public function create(Request $request): Response
     {
+        $email = $request->query('email');
+
         return Inertia::render('Auth/ResetPassword/index', [
-            'email' => $request->email,
+            'email' => is_string($email) ? Str::lower(trim($email)) : $email,
             'token' => $request->route('token'),
         ]);
     }
@@ -35,9 +37,15 @@ class NewPasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $email = $request->input('email');
+
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
+
         $request->validate([
             'token' => 'required',
-            'email' => 'required|email',
+            'email' => 'required|email|max:255',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
@@ -46,17 +54,15 @@ class NewPasswordController extends Controller
         // database. Otherwise we will parse the error and return the response.
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
-            function ($user) use ($request) {
-                $user->forceFill([
+            function (Pengguna $pengguna) use ($request) {
+                $pengguna->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                DB::table('sessions')
-                    ->where('user_id', $user->id)
-                    ->delete();
+                $pengguna->rotasiVersiSesi();
 
-                event(new PasswordReset($user));
+                event(new PasswordReset($pengguna));
             }
         );
 

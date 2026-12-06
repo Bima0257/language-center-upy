@@ -137,7 +137,7 @@ class PendaftaranUjianController extends Controller
                     ...$request->validated(),
                     'bukti_pembayaran_nama_asli' => $buktiPembayaran->getClientOriginalName(),
                     'bukti_pembayaran_tipe_mime' => $buktiPembayaran->getMimeType(),
-                    'bukti_pembayaran_ukuran' => $buktiPembayaran->getSize(),
+                    'ukuran_bukti_pembayaran' => $buktiPembayaran->getSize(),
                 ],
                 $buktiPembayaran,
             );

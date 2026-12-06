@@ -5,11 +5,11 @@ namespace App\Modules\Keamanan\Actions;
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\JenisPelanggaran;
 use App\Enums\StatusSesi;
-use App\Models\CatatanPelanggaran;
 use App\Modules\Keamanan\DTOs\HasilPelanggaran;
 use App\Modules\Keamanan\Repositories\Contracts\PelanggaranRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
+use Illuminate\Support\Facades\DB;
 
 class CatatPelanggaran
 {
@@ -21,67 +21,78 @@ class CatatPelanggaran
 
     public function execute(string $sesiId, string $jenis): HasilPelanggaran
     {
-        $sesi = $this->sesiRepo->findOrFail($sesiId);
+        return DB::transaction(function () use ($sesiId, $jenis): HasilPelanggaran {
+            $sesi = $this->sesiRepo->temukanUntukUpdate($sesiId);
 
-        if ($sesi->status !== StatusSesi::IN_PROGRESS) {
-            return new HasilPelanggaran(jumlahPelanggaran: $sesi->jumlah_pelanggaran, dihentikan: false);
-        }
+            if ($sesi->status !== StatusSesi::IN_PROGRESS) {
+                return new HasilPelanggaran(
+                    jumlahPelanggaran: $sesi->jumlah_pelanggaran,
+                    dihentikan: false,
+                    sesiAktif: false,
+                );
+            }
 
-        $jenisPelanggaran = JenisPelanggaran::tryFrom($jenis);
-        $tingkat = $jenisPelanggaran?->tingkat();
-        $penambahanPelanggaran = $tingkat?->penambahanPelanggaran() ?? 1;
+            $jenisPelanggaran = JenisPelanggaran::tryFrom($jenis);
+            $tingkat = $jenisPelanggaran?->tingkat();
+            $penambahanPelanggaran = $tingkat?->penambahanPelanggaran() ?? 1;
 
-        $terbaru = CatatanPelanggaran::where('sesi_ujian_id', $sesiId)
-            ->where('jenis', $jenis)
-            ->where('created_at', '>=', now()->subSeconds(5))
-            ->exists();
-
-        if ($terbaru) {
-            return new HasilPelanggaran(jumlahPelanggaran: $sesi->jumlah_pelanggaran, dihentikan: false);
-        }
-
-        $jumlahBaru = $sesi->jumlah_pelanggaran + $penambahanPelanggaran;
-
-        $this->pelanggaranRepo->create([
-            'sesi_ujian_id' => $sesiId,
-            'jenis' => $jenis,
-            'tingkat' => $tingkat !== null ? $tingkat->value : 'minor',
-            'jumlah_pelanggaran' => $jumlahBaru,
-        ]);
-
-        $dihentikan = false;
-        $batasPelanggaran = $sesi->batasPelanggaranMaksimum();
-
-        if ($jumlahBaru >= $batasPelanggaran) {
-            $this->sesiPartRepo->selesaikanSemuaTerbuka(
+            $terbaru = $this->pelanggaranRepo->sudahDicatatSejak(
                 $sesiId,
-                AlasanSelesaiPart::DIBATALKAN,
-                now(),
+                $jenis,
+                now()->subSeconds(5),
             );
 
-            $this->sesiRepo->update($sesiId, [
-                'status' => StatusSesi::TERMINATED,
-                'dihentikan_pada' => now(),
-                'alasan_penghentian' => "{$batasPelanggaran} strikes violation",
-                'jumlah_pelanggaran' => $jumlahBaru,
-                'ditandai' => true,
-                'alasan_penandaan' => "Pelanggaran mencapai {$batasPelanggaran} strike.",
-            ]);
-            $dihentikan = true;
-        } else {
-            $this->sesiRepo->update($sesiId, [
-                'jumlah_pelanggaran' => $jumlahBaru,
-            ]);
-        }
+            if ($terbaru) {
+                return new HasilPelanggaran(
+                    jumlahPelanggaran: $sesi->jumlah_pelanggaran,
+                    dihentikan: false,
+                );
+            }
 
-        activity()
-            ->performedOn($sesi)
-            ->withProperties(['jenis' => $jenis, 'tingkat' => $tingkat?->value, 'pelanggaran' => $jumlahBaru])
-            ->log("violation:{$jenis}");
+            $jumlahBaru = $sesi->jumlah_pelanggaran + $penambahanPelanggaran;
 
-        return new HasilPelanggaran(
-            jumlahPelanggaran: $jumlahBaru,
-            dihentikan: $dihentikan,
-        );
+            $this->pelanggaranRepo->create([
+                'sesi_ujian_id' => $sesiId,
+                'jenis' => $jenis,
+                'tingkat' => $tingkat !== null ? $tingkat->value : 'minor',
+                'jumlah_pelanggaran' => $jumlahBaru,
+            ]);
+
+            $dihentikan = false;
+            $batasPelanggaran = $sesi->batasPelanggaranMaksimum();
+
+            if ($jumlahBaru >= $batasPelanggaran) {
+                $this->sesiPartRepo->selesaikanSemuaTerbuka(
+                    $sesiId,
+                    AlasanSelesaiPart::DIBATALKAN,
+                    now(),
+                );
+
+                $this->sesiRepo->update($sesiId, [
+                    'status' => StatusSesi::TERMINATED,
+                    'dihentikan_pada' => now(),
+                    'alasan_penghentian' => "Pelanggaran mencapai {$batasPelanggaran} strike.",
+                    'jumlah_pelanggaran' => $jumlahBaru,
+                    'ditandai' => true,
+                    'alasan_penandaan' => "Pelanggaran mencapai {$batasPelanggaran} strike.",
+                ]);
+                $dihentikan = true;
+            } else {
+                $this->sesiRepo->update($sesiId, [
+                    'jumlah_pelanggaran' => $jumlahBaru,
+                ]);
+            }
+
+            activity()
+                ->performedOn($sesi)
+                ->withProperties(['jenis' => $jenis, 'tingkat' => $tingkat?->value, 'pelanggaran' => $jumlahBaru])
+                ->log("violation:{$jenis}");
+
+            return new HasilPelanggaran(
+                jumlahPelanggaran: $jumlahBaru,
+                dihentikan: $dihentikan,
+                sesiAktif: ! $dihentikan,
+            );
+        });
     }
 }

@@ -10,6 +10,7 @@ import GoogleAuthButton from '@/Pages/Auth/Components/GoogleAuthButton.vue';
 
 defineProps({
     canResetPassword: Boolean,
+    canUseGoogle: Boolean,
     status: String,
 });
 
@@ -138,7 +139,7 @@ const handleGoogleClick = () => {
             </BaseButton>
         </form>
 
-        <div class="auth-divider relative my-4 text-center">
+        <div v-if="canUseGoogle" class="auth-divider relative my-4 text-center">
             <div class="absolute inset-0 flex items-center">
                 <div class="w-full border-t border-outline-variant"></div>
             </div>
@@ -146,6 +147,7 @@ const handleGoogleClick = () => {
         </div>
 
         <GoogleAuthButton
+            v-if="canUseGoogle"
             :href="'/auth/google/redirect?action=login&remember=' + (form.remember ? '1' : '0')"
             :loading="googleLoading"
             label="Masuk dengan Google"

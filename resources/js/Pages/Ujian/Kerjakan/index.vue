@@ -21,6 +21,10 @@ import axios from "axios";
 const props = defineProps({
     sesiUjian: { type: Object, required: true },
     soalBank: { type: Array, default: () => [] },
+    ringkasanSoal: {
+        type: Object,
+        default: () => ({ total: 0, terjawab: 0 }),
+    },
     waktu: { type: Object, default: () => ({}) },
 });
 
@@ -38,42 +42,26 @@ const currentQuestions = computed(() => {
 
 const jumlahSoal = computed(() => currentQuestions.value.length);
 
-const sectionList = computed(() => {
-    const seen = new Set();
-
-    return props.soalBank
-        .filter((question) => {
-            const kode = question.section?.kode;
-
-            if (!kode || seen.has(kode)) return false;
-
-            seen.add(kode);
-            return true;
-        })
-        .map((question) => ({
-            kode: question.section.kode,
-            nama: question.section.nama,
-        }));
-});
-
-const currentSectionCode = computed(
-    () =>
-        partUjianAktif.value?.section?.kode ||
-        currentQuestions.value[0]?.section?.kode ||
-        "",
+const totalQuestions = computed(() =>
+    Math.max(
+        Number(props.ringkasanSoal?.total ?? 0),
+        props.soalBank.length,
+    ),
 );
 
 const currentSectionIndex = computed(() => {
-    const index = sectionList.value.findIndex(
-        (section) => section.kode === currentSectionCode.value,
-    );
+    const urutan = Number(props.waktu?.section?.urutan);
 
-    return index >= 0 ? index : 0;
+    return Number.isFinite(urutan) && urutan > 0 ? urutan - 1 : 0;
 });
+
+const sectionTotal = computed(() =>
+    Math.max(1, Number(props.waktu?.section?.jumlah ?? 1)),
+);
 
 const currentSectionName = computed(
     () =>
-        sectionList.value[currentSectionIndex.value]?.nama ||
+        props.waktu?.section?.nama ||
         partUjianAktif.value?.section?.nama ||
         "Section",
 );
@@ -135,8 +123,22 @@ const answeredInSection = computed(
     () => currentQuestions.value.filter((q) => hasAnswer(q.id)).length,
 );
 
-const answeredTotal = computed(
-    () => props.soalBank.filter((q) => hasAnswer(q.id)).length,
+const savedAnsweredIds = new Set(
+    sessionAnswers
+        .filter((answer) => hasAnswer(answer.soal_id))
+        .map((answer) => answer.soal_id),
+);
+
+const answeredTotal = ref(Number(props.ringkasanSoal?.terjawab ?? 0));
+
+watch(
+    () => Number(props.ringkasanSoal?.terjawab ?? 0),
+    (terjawabServer) => {
+        if (terjawabServer > answeredTotal.value) {
+            answeredTotal.value = terjawabServer;
+        }
+    },
+    { immediate: true },
 );
 
 const examTitle = computed(
@@ -273,11 +275,19 @@ const {
 
 for (const [soalId, nilai] of Object.entries(pendingAnswers.value)) {
     answers.value[soalId] = nilai;
+
+    if (
+        String(nilai ?? "").trim() !== ""
+        && !savedAnsweredIds.has(soalId)
+    ) {
+        answeredTotal.value++;
+    }
 }
 
 const {
     violations,
     strikeCount,
+    batasPelanggaran,
     isFullscreen,
     activate: activateSecurity,
     deactivate: deactivateSecurity,
@@ -286,6 +296,8 @@ const {
 } = useKeamananUjian({
     sesiUjianId: props.sesiUjian.id,
     heartbeatInterval: 30000,
+    batasPelanggaran: Number(props.sesiUjian.batas_pelanggaran || 3),
+    jumlahPelanggaran: Number(props.sesiUjian.jumlah_pelanggaran || 0),
     onHeartbeat: (data) => tanganiHasilWaktu(data),
 });
 
@@ -388,7 +400,14 @@ function goToGlobalNumber(number) {
 function selectAnswer(key) {
     const q = currentQuestion.value;
     if (!q) return;
+
+    const sudahDijawab = hasAnswer(q.id);
     answers.value[q.id] = key;
+
+    if (!sudahDijawab && hasAnswer(q.id)) {
+        answeredTotal.value++;
+    }
+
     autoSave(q.id, key);
 }
 
@@ -433,7 +452,7 @@ function tanganiHasilWaktu(data) {
         setAbaikanPelanggaranFullscreen(true);
 
         router.reload({
-            only: ["sesiUjian", "soalBank", "waktu"],
+            only: ["sesiUjian", "soalBank", "ringkasanSoal", "waktu"],
             preserveState: true,
             preserveScroll: true,
             onSuccess: () => {
@@ -550,7 +569,7 @@ watch(
 );
 
 watch(strikeCount, (val) => {
-    if (val >= 3) {
+    if (val >= batasPelanggaran) {
         showViolationModal.value = false;
     }
 });
@@ -592,16 +611,16 @@ onUnmounted(() => {
     >
         <div class="flex h-full min-h-0 flex-col bg-canvas">
             <ExamNavigationCard
-                v-if="sectionList.length"
+                v-if="partUjianAktif"
                 :section-name="currentSectionName"
                 :section-index="currentSectionIndex"
-                :section-total="sectionList.length"
+                :section-total="sectionTotal"
                 :part-tabs="partTabs"
                 :active-part="activePartValue"
                 :section-answered="answeredInSection"
                 :section-total-questions="jumlahSoal"
                 :total-answered="answeredTotal"
-                :total-questions="soalBank.length"
+                :total-questions="totalQuestions"
                 @select-part="selectPart"
             />
 
@@ -642,12 +661,12 @@ onUnmounted(() => {
                             <span
                                 v-if="strikeCount > 0"
                                 :class="
-                                    strikeCount >= 3
+                                    strikeCount >= batasPelanggaran
                                         ? 'text-error-red font-bold'
                                         : 'text-warning'
                                 "
                             >
-                                ⚠ {{ strikeCount }}/3 pelanggaran
+                                ⚠ {{ strikeCount }}/{{ batasPelanggaran }} pelanggaran
                             </span>
                             <div class="ml-auto flex items-center gap-2">
                                 <button
@@ -745,7 +764,7 @@ onUnmounted(() => {
     <SubmitConfirmationModal
         :show="showSubmitConfirm"
         :answered-count="answeredTotal"
-        :jumlah-soal="soalBank.length"
+        :jumlah-soal="totalQuestions"
         @close="showSubmitConfirm = false"
         @submit="submitExam"
     />
@@ -754,6 +773,7 @@ onUnmounted(() => {
         :show="showViolationModal"
         :message="currentViolation?.type?.replace(/_/g, ' ') || ''"
         :strike="strikeCount"
+        :batas="batasPelanggaran"
         @back="backToExam"
         @close="backToExam"
     />

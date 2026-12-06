@@ -54,9 +54,10 @@ class LayananBankSoal
 
             if ($bankSoal->soal()->exists()
                 || $bankSoal->partSoal()->exists()
+                || $bankSoal->materiSoal()->exists()
                 || $bankSoal->partUjian()->exists()) {
                 throw ValidationException::withMessages([
-                    'program_tes_id' => 'Bank soal tidak bisa dipindahkan ke program tes lain karena masih memiliki soal, part soal, atau digunakan di ujian.',
+                    'program_tes_id' => 'Bank soal tidak bisa dipindahkan ke program tes lain karena masih memiliki soal, part soal, materi, atau digunakan di ujian.',
                 ]);
             }
         }

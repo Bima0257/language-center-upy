@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,11 +22,18 @@ class PasswordController extends Controller
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-        $request->user()->update([
+        /** @var Pengguna $pengguna */
+        $pengguna = $request->user();
+
+        $pengguna->update([
             'password' => Hash::make($validated['password']),
         ]);
 
         Auth::logoutOtherDevices($validated['password']);
+        $request->session()->put(
+            'auth.session_version',
+            $pengguna->rotasiVersiSesi(),
+        );
 
         return back();
     }

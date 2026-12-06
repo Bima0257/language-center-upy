@@ -88,6 +88,11 @@ class ProgramStudiTest extends TestCase
             'aktif' => false,
         ]);
 
+        $this->delete("/admin/data-induk/program-studi/{$programStudi->id}")
+            ->assertForbidden();
+
+        $this->post('/logout');
+        $this->masukSebagai('superadmin');
         $this->delete("/admin/data-induk/program-studi/{$programStudi->id}")->assertRedirect();
 
         $this->assertDatabaseMissing('program_studi', ['id' => $programStudi->id]);
@@ -274,7 +279,7 @@ class ProgramStudiTest extends TestCase
 
     public function test_prodi_yang_dipakai_profil_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $profil = ProfilPeserta::whereNotNull('program_studi_id')->firstOrFail();
 

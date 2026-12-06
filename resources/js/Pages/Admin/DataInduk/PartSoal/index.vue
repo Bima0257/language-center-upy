@@ -46,14 +46,12 @@ const showDetail = ref(false);
 const partSoalDetail = ref(null);
 
 const modalForm = computed(() => creating.value ? form : editForm);
-const canManagePartSoal = computed(() =>
-    [
-        'admin.data-induk.part-soal.simpan',
-        'admin.data-induk.part-soal.urutkan',
-        'admin.data-induk.part-soal.perbarui',
-        'admin.data-induk.part-soal.hapus',
-    ].some(permission => (page.props.auth?.permissions || []).includes(permission)),
-);
+const izinAkses = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => izinAkses.value.includes(nama);
+const canCreatePart = computed(() => punyaIzin('admin.data-induk.part-soal.simpan'));
+const canReorderPart = computed(() => punyaIzin('admin.data-induk.part-soal.urutkan'));
+const canUpdatePart = computed(() => punyaIzin('admin.data-induk.part-soal.perbarui'));
+const canDeletePart = computed(() => punyaIzin('admin.data-induk.part-soal.hapus'));
 
 const bankFilter = ref(props.bankSoalTerpilihId ? String(props.bankSoalTerpilihId) : '');
 const programTesFilter = ref(props.programTesTerpilihId ? String(props.programTesTerpilihId) : '');
@@ -165,7 +163,7 @@ watch(kelompokSection, (groups) => {
 }, { immediate: true });
 
 function onReorder(sectionId, evt) {
-    if (!canManagePartSoal.value || reordering.value) return;
+    if (!canReorderPart.value || reordering.value) return;
 
     const adaPartTerkunci = props.partSoal.some(
         (part) => String(part.section_id) === String(sectionId) && part.dipakai_ujian_aktif,
@@ -196,7 +194,7 @@ function onReorder(sectionId, evt) {
 
 // ===== Modal =====
 function openCreate() {
-    if (!canManagePartSoal.value) return;
+    if (!canCreatePart.value) return;
 
     creating.value = true;
     partSoalYangDiedit.value = null;
@@ -208,6 +206,8 @@ function openCreate() {
 }
 
 function submit() {
+    if (!canCreatePart.value) return;
+
     form.post(route('admin.data-induk.part-soal.simpan'), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -215,7 +215,7 @@ function submit() {
 }
 
 function startEdit(partSoal) {
-    if (!canManagePartSoal.value || partSoal.dipakai_ujian_aktif) return;
+    if (!canUpdatePart.value || partSoal.dipakai_ujian_aktif) return;
 
     creating.value = false;
     partSoalYangDiedit.value = partSoal;
@@ -230,6 +230,8 @@ function startEdit(partSoal) {
 }
 
 function saveEdit() {
+    if (!canUpdatePart.value) return;
+
     editForm.put(route('admin.data-induk.part-soal.perbarui', partSoalYangDiedit.value.id), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -251,7 +253,7 @@ function closeDetail() {
 }
 
 async function destroy(partSoal) {
-    if (!canManagePartSoal.value || partSoal.dipakai_ujian_aktif) return;
+    if (!canDeletePart.value || partSoal.dipakai_ujian_aktif) return;
 
     if (!await confirm.confirm(`Hapus partSoal "${partSoal.nama}"?`)) return;
     router.delete(route('admin.data-induk.part-soal.hapus', partSoal.id), { preserveScroll: true });
@@ -293,7 +295,7 @@ async function destroy(partSoal) {
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30 px-5 py-3.5">
                         <h2 class="text-title-lg font-semibold text-text-heading">Daftar Part Soal</h2>
                         <div class="flex items-center gap-2">
-                             <BaseTambahData v-if="canManagePartSoal" @click="openCreate" />
+                             <BaseTambahData v-if="canCreatePart" @click="openCreate" />
                         </div>
                     </div>
                     <PartSoalGroupTable
@@ -301,7 +303,9 @@ async function destroy(partSoal) {
                         :key="group.value"
                          :group="group"
                          :reordering="reordering"
-                         :can-manage="canManagePartSoal"
+                         :can-reorder="canReorderPart"
+                        :can-update="canUpdatePart"
+                        :can-delete="canDeletePart"
                          attached
                         @reorder="onReorder"
                         @detail="openDetail"

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,23 +20,33 @@ class RegisteredUserController extends Controller
 {
     public function create(): Response
     {
-        return Inertia::render('Auth/Register/index');
+        return Inertia::render('Auth/Register/index', [
+            'canUseGoogle' => filled(config('services.google.client_id'))
+                && filled(config('services.google.client_secret'))
+                && filled(config('services.google.redirect')),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $email = $request->input('email');
+
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.Pengguna::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'cf-turnstile-response' => [config('services.turnstile.verify') ? 'required' : 'sometimes', new Turnstile('register')],
         ]);
 
-        $pengguna = DB::transaction(function () use ($request) {
+        $pengguna = DB::transaction(function () use ($validated) {
             $pengguna = Pengguna::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
             ]);
 
             $pengguna->assignRole('peserta');
@@ -46,6 +57,12 @@ class RegisteredUserController extends Controller
         event(new Registered($pengguna));
 
         Auth::login($pengguna);
+        $request->session()->regenerate();
+        $pengguna->update(['last_login' => now()]);
+        $request->session()->put(
+            'auth.session_version',
+            $pengguna->rotasiVersiSesi(),
+        );
 
         return redirect(route('verification.notice', absolute: false));
     }

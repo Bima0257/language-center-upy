@@ -71,6 +71,19 @@ class MulaiSesiUjian
                     throw new \RuntimeException('Sesi ujian tidak tersedia pada hari ini. Jadwal: '.$slot->tanggal->locale('id')->isoFormat('dddd, D MMMM Y').'.');
                 }
 
+                $activeSession = $this->sesiRepo->temukanSesiAktif($penggunaId);
+                if ($activeSession !== null) {
+                    if ($activeSession->slot_ujian_id !== $slot->id
+                        || $activeSession->ujian_id !== $slot->periodeUjian->ujian_id) {
+                        throw new \RuntimeException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
+                    }
+
+                    return new HasilSesiDimulai(
+                        sesiId: $activeSession->id,
+                        partPertamaId: $activeSession->part_ujian_aktif_id,
+                    );
+                }
+
                 $now = now()->format('H:i');
                 $start = substr((string) $slot->waktu_mulai, 0, 5);
                 $lateDeadline = Carbon::createFromFormat('H:i', $start)
@@ -89,19 +102,6 @@ class MulaiSesiUjian
                     $pengguna,
                     $slot,
                 );
-
-                $activeSession = $this->sesiRepo->temukanSesiAktif($penggunaId);
-                if ($activeSession !== null) {
-                    if ($activeSession->slot_ujian_id !== $slot->id
-                        || $activeSession->ujian_id !== $slot->periodeUjian->ujian_id) {
-                        throw new \RuntimeException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
-                    }
-
-                    return new HasilSesiDimulai(
-                        sesiId: $activeSession->id,
-                        partPertamaId: $activeSession->part_ujian_aktif_id,
-                    );
-                }
 
                 if ($this->sesiRepo->memilikiSesiUntukPeriode($penggunaId, $slot->periode_ujian_id)) {
                     throw new \RuntimeException('Anda sudah mengikuti ujian pada periode ini. Satu percobaan per periode.');
@@ -182,16 +182,8 @@ class MulaiSesiUjian
             $pengguna = $this->penggunaRepo->temukanUntukUpdate($penggunaId);
             $ujian = $this->ujianRepo->temukanTryout($ujianId);
 
-            if ($ujian === null || ! $ujian->aktif || ! $ujian->programTes->aktif) {
+            if ($ujian === null) {
                 throw new \RuntimeException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
-            }
-
-            if (! $pengguna->adalahPesertaUjian()) {
-                throw new \RuntimeException('Hanya peserta ujian yang dapat mengikuti tryout.');
-            }
-
-            if (! $ujian->terbukaUntuk($pengguna)) {
-                throw new \RuntimeException('Ujian ini tidak tersedia untuk program studi Anda.');
             }
 
             $activeSession = $this->sesiRepo->temukanSesiAktif($penggunaId);
@@ -205,6 +197,18 @@ class MulaiSesiUjian
                 }
 
                 throw new \RuntimeException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
+            }
+
+            if (! $ujian->aktif || ! $ujian->programTes->aktif) {
+                throw new \RuntimeException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
+            }
+
+            if (! $pengguna->adalahPesertaUjian()) {
+                throw new \RuntimeException('Hanya peserta ujian yang dapat mengikuti tryout.');
+            }
+
+            if (! $ujian->terbukaUntuk($pengguna)) {
+                throw new \RuntimeException('Ujian ini tidak tersedia untuk program studi Anda.');
             }
 
             $snapshotPenilaian = $this->layananAturan->snapshotProgram($ujian->program_tes_id);

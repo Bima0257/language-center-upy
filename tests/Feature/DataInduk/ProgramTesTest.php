@@ -68,7 +68,7 @@ class ProgramTesTest extends TestCase
 
     public function test_kode_program_tes_tidak_digunakan_kembali_setelah_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $this->post('/admin/data-induk/program-tes', [
             'nama' => 'Jenis Sementara',
@@ -122,9 +122,9 @@ class ProgramTesTest extends TestCase
         ]);
     }
 
-    public function test_admin_dapat_menghapus_program_tes_belum_dipakai(): void
+    public function test_superadmin_dapat_menghapus_program_tes_belum_dipakai(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $programTes = ProgramTes::create([
             'kode' => '010',
@@ -140,7 +140,7 @@ class ProgramTesTest extends TestCase
 
     public function test_program_tes_dipakai_bank_soal_tidak_bisa_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $programTes = ProgramTes::where('nama', 'EPT')->first();
 
@@ -152,7 +152,7 @@ class ProgramTesTest extends TestCase
 
     public function test_program_tes_dengan_aturan_penilaian_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $programTes = ProgramTes::create([
             'kode' => '011',

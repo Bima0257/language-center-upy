@@ -18,6 +18,13 @@ class EnsureExamSessionActive
         }
 
         if ($sesiUjian->status !== StatusSesi::IN_PROGRESS) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Sesi ujian sudah tidak aktif.',
+                    'sesi_aktif' => false,
+                ], 409);
+            }
+
             return to_route('dasbor')
                 ->with('error', 'Sesi ujian sudah tidak aktif.');
         }

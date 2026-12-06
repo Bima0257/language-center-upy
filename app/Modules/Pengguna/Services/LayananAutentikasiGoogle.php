@@ -15,16 +15,37 @@ class LayananAutentikasiGoogle
 
     public function temukanDenganEmail(string $email): ?Pengguna
     {
-        return $this->penggunaRepo->temukanDenganEmail($email);
+        return $this->penggunaRepo->temukanDenganEmail(Str::lower(trim($email)));
     }
 
-    public function sinkronkanIdentitasGoogle(Pengguna $pengguna, string $googleId, ?string $avatarGoogle): void
+    public function temukanDenganGoogleId(string $googleId): ?Pengguna
     {
-        $this->penggunaRepo->update($pengguna, [
+        return $this->penggunaRepo->temukanDenganGoogleId($googleId);
+    }
+
+    public function sinkronkanIdentitasGoogle(
+        Pengguna $pengguna,
+        string $googleId,
+        ?string $avatarGoogle,
+        string $emailGoogle,
+    ): void {
+        if (filled($pengguna->google_id) && $pengguna->google_id !== $googleId) {
+            throw new \RuntimeException('Akun sudah terhubung ke akun Google lain.');
+        }
+
+        $payload = [
             'google_id' => $googleId,
             'avatar_google' => $avatarGoogle,
-            'email_verified_at' => $pengguna->email_verified_at ?? now(),
-        ]);
+        ];
+
+        if (
+            Str::lower(trim($pengguna->email)) === Str::lower(trim($emailGoogle))
+            && $pengguna->email_verified_at === null
+        ) {
+            $payload['email_verified_at'] = now();
+        }
+
+        $this->penggunaRepo->update($pengguna, $payload);
     }
 
     public function buatPenggunaGoogle(string $name, string $email, string $googleId, ?string $avatarGoogle): Pengguna
@@ -32,7 +53,7 @@ class LayananAutentikasiGoogle
         return DB::transaction(function () use ($name, $email, $googleId, $avatarGoogle) {
             $pengguna = $this->penggunaRepo->create([
                 'name' => $name,
-                'email' => $email,
+                'email' => Str::lower(trim($email)),
                 'google_id' => $googleId,
                 'avatar_google' => $avatarGoogle,
                 'password' => bcrypt(Str::random(32)),

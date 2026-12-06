@@ -40,8 +40,19 @@ class LayananAlurTes
     {
         return DB::transaction(function () use ($data): LangkahAlurTes {
             $data['urutan'] = $this->langkahAlurTesRepo->urutanBerikutnya();
+            $langkah = $this->langkahAlurTesRepo->simpan($data);
 
-            return $this->langkahAlurTesRepo->simpan($data);
+            activity()
+                ->performedOn($langkah)
+                ->event('langkah_alur_tes_created')
+                ->withProperties([
+                    'id' => $langkah->id,
+                    'judul' => $langkah->judul,
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('Langkah alur tes dibuat');
+
+            return $langkah;
         });
     }
 
@@ -50,12 +61,41 @@ class LayananAlurTes
      */
     public function perbarui(LangkahAlurTes $langkah, array $data): LangkahAlurTes
     {
-        return $this->langkahAlurTesRepo->perbarui($langkah, $data);
+        return DB::transaction(function () use ($langkah, $data): LangkahAlurTes {
+            $langkahBaru = $this->langkahAlurTesRepo->perbarui($langkah, $data);
+            $changedFields = array_values(array_diff(
+                array_keys($langkah->getChanges()),
+                ['updated_at'],
+            ));
+
+            activity()
+                ->performedOn($langkahBaru)
+                ->event('langkah_alur_tes_updated')
+                ->withProperties([
+                    'id' => $langkahBaru->id,
+                    'judul' => $langkahBaru->judul,
+                    'changed_fields' => $changedFields,
+                ])
+                ->log('Langkah alur tes diperbarui');
+
+            return $langkahBaru;
+        });
     }
 
     public function hapus(LangkahAlurTes $langkah): void
     {
-        $this->langkahAlurTesRepo->hapus($langkah);
+        DB::transaction(function () use ($langkah): void {
+            $this->langkahAlurTesRepo->hapus($langkah);
+
+            activity()
+                ->performedOn($langkah)
+                ->event('langkah_alur_tes_deleted')
+                ->withProperties([
+                    'id' => $langkah->id,
+                    'judul' => $langkah->judul,
+                ])
+                ->log('Langkah alur tes dihapus');
+        });
     }
 
     /**
@@ -74,7 +114,14 @@ class LayananAlurTes
             ]);
         }
 
-        DB::transaction(fn () => $this->langkahAlurTesRepo->terapkanUrutan($idBerurutan));
+        DB::transaction(function () use ($idBerurutan): void {
+            $this->langkahAlurTesRepo->terapkanUrutan($idBerurutan);
+
+            activity()
+                ->event('langkah_alur_tes_reordered')
+                ->withProperties(['id_berurutan' => $idBerurutan])
+                ->log('Urutan langkah alur tes diperbarui');
+        });
     }
 
     /**

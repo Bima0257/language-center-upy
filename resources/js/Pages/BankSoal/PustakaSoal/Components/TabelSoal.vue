@@ -7,6 +7,9 @@ const props = defineProps({
     soal: { type: Array, default: () => [] },
     bankLocked: { type: Boolean, default: false },
     selectedIds: { type: Array, default: () => [] },
+    canEdit: { type: Boolean, default: false },
+    canDelete: { type: Boolean, default: false },
+    canSelect: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['delete', 'edit', 'toggle-select']);
@@ -54,7 +57,7 @@ function teksSoal(question) {
                             type="checkbox"
                             class="size-4 rounded border-outline-variant accent-secondary focus:ring-secondary disabled:cursor-not-allowed disabled:opacity-50"
                             :checked="selectedIds.includes(question.id)"
-                            :disabled="isLocked(question)"
+                            :disabled="isLocked(question) || !canSelect"
                             :aria-label="`Pilih soal nomor ${indeks + 1}`"
                             @change="emit('toggle-select', question.id)"
                         />
@@ -95,7 +98,7 @@ function teksSoal(question) {
                                 <IconEye :size="16" />
                             </BaseButton>
                             <BaseButton
-                                v-if="!isLocked(question)"
+                                v-if="canEdit && !isLocked(question)"
                                 variant="secondary"
                                 icon-only
                                 title="Ubah"
@@ -105,7 +108,7 @@ function teksSoal(question) {
                                 <IconEdit :size="16" />
                             </BaseButton>
                             <BaseButton
-                                v-else
+                                v-else-if="canEdit"
                                 variant="secondary"
                                 icon-only
                                 disabled
@@ -115,6 +118,7 @@ function teksSoal(question) {
                                 <IconEdit :size="16" />
                             </BaseButton>
                             <BaseButton
+                                v-if="canDelete"
                                 variant="danger"
                                 icon-only
                                 :disabled="isLocked(question)"

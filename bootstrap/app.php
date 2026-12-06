@@ -5,6 +5,8 @@ use App\Http\Middleware\EnforceRoutePermission;
 use App\Http\Middleware\EnsureDesktopDevice;
 use App\Http\Middleware\EnsureExamReady;
 use App\Http\Middleware\EnsureExamSessionActive;
+use App\Http\Middleware\EnsureSessionIsCurrent;
+use App\Http\Middleware\EnsureUserActive;
 use App\Http\Middleware\EnsureVerified;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Auth\AuthenticationException;
@@ -22,7 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
+            EnsureUserActive::class,
+            EnsureSessionIsCurrent::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

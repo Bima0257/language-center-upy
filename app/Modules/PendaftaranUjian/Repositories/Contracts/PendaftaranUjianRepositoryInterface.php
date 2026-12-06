@@ -18,10 +18,8 @@ interface PendaftaranUjianRepositoryInterface
 
     /**
      * Riwayat pendaftaran yang ditampilkan ke pengguna, termasuk yang dibatalkan.
-     *
-     * @return Collection<int, PendaftaranUjian>
      */
-    public function riwayatUntukPengguna(string $penggunaId): Collection;
+    public function riwayatUntukPengguna(string $penggunaId, int $perPage = 15): LengthAwarePaginator;
 
     /**
      * Pendaftaran aktif pengguna yang jadwal ujiannya belum lewat.

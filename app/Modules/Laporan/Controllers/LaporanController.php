@@ -70,7 +70,7 @@ class LaporanController extends Controller
      */
     private function opsiProgramTes(): array
     {
-        return $this->programTesRepo->semuaAktifBerurutan()
+        return $this->programTesRepo->semuaBerurutan()
             ->map(fn (ProgramTes $programTes): array => [
                 'value' => $programTes->id,
                 'label' => $programTes->nama,
@@ -84,7 +84,7 @@ class LaporanController extends Controller
      */
     private function opsiUjian(): array
     {
-        return $this->ujianRepo->semuaAktifDenganProgramTes()
+        return $this->ujianRepo->semuaDenganProgramTes()
             ->map(fn (Ujian $ujian): array => [
                 'value' => $ujian->id,
                 'label' => $ujian->judul.' — '.$ujian->programTes->nama,

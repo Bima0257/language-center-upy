@@ -12,6 +12,7 @@ use App\Models\SesiPartUjian;
 use App\Models\SesiUjian;
 use App\Models\Soal;
 use App\Models\Ujian;
+use App\Modules\PelaksanaanUjian\Actions\SerahkanUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -67,6 +68,108 @@ class WaktuSectionTest extends TestCase
         $this->assertSame(120 * 60, $waktu['total']['sisa_detik']);
         $this->assertSame(2, $waktu['section']['jumlah']);
         $this->assertFalse($waktu['section']['terakhir']);
+    }
+
+    public function test_halaman_kerja_hanya_mengirim_soal_section_aktif_dan_ringkasan_total(): void
+    {
+        [$sesi, $data] = $this->mulaiSesi();
+
+        $page = $this->get('/ujian/sesi/'.$sesi->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(
+            [$data['soal1']->id],
+            collect($page['props']['soalBank'])->pluck('id')->all(),
+        );
+        $this->assertSame(2, $page['props']['ringkasanSoal']['total']);
+        $this->assertSame(0, $page['props']['ringkasanSoal']['terjawab']);
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/jawaban', [
+            'soal_id' => $data['soal1']->id,
+            'teks_jawaban' => 'A',
+        ])->assertOk();
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/selesaikan-section', [
+            'part_ujian_id' => $data['part1']->id,
+        ])->assertOk();
+
+        $page = $this->get('/ujian/sesi/'.$sesi->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(
+            [$data['soal2']->id],
+            collect($page['props']['soalBank'])->pluck('id')->all(),
+        );
+        $this->assertSame(2, $page['props']['ringkasanSoal']['total']);
+        $this->assertSame(1, $page['props']['ringkasanSoal']['terjawab']);
+    }
+
+    public function test_catat_pelanggaran_mengembalikan_strike_dan_batas_sesi(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/catat-pelanggaran', [
+            'jenis' => 'tab_switch',
+        ])
+            ->assertOk()
+            ->assertJsonPath('jumlah_pelanggaran', 1)
+            ->assertJsonPath('batas_pelanggaran', 3)
+            ->assertJsonPath('sesi_aktif', true);
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/catat-pelanggaran', [
+            'jenis' => 'tab_switch',
+        ])
+            ->assertOk()
+            ->assertJsonPath('jumlah_pelanggaran', 1);
+
+        Carbon::setTestNow(now()->addSeconds(6));
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/catat-pelanggaran', [
+            'jenis' => 'tab_switch',
+        ])
+            ->assertOk()
+            ->assertJsonPath('jumlah_pelanggaran', 2);
+    }
+
+    public function test_catat_pelanggaran_menghentikan_sesi_saat_batas_tercapai(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        $sesi->update(['batas_pelanggaran' => 1]);
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/catat-pelanggaran', [
+            'jenis' => 'tab_switch',
+        ])
+            ->assertOk()
+            ->assertJsonPath('jumlah_pelanggaran', 1)
+            ->assertJsonPath('batas_pelanggaran', 1)
+            ->assertJsonPath('sesi_aktif', false);
+
+        $this->assertSame(StatusSesi::TERMINATED, $sesi->fresh()->status);
+    }
+
+    public function test_serahkan_menolak_sesi_yang_sudah_dihentikan(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        $sesi->update(['status' => StatusSesi::TERMINATED]);
+
+        $this->expectException(\RuntimeException::class);
+
+        app(SerahkanUjian::class)->execute($sesi->id);
+    }
+
+    public function test_heartbeat_mengembalikan_409_json_untuk_sesi_tidak_aktif(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        $sesi->update(['status' => StatusSesi::TERMINATED]);
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/keaktifan')
+            ->assertStatus(409)
+            ->assertJsonPath('sesi_aktif', false);
     }
 
     public function test_selesaikan_part_sebelum_waktu_habis_tidak_memindahkan_section(): void
@@ -251,6 +354,29 @@ class WaktuSectionTest extends TestCase
         $this->assertDatabaseMissing('ujian', [
             'judul' => 'Ujian Total Terlalu Kecil',
         ]);
+    }
+
+    public function test_admin_tidak_dapat_mengubah_durasi_ujian_yang_sudah_memiliki_sesi(): void
+    {
+        [, $data] = $this->mulaiSesi();
+
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => 'admin@toefl.test',
+            'password' => 'password',
+        ]);
+
+        $this->put('/admin/ujian/'.$data['ujian']->id, [
+            'program_tes_id' => $data['ujian']->program_tes_id,
+            'judul' => $data['ujian']->judul,
+            'deskripsi' => null,
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 121,
+            'aktif' => true,
+        ])->assertSessionHasErrors('durasi_menit');
+
+        $this->assertSame(120, $data['ujian']->fresh()->durasi_menit);
     }
 
     private function masukSebagaiPeserta(): Pengguna

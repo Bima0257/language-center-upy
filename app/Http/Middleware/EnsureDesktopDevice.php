@@ -28,10 +28,9 @@ class EnsureDesktopDevice
             return $next($request);
         }
 
-        $perangkatSesi = $sesiUjian->jenis_perangkat;
         $perangkatRequest = $this->detektor->jenis($request);
 
-        if ($perangkatRequest === 'desktop' && ! in_array($perangkatSesi, ['mobile', 'tablet'], true)) {
+        if ($perangkatRequest === 'desktop') {
             return $next($request);
         }
 

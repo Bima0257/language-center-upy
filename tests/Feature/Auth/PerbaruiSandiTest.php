@@ -31,6 +31,22 @@ class PerbaruiSandiTest extends TestCase
         $this->assertTrue(Hash::check('NewPassword123!', $pengguna->refresh()->password));
     }
 
+    public function test_password_update_merotasi_versi_sesi(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+        $versiSesiSebelum = $pengguna->session_version;
+
+        $this->actingAs($pengguna)
+            ->put('/password', [
+                'current_password' => 'password',
+                'password' => 'NewPassword123!',
+                'password_confirmation' => 'NewPassword123!',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($versiSesiSebelum + 1, $pengguna->fresh()->session_version);
+    }
+
     public function test_current_password_is_required_to_update_password(): void
     {
         $pengguna = Pengguna::factory()->create();

@@ -219,12 +219,18 @@ class LayananPendaftaranUjian
         $this->tambahkanRingkasanPendaftaran($periodeUjian);
         $this->tambahkanStatusPeriodePendaftaran($periodeUjian);
         $this->tambahkanStatusUntukJadwal($periodeUjian, $pengguna->id);
+        $riwayatPendaftaran = $this->pendaftaranRepo->riwayatUntukPengguna(
+            $pengguna->id,
+            (int) ($filters['per_page'] ?? 15),
+        );
+        $riwayatPendaftaran->appends(['tab' => 'riwayat']);
 
         return [
             'periodeUjian' => $periodeUjian,
-            'pendaftaranSaya' => $this->pendaftaranRepo->riwayatUntukPengguna($pengguna->id),
+            'pendaftaranSaya' => $riwayatPendaftaran,
             'filters' => [
                 'slot_ujian_id' => $filters['slot_ujian_id'] ?? null,
+                'tab' => $filters['tab'] ?? null,
             ],
             ...$this->dataFormPeserta($pengguna),
         ];
@@ -542,12 +548,19 @@ class LayananPendaftaranUjian
             ->values()
             ->all();
         $statusBySlot = $this->pendaftaranRepo->statusUntukSlot($penggunaId, $slotUjianIds);
+        $sesiAktif = $this->sesiRepo->temukanSesiAktif($penggunaId);
 
-        $periodeUjian->each(function ($periode) use ($statusBySlot): void {
-            $periode->slotUjian->each(function (SlotUjian $slot) use ($statusBySlot): void {
+        $periodeUjian->each(function ($periode) use ($statusBySlot, $sesiAktif): void {
+            $periode->slotUjian->each(function (SlotUjian $slot) use ($statusBySlot, $sesiAktif): void {
                 $registration = $statusBySlot[$slot->id] ?? null;
                 $slot->setAttribute('pendaftaran_id', $registration['id'] ?? null);
                 $slot->setAttribute('pendaftaran_status', $registration['status'] ?? null);
+                $slot->setAttribute(
+                    'sesi_aktif_id',
+                    $sesiAktif !== null && $sesiAktif->slot_ujian_id === $slot->id
+                        ? $sesiAktif->id
+                        : null,
+                );
             });
         });
 

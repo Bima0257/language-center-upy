@@ -166,7 +166,7 @@ class PendaftaranUjianTest extends TestCase
         $this->get('/admin/pendaftaran-ujian')->assertForbidden();
     }
 
-    public function test_admin_dapat_crud_periode_pendaftaran_dan_menampilkan_ringkasannya(): void
+    public function test_admin_mengelola_dan_superadmin_menghapus_periode_pendaftaran(): void
     {
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
@@ -207,6 +207,10 @@ class PendaftaranUjianTest extends TestCase
             ->firstWhere('id', $periodePendaftaran->id);
         $this->assertSame($catatanHtml, $barisDiperbarui['catatan']);
 
+        $this->delete('/admin/pendaftaran-ujian/'.$periodePendaftaran->id)->assertForbidden();
+
+        $this->post('/logout');
+        $this->masukSebagai('superadmin');
         $this->delete('/admin/pendaftaran-ujian/'.$periodePendaftaran->id)->assertRedirect();
         $this->assertDatabaseMissing('periode_pendaftaran_ujian', ['id' => $periodePendaftaran->id]);
     }
@@ -706,9 +710,9 @@ class PendaftaranUjianTest extends TestCase
         ]);
     }
 
-    public function test_admin_tidak_dapat_menghapus_periode_yang_sudah_memiliki_sesi(): void
+    public function test_superadmin_tidak_dapat_menghapus_periode_yang_sudah_memiliki_sesi(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         SesiUjian::create([
             'slot_ujian_id' => $slot->id,
@@ -801,6 +805,34 @@ class PendaftaranUjianTest extends TestCase
         $this->assertArrayHasKey('filters', $page['props']);
     }
 
+    public function test_halaman_pendaftaran_membatasi_riwayat_dengan_paginasi(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+
+        for ($index = 1; $index <= 16; $index++) {
+            $slot = $this->buatSlot(
+                ModeUjian::OFFICIAL->value,
+                now()->addDays($index)->setTime(8, 0),
+            );
+
+            $this->buatPendaftaran($slot, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+        }
+
+        $halamanPertama = $this->get('/ujian/pendaftaran')
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(16, $halamanPertama['props']['pendaftaranSaya']['total']);
+        $this->assertCount(15, $halamanPertama['props']['pendaftaranSaya']['data']);
+
+        $halamanKedua = $this->get('/ujian/pendaftaran?page=2')
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(2, $halamanKedua['props']['pendaftaranSaya']['current_page']);
+        $this->assertCount(1, $halamanKedua['props']['pendaftaranSaya']['data']);
+    }
+
     public function test_halaman_pendaftaran_membawa_filter_slot_dari_link_ujian_resmi(): void
     {
         $this->masukSebagai('peserta');
@@ -844,7 +876,7 @@ class PendaftaranUjianTest extends TestCase
             && $slot['pendaftaran_status'] === null));
         $this->assertTrue($slots->contains(fn (array $slot): bool => $slot['pendaftaran_status'] === 'approved'));
 
-        $riwayat = collect($page['props']['pendaftaranSaya']);
+        $riwayat = collect($page['props']['pendaftaranSaya']['data']);
         $this->assertTrue($riwayat->contains(fn (array $pendaftaran): bool => $pendaftaran['status'] === 'approved'));
     }
 
@@ -863,7 +895,7 @@ class PendaftaranUjianTest extends TestCase
         ]);
 
         $page = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
-        $riwayat = collect($page['props']['pendaftaranSaya']);
+        $riwayat = collect($page['props']['pendaftaranSaya']['data']);
 
         $this->assertTrue(
             $riwayat->contains(fn (array $item): bool => $item['id'] === $pendaftaran->id),
@@ -877,13 +909,15 @@ class PendaftaranUjianTest extends TestCase
     {
         $mahasiswa = $this->masukSebagai('peserta');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+        $buktiPembayaran = UploadedFile::fake()->image('bukti.png');
+        $ukuranBuktiPembayaran = $buktiPembayaran->getSize();
 
         $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
             'nomor_identitas' => '2200099999',
             'fakultas_id' => $mahasiswa->profilPeserta->fakultas_id,
             'program_studi_id' => $mahasiswa->profilPeserta->program_studi_id,
             'tahun_mulai' => 2022,
-            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
+            'bukti_pembayaran' => $buktiPembayaran,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('pendaftaran_ujian', [
@@ -901,6 +935,10 @@ class PendaftaranUjianTest extends TestCase
         $this->assertNotNull($pendaftaran->lokasi_bukti_pembayaran);
         $this->assertStringEndsWith('.webp', $pendaftaran->lokasi_bukti_pembayaran);
         $this->assertTrue(Storage::disk('local')->exists($pendaftaran->lokasi_bukti_pembayaran));
+        $this->assertSame(
+            $ukuranBuktiPembayaran,
+            $pendaftaran->ukuran_bukti_pembayaran,
+        );
         $this->assertLessThanOrEqual(
             2 * 1024 * 1024,
             Storage::disk('local')->size($pendaftaran->lokasi_bukti_pembayaran),
@@ -1034,7 +1072,7 @@ class PendaftaranUjianTest extends TestCase
         ]);
 
         $page = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
-        $riwayat = collect($page['props']['pendaftaranSaya']);
+        $riwayat = collect($page['props']['pendaftaranSaya']['data']);
 
         $this->assertTrue(
             $riwayat->contains(fn (array $item): bool => $item['id'] === $pendaftaran->id),
@@ -1059,9 +1097,9 @@ class PendaftaranUjianTest extends TestCase
         ]);
     }
 
-    public function test_admin_dapat_menyetujui_semua_pendaftaran_pada_ujian(): void
+    public function test_superadmin_dapat_menyetujui_semua_pendaftaran_pada_ujian(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
@@ -1092,7 +1130,7 @@ class PendaftaranUjianTest extends TestCase
 
     public function test_setujui_semua_pending_rollback_jika_salah_satu_tanpa_bukti_pembayaran(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
@@ -1115,7 +1153,7 @@ class PendaftaranUjianTest extends TestCase
 
     public function test_setujui_semua_pending_hanya_untuk_ujian_terkait(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slotPertama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $slotKedua = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
         $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
@@ -1139,7 +1177,7 @@ class PendaftaranUjianTest extends TestCase
 
     public function test_tolak_semua_pending_hanya_untuk_ujian_terkait(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slotPertama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $slotKedua = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
         $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
@@ -1168,7 +1206,7 @@ class PendaftaranUjianTest extends TestCase
 
     public function test_tolak_semua_pending_mewajibkan_catatan_admin(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $pendaftaran = $this->buatPendaftaran($slot, $mahasiswa);
@@ -1190,7 +1228,7 @@ class PendaftaranUjianTest extends TestCase
 
     public function test_tolak_semua_pending_gagal_jika_tidak_ada_pending(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
 
         $this->patch('/admin/pendaftaran-ujian/bulk/tolak-semua', [
@@ -1251,7 +1289,7 @@ class PendaftaranUjianTest extends TestCase
             ->count());
 
         $page = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
-        $riwayat = collect($page['props']['pendaftaranSaya']);
+        $riwayat = collect($page['props']['pendaftaranSaya']['data']);
 
         $this->assertTrue(
             $riwayat->contains(fn (array $item): bool => $item['id'] === $pendaftaranUlang->id),
@@ -1398,7 +1436,7 @@ class PendaftaranUjianTest extends TestCase
         ]);
 
         $page = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
-        $riwayat = collect($page['props']['pendaftaranSaya']);
+        $riwayat = collect($page['props']['pendaftaranSaya']['data']);
 
         $this->assertTrue(
             $riwayat->contains(fn (array $item): bool => $item['id'] === $pendaftaranTampil->id),
@@ -1699,7 +1737,7 @@ class PendaftaranUjianTest extends TestCase
         ]);
     }
 
-    public function test_admin_dapat_membuka_status_hangus(): void
+    public function test_superadmin_dapat_membuka_status_hangus(): void
     {
         $mahasiswa = $this->masukSebagai('peserta');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->subDay()->setTime(8, 0));
@@ -1709,7 +1747,7 @@ class PendaftaranUjianTest extends TestCase
         $this->assertSame(StatusPendaftaranUjian::EXPIRED, $pendaftaran->fresh()->status);
 
         $this->post('/logout');
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $this->patch('/admin/pendaftaran-ujian/'.$pendaftaran->id.'/buka-hangus', [
             'catatan_admin' => 'Peserta sakit, dibuka oleh admin.',

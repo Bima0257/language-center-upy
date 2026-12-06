@@ -14,7 +14,8 @@ class RoleSeeder extends Seeder
     {
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
-        app(IdentityContract::class)->scanPermissions();
+        $identity = app(IdentityContract::class);
+        $identity->scanPermissions();
 
         $superadmin = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
         $superadmin->update(['is_system' => true, 'is_default' => false]);
@@ -25,25 +26,7 @@ class RoleSeeder extends Seeder
         $peserta = Role::firstOrCreate(['name' => 'peserta', 'guard_name' => 'web']);
         $peserta->update(['is_system' => true, 'is_default' => true]);
 
-        $adminPermissions = Permission::query()
-            ->whereNotNull('route_name')
-            ->where(function ($query): void {
-                $query->where(function ($query): void {
-                    $query->where('route_name', 'like', 'admin.%')
-                        ->where('route_name', 'not like', 'admin.identity.%');
-                })->orWhere('route_name', 'like', 'pengawas.%')
-                    ->orWhere('route_name', 'like', 'pustaka-soal.%');
-            })
-            ->pluck('name')
-            ->all();
-
-        $pesertaPermissions = Permission::query()
-            ->where('route_name', 'like', 'ujian.%')
-            ->pluck('name')
-            ->all();
-
-        $admin->syncPermissions($adminPermissions);
-        $peserta->syncPermissions($pesertaPermissions);
+        $identity->syncDefaultRolePermissions();
 
         Permission::query()->whereNull('route_name')->delete();
 

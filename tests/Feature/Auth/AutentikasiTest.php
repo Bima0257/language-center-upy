@@ -62,6 +62,21 @@ class AutentikasiTest extends TestCase
         $response->assertRedirect(route('dasbor', absolute: false));
     }
 
+    public function test_users_can_authenticate_with_email_in_different_case(): void
+    {
+        $pengguna = Pengguna::factory()->create([
+            'email' => 'case-sensitive@example.com',
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => ' CASE-SENSITIVE@EXAMPLE.COM ',
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($pengguna);
+        $response->assertRedirect(route('dasbor', absolute: false));
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $pengguna = Pengguna::factory()->create();
@@ -138,5 +153,35 @@ class AutentikasiTest extends TestCase
         $this->call('GET', '/dasbor', [], [$recallerName => $recallerValue]);
 
         $this->assertAuthenticated();
+    }
+
+    public function test_login_baru_membatalkan_recaller_cookie_lama(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this->post('/login', [
+            'email' => $pengguna->email,
+            'password' => 'password',
+            'remember' => true,
+        ]);
+
+        $recallerName = auth()->guard()->getRecallerName();
+        $recallerValue = collect($response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $recallerName)
+            ->getValue();
+
+        $this->app['session']->flush();
+        $this->actingAsGuest();
+
+        $this->post('/login', [
+            'email' => $pengguna->email,
+            'password' => 'password',
+        ])->assertRedirect();
+
+        $this->app['session']->flush();
+        $this->actingAsGuest();
+
+        $this->call('GET', '/profil', [], [$recallerName => $recallerValue])
+            ->assertRedirect(route('login', absolute: false));
     }
 }

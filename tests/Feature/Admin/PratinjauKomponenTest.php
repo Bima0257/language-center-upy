@@ -41,9 +41,9 @@ class PratinjauKomponenTest extends TestCase
         $this->get('/admin/komponen')->assertForbidden();
     }
 
-    public function test_admin_dapat_mengakses_pratinjau_komponen(): void
+    public function test_superadmin_dapat_mengakses_pratinjau_komponen(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
 
         $this->get('/admin/komponen')->assertOk();
     }

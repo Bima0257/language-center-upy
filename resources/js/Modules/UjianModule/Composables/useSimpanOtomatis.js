@@ -61,10 +61,17 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
     }
 
     async function kirim(soalId, answerText) {
-        await axios.post(`/ujian/sesi/${sesiUjianId}/jawaban`, {
+        const response = await axios.post(`/ujian/sesi/${sesiUjianId}/jawaban`, {
             soal_id: soalId,
             teks_jawaban: answerText,
         });
+
+        if (response?.data?.status !== 'saved') {
+            const error = new Error('Jawaban belum tersimpan.');
+            error.response = response;
+
+            throw error;
+        }
 
         if (pending.value[soalId] === answerText) {
             delete pending.value[soalId];
@@ -114,13 +121,22 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
                     const [soalId, nilai] = entries[index];
                     const status = hasil.reason?.response?.status;
 
+                    if (status === 401 || status === 419) {
+                        errorPermanen = 'Sesi login Anda sudah berakhir. Muat ulang halaman lalu masuk kembali.';
+                        gagalSementara = true;
+
+                        return;
+                    }
+
                     if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
                         if (pending.value[soalId] === nilai) {
                             delete pending.value[soalId];
                             simpanPending();
                         }
 
-                        errorPermanen = 'Sebagian jawaban tidak dapat disimpan karena waktu/section sudah berakhir.';
+                        errorPermanen = status === 409
+                            ? 'Sesi ujian sudah tidak aktif.'
+                            : 'Sebagian jawaban tidak dapat disimpan karena waktu/section sudah berakhir.';
 
                         return;
                     }

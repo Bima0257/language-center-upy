@@ -52,8 +52,19 @@ class LayananHeroCarousel
             return DB::transaction(function () use ($data, $pathGambar): SlideHero {
                 $data['gambar'] = $pathGambar;
                 $data['urutan'] = $this->slideHeroRepo->urutanBerikutnya();
+                $slide = $this->slideHeroRepo->simpan($data);
 
-                return $this->slideHeroRepo->simpan($data);
+                activity()
+                    ->performedOn($slide)
+                    ->event('hero_slide_created')
+                    ->withProperties([
+                        'id' => $slide->id,
+                        'judul' => $slide->judul,
+                        'changed_fields' => array_keys($data),
+                    ])
+                    ->log('Slide hero dibuat');
+
+                return $slide;
             });
         } catch (\Throwable $exception) {
             if ($pathGambar !== null) {
@@ -88,7 +99,23 @@ class LayananHeroCarousel
                     $data['gambar'] = null;
                 }
 
-                return $this->slideHeroRepo->perbarui($slide, $data);
+                $slideBaru = $this->slideHeroRepo->perbarui($slide, $data);
+                $changedFields = array_values(array_diff(
+                    array_keys($slide->getChanges()),
+                    ['updated_at'],
+                ));
+
+                activity()
+                    ->performedOn($slideBaru)
+                    ->event('hero_slide_updated')
+                    ->withProperties([
+                        'id' => $slideBaru->id,
+                        'judul' => $slideBaru->judul,
+                        'changed_fields' => $changedFields,
+                    ])
+                    ->log('Slide hero diperbarui');
+
+                return $slideBaru;
             });
         } catch (\Throwable $exception) {
             if ($pathGambarBaru !== null) {
@@ -109,7 +136,18 @@ class LayananHeroCarousel
     {
         $pathGambar = $slide->gambar;
 
-        DB::transaction(fn () => $this->slideHeroRepo->hapus($slide));
+        DB::transaction(function () use ($slide): void {
+            $this->slideHeroRepo->hapus($slide);
+
+            activity()
+                ->performedOn($slide)
+                ->event('hero_slide_deleted')
+                ->withProperties([
+                    'id' => $slide->id,
+                    'judul' => $slide->judul,
+                ])
+                ->log('Slide hero dihapus');
+        });
 
         if (filled($pathGambar)) {
             Storage::disk('public')->delete($pathGambar);
@@ -132,7 +170,14 @@ class LayananHeroCarousel
             ]);
         }
 
-        DB::transaction(fn () => $this->slideHeroRepo->terapkanUrutan($idBerurutan));
+        DB::transaction(function () use ($idBerurutan): void {
+            $this->slideHeroRepo->terapkanUrutan($idBerurutan);
+
+            activity()
+                ->event('hero_slide_reordered')
+                ->withProperties(['id_berurutan' => $idBerurutan])
+                ->log('Urutan slide hero diperbarui');
+        });
     }
 
     /**

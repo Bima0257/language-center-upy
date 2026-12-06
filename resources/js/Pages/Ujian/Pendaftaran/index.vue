@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue';
+import Pagination from '@/Components/Shared/Pagination.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { statusPendaftaranLabel, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
 import { slotStatus, slotStatusLabel, slotStatusVariant } from '@/constants/statusSlotUjian';
@@ -19,7 +20,10 @@ import {
 
 const props = defineProps({
     periodeUjian: { type: Array, default: () => [] },
-    pendaftaranSaya: { type: Array, default: () => [] },
+    pendaftaranSaya: {
+        type: Object,
+        default: () => ({ data: [], links: [], total: 0, per_page: 15 }),
+    },
     filters: { type: Object, default: () => ({}) },
     profil: { type: Object, default: null },
     profilLengkap: { type: Boolean, default: false },
@@ -127,6 +131,8 @@ const slotTersedia = computed(() =>
 );
 
 const jumlahSlotTersedia = computed(() => slotTersedia.value.length);
+const riwayatPendaftaran = computed(() => props.pendaftaranSaya?.data ?? []);
+const jumlahRiwayatPendaftaran = computed(() => props.pendaftaranSaya?.total ?? 0);
 
 onMounted(() => {
     const slotUjianId = props.filters?.slot_ujian_id;
@@ -144,11 +150,14 @@ onMounted(() => {
 
 const tabs = computed(() => [
     { value: 'dibuka', label: `Pendaftaran Dibuka (${jumlahSlotTersedia.value})` },
-    { value: 'riwayat', label: `Riwayat Pendaftaran (${props.pendaftaranSaya.length})` },
+    { value: 'riwayat', label: `Riwayat Pendaftaran (${jumlahRiwayatPendaftaran.value})` },
 ]);
 
 const activeTab = ref(
-    jumlahSlotTersedia.value === 0 && props.pendaftaranSaya.length > 0 ? 'riwayat' : 'dibuka',
+    props.filters?.tab === 'riwayat'
+        || (jumlahSlotTersedia.value === 0 && jumlahRiwayatPendaftaran.value > 0)
+        ? 'riwayat'
+        : 'dibuka',
 );
 </script>
 
@@ -198,9 +207,9 @@ const activeTab = ref(
                 </div>
 
                 <div v-else class="p-4">
-                    <div v-if="props.pendaftaranSaya.length > 0" class="space-y-3">
+                    <div v-if="riwayatPendaftaran.length > 0" class="space-y-3">
                         <BaseCompactCard
-                            v-for="pendaftaran in props.pendaftaranSaya"
+                            v-for="pendaftaran in riwayatPendaftaran"
                             :key="`riwayat-${pendaftaran.id}`"
                             :icon="IconFileDescription"
                             :title="pendaftaran.slot_ujian?.periode_ujian?.ujian?.judul || '-'"
@@ -227,6 +236,12 @@ const activeTab = ref(
                                 </BaseButton>
                             </template>
                         </BaseCompactCard>
+
+                        <Pagination
+                            :links="props.pendaftaranSaya.links"
+                            :total="props.pendaftaranSaya.total"
+                            :per-page="props.pendaftaranSaya.per_page"
+                        />
                     </div>
 
                     <div v-else class="py-8 text-center">

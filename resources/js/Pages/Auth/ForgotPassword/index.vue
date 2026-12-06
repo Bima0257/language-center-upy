@@ -2,6 +2,10 @@
 import AuthCard from '@/Pages/Auth/Components/AuthCard.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
+defineProps({
+    status: String,
+});
+
 const form = useForm({
     email: '',
 });
@@ -22,6 +26,13 @@ const submit = () => {
             <h1 class="text-text-heading text-headline-md font-bold mb-2">Lupa Password</h1>
             <p class="text-text-body text-body-md">Masukkan email Anda dan kami akan kirimkan tautan reset password.</p>
         </header>
+
+        <div
+            v-if="status"
+            class="mb-6 rounded-2xl bg-success-container px-5 py-4 text-body-md text-on-success-container"
+        >
+            {{ status }}
+        </div>
 
         <form @submit.prevent="submit" class="space-y-5">
             <div class="space-y-2">

@@ -102,6 +102,11 @@ interface IdentityContract
     public function scanPermissions(): array;
 
     /**
+     * @return array{admin: int, peserta: int}
+     */
+    public function syncDefaultRolePermissions(): array;
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function listPermissionModules(): array;

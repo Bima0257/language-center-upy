@@ -40,8 +40,19 @@ class LayananFaq
     {
         return DB::transaction(function () use ($data): Faq {
             $data['urutan'] = $this->faqRepo->urutanBerikutnya();
+            $faq = $this->faqRepo->simpan($data);
 
-            return $this->faqRepo->simpan($data);
+            activity()
+                ->performedOn($faq)
+                ->event('faq_created')
+                ->withProperties([
+                    'id' => $faq->id,
+                    'pertanyaan' => $faq->pertanyaan,
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('FAQ dibuat');
+
+            return $faq;
         });
     }
 
@@ -50,12 +61,41 @@ class LayananFaq
      */
     public function perbarui(Faq $faq, array $data): Faq
     {
-        return $this->faqRepo->perbarui($faq, $data);
+        return DB::transaction(function () use ($faq, $data): Faq {
+            $faqBaru = $this->faqRepo->perbarui($faq, $data);
+            $changedFields = array_values(array_diff(
+                array_keys($faq->getChanges()),
+                ['updated_at'],
+            ));
+
+            activity()
+                ->performedOn($faqBaru)
+                ->event('faq_updated')
+                ->withProperties([
+                    'id' => $faqBaru->id,
+                    'pertanyaan' => $faqBaru->pertanyaan,
+                    'changed_fields' => $changedFields,
+                ])
+                ->log('FAQ diperbarui');
+
+            return $faqBaru;
+        });
     }
 
     public function hapus(Faq $faq): void
     {
-        $this->faqRepo->hapus($faq);
+        DB::transaction(function () use ($faq): void {
+            $this->faqRepo->hapus($faq);
+
+            activity()
+                ->performedOn($faq)
+                ->event('faq_deleted')
+                ->withProperties([
+                    'id' => $faq->id,
+                    'pertanyaan' => $faq->pertanyaan,
+                ])
+                ->log('FAQ dihapus');
+        });
     }
 
     /**
@@ -74,7 +114,14 @@ class LayananFaq
             ]);
         }
 
-        DB::transaction(fn () => $this->faqRepo->terapkanUrutan($idBerurutan));
+        DB::transaction(function () use ($idBerurutan): void {
+            $this->faqRepo->terapkanUrutan($idBerurutan);
+
+            activity()
+                ->event('faq_reordered')
+                ->withProperties(['id_berurutan' => $idBerurutan])
+                ->log('Urutan FAQ diperbarui');
+        });
     }
 
     /**

@@ -3,12 +3,19 @@
 namespace App\Modules\Cms\Repositories;
 
 use App\Models\Faq;
+use App\Modules\Cms\Repositories\Contracts\CmsUrutanRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\FaqRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
 class FaqRepository implements FaqRepositoryInterface
 {
+    private const KUNCI_URUTAN = 'faq';
+
+    public function __construct(
+        private CmsUrutanRepositoryInterface $cmsUrutanRepo,
+    ) {}
+
     /**
      * @return Collection<int, Faq>
      */
@@ -47,7 +54,10 @@ class FaqRepository implements FaqRepositoryInterface
 
     public function urutanBerikutnya(): int
     {
-        return (int) (Faq::query()->max('urutan') ?? 0) + 1;
+        return $this->cmsUrutanRepo->nilaiBerikutnya(
+            self::KUNCI_URUTAN,
+            (int) (Faq::query()->max('urutan') ?? 0),
+        );
     }
 
     /**

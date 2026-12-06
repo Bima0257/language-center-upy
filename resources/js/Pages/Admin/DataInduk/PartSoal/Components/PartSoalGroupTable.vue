@@ -6,7 +6,9 @@ import { computed, ref } from 'vue';
 const props = defineProps({
     group: { type: Object, required: true },
     reordering: { type: Boolean, default: false },
-    canManage: { type: Boolean, default: false },
+    canReorder: { type: Boolean, default: false },
+    canUpdate: { type: Boolean, default: false },
+    canDelete: { type: Boolean, default: false },
     attached: { type: Boolean, default: false },
 });
 
@@ -26,11 +28,11 @@ const hasLockedPart = computed(() =>
                 <span class="text-label-md text-text-muted">{{ group.partSoal.length }} partSoal</span>
             </div>
             <div v-if="group.partSoal.length" class="flex flex-wrap items-center justify-end gap-3">
-                <span v-if="canManage" class="text-label-md text-text-muted">
+                <span v-if="canReorder" class="text-label-md text-text-muted">
                     {{ isEditingOrder ? 'Seret ikon ⠿ untuk mengubah urutan' : 'Aktifkan Edit urutan untuk mengatur posisi' }}
                 </span>
                 <BaseButton
-                    v-if="canManage"
+                    v-if="canReorder"
                     variant="secondary"
                     size="sm"
                     :disabled="reordering || hasLockedPart"
@@ -64,14 +66,14 @@ const hasLockedPart = computed(() =>
                     :list="group.partSoal"
                     item-key="id"
                     handle=".drag-handle"
-                    :disabled="reordering || !isEditingOrder || !canManage || hasLockedPart"
+                    :disabled="reordering || !isEditingOrder || !canReorder || hasLockedPart"
                     @end="emit('reorder', group.value, $event)"
                 >
                     <template #item="{ element }">
                         <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-container-low/50 transition-colors">
                             <td class="px-4 py-3.5">
                                 <IconGripVertical
-                                    v-if="isEditingOrder && canManage"
+                                    v-if="isEditingOrder && canReorder"
                                     :size="18"
                                     class="drag-handle cursor-grab text-text-muted hover:text-secondary transition-colors"
                                 />
@@ -96,13 +98,14 @@ const hasLockedPart = computed(() =>
                                         <IconEye :size="16" />
                                     </BaseButton>
 
-                                    <template v-if="canManage">
+                                    <template v-if="canUpdate || canDelete">
                                         <div v-if="element.dipakai_ujian_aktif" class="flex items-center gap-1.5 text-label-md text-warning">
                                             <IconLock :size="16" />
                                             <span>Dikunci ujian aktif</span>
                                         </div>
                                         <template v-else>
                                             <BaseButton
+                                                v-if="canUpdate"
                                                 variant="secondary"
                                                 icon-only
                                                 title="Ubah"
@@ -112,6 +115,7 @@ const hasLockedPart = computed(() =>
                                                 <IconEdit :size="16" />
                                             </BaseButton>
                                             <BaseButton
+                                                v-if="canDelete"
                                                 variant="danger"
                                                 icon-only
                                                 :disabled="Number(element.soal_count || 0) > 0"

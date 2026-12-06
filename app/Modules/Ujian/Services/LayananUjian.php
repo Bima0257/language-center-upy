@@ -309,6 +309,15 @@ class LayananUjian
 
             $this->pastikanPerubahanTerkunciDiizinkan($ujian, $data, $programStudiIds);
 
+            $durasiBerubah = array_key_exists('durasi_menit', $data)
+                && (int) $data['durasi_menit'] !== (int) $ujian->durasi_menit;
+
+            if ($durasiBerubah && $this->ujianRepo->memilikiSesiAktif($ujian)) {
+                throw ValidationException::withMessages([
+                    'durasi_menit' => 'Durasi ujian tidak dapat diubah karena sudah memiliki sesi.',
+                ]);
+            }
+
             $modeBaru = ModeUjian::tryFrom((string) ($data['mode'] ?? $ujian->mode->value)) ?? $ujian->mode;
             $aktifBaru = (bool) ($data['aktif'] ?? $ujian->aktif);
 

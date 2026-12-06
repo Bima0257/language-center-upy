@@ -46,13 +46,18 @@ class PermissionController extends Controller
     public function scan(): RedirectResponse
     {
         $result = $this->identity->scanPermissions();
+        $roleSync = $this->identity->syncDefaultRolePermissions();
 
         activity()
             ->event('scanned')
-            ->withProperties($result)
-            ->log('Permission discan');
+            ->withProperties([...$result, ...$roleSync])
+            ->log('Permission discan dan role default disinkronkan');
 
-        return back()->with('success', "Scan selesai: {$result['permissions']} permission dari {$result['routes']} route.");
+        return back()->with(
+            'success',
+            "Scan selesai: {$result['permissions']} permission dari {$result['routes']} route. "
+            ."Role disinkronkan: admin {$roleSync['admin']} permission, peserta {$roleSync['peserta']} permission.",
+        );
     }
 
     public function updateModule(UpdatePermissionModuleRequest $request): RedirectResponse

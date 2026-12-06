@@ -3,12 +3,19 @@
 namespace App\Modules\Cms\Repositories;
 
 use App\Models\LangkahAlurTes;
+use App\Modules\Cms\Repositories\Contracts\CmsUrutanRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\LangkahAlurTesRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
 class LangkahAlurTesRepository implements LangkahAlurTesRepositoryInterface
 {
+    private const KUNCI_URUTAN = 'langkah_alur_tes';
+
+    public function __construct(
+        private CmsUrutanRepositoryInterface $cmsUrutanRepo,
+    ) {}
+
     /**
      * @return Collection<int, LangkahAlurTes>
      */
@@ -47,7 +54,10 @@ class LangkahAlurTesRepository implements LangkahAlurTesRepositoryInterface
 
     public function urutanBerikutnya(): int
     {
-        return (int) (LangkahAlurTes::query()->max('urutan') ?? 0) + 1;
+        return $this->cmsUrutanRepo->nilaiBerikutnya(
+            self::KUNCI_URUTAN,
+            (int) (LangkahAlurTes::query()->max('urutan') ?? 0),
+        );
     }
 
     /**

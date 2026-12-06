@@ -27,6 +27,19 @@ class IdentityService implements IdentityContract
 
     private const CATEGORY_SORTS = ['module', 'name', 'code', 'permissions_count', 'is_system'];
 
+    /**
+     * @var array<int, string>
+     */
+    private const ADMIN_DEFAULT_RESTRICTED_ROUTE_NAMES = [
+        'admin.komponen.daftar',
+        'admin.pendaftaran-ujian.bulk-setujui-semua',
+        'admin.pendaftaran-ujian.bulk-tolak-semua',
+        'admin.pendaftaran-ujian.buka-hangus',
+        'admin.pengaturan.perbarui',
+        'admin.pengawasan.sesi.koreksi',
+        'admin.sertifikat.cabut',
+    ];
+
     /** @var array<string, array<int, string>> */
     private array $roleBranchCache = [];
 
@@ -105,6 +118,10 @@ class IdentityService implements IdentityContract
 
     public function createUser(array $data, bool $catatAktivitas = true): Pengguna
     {
+        if (is_string($data['email'] ?? null)) {
+            $data['email'] = Str::lower(trim($data['email']));
+        }
+
         $roles = $this->rolesFromIds($data['role_ids'] ?? []);
         $this->guardRoleSelection($roles);
 
@@ -205,6 +222,10 @@ class IdentityService implements IdentityContract
 
     public function updateUser(Pengguna $pengguna, array $data): Pengguna
     {
+        if (is_string($data['email'] ?? null)) {
+            $data['email'] = Str::lower(trim($data['email']));
+        }
+
         if ($pengguna->hasRole('superadmin')) {
             throw new \RuntimeException('Akun superadmin tidak dapat diubah dari pengelolaan pengguna.');
         }
@@ -219,6 +240,8 @@ class IdentityService implements IdentityContract
 
         return DB::transaction(function () use ($pengguna, $data, $roles): Pengguna {
             $status = array_key_exists('status', $data) ? (bool) $data['status'] : $pengguna->status;
+            $emailBerubah = array_key_exists('email', $data) && $data['email'] !== $pengguna->email;
+            $passwordBerubah = filled($data['password'] ?? null);
 
             $payload = [
                 'name' => $data['name'] ?? $pengguna->name,
@@ -228,11 +251,19 @@ class IdentityService implements IdentityContract
                 'aktif' => $status,
             ];
 
-            if (filled($data['password'] ?? null)) {
+            if ($emailBerubah) {
+                $payload['email_verified_at'] = null;
+            }
+
+            if ($passwordBerubah) {
                 $payload['password'] = $data['password'];
             }
 
             $pengguna->update($payload);
+
+            if ($passwordBerubah) {
+                $pengguna->rotasiVersiSesi();
+            }
 
             if ($roles !== null) {
                 $pengguna->syncRoles($roles->pluck('name')->all());
@@ -498,7 +529,9 @@ class IdentityService implements IdentityContract
 
             $parentIds = $role->is_default
                 ? $role->parents()->pluck('roles.id')->all()
-                : ($data['parent_role_ids'] ?? []);
+                : (array_key_exists('parent_role_ids', $data)
+                    ? $data['parent_role_ids']
+                    : $role->parents()->pluck('roles.id')->all());
 
             $this->syncRoleAccess($role, $parentIds, $data);
 
@@ -543,6 +576,86 @@ class IdentityService implements IdentityContract
     public function scanPermissions(): array
     {
         return $this->permissionScanner->scan();
+    }
+
+    public function syncDefaultRolePermissions(): array
+    {
+        $admin = Role::query()->where('name', 'admin')->first();
+        $peserta = Role::query()->where('name', 'peserta')->first();
+
+        if ($admin === null || $peserta === null) {
+            return ['admin' => 0, 'peserta' => 0];
+        }
+
+        $adminPermissions = Permission::query()
+            ->whereNotNull('route_name')
+            ->where(function (Builder $query): void {
+                $query
+                    ->where(function (Builder $query): void {
+                        $query->where('route_name', 'like', 'admin.%')
+                            ->where('route_name', 'not like', 'admin.identity.%');
+                    })
+                    ->orWhere('route_name', 'like', 'pengawas.%')
+                    ->orWhere('route_name', 'like', 'pustaka-soal.%');
+            })
+            ->get(['id', 'name', 'route_name']);
+
+        $restrictedAdminPermissions = $adminPermissions
+            ->filter(fn (Permission $permission): bool => $this->adminDefaultPermissionIsRestricted(
+                $permission->route_name,
+            ));
+
+        $adminPermissionNames = $adminPermissions
+            ->reject(fn (Permission $permission): bool => $restrictedAdminPermissions->contains('id', $permission->id))
+            ->pluck('name')
+            ->all();
+
+        $pesertaPermissionNames = Permission::query()
+            ->whereNotNull('route_name')
+            ->where('route_name', 'like', 'ujian.%')
+            ->pluck('name')
+            ->all();
+
+        $counts = DB::transaction(function () use (
+            $admin,
+            $adminPermissionNames,
+            $restrictedAdminPermissions,
+            $peserta,
+            $pesertaPermissionNames,
+        ): array {
+            $admin->syncPermissions($adminPermissionNames);
+            $admin->deniedPermissions()->sync($restrictedAdminPermissions->pluck('id')->all());
+            $peserta->syncPermissions($pesertaPermissionNames);
+
+            return [
+                'admin' => count($adminPermissionNames),
+                'peserta' => count($pesertaPermissionNames),
+            ];
+        });
+
+        $this->refreshPermissionCache();
+
+        return $counts;
+    }
+
+    private function adminDefaultPermissionIsRestricted(?string $routeName): bool
+    {
+        if ($routeName === null) {
+            return false;
+        }
+
+        if (
+            str_ends_with($routeName, '.hapus')
+            && ! str_starts_with($routeName, 'admin.cms.')
+        ) {
+            return true;
+        }
+
+        if ($routeName === 'pustaka-soal.hapus-massal') {
+            return true;
+        }
+
+        return in_array($routeName, self::ADMIN_DEFAULT_RESTRICTED_ROUTE_NAMES, true);
     }
 
     public function listPermissionModules(): array
@@ -1056,8 +1169,14 @@ class IdentityService implements IdentityContract
         }
 
         $role->parents()->sync($parentIds);
-        $role->syncPermissions($data['grant_permission_ids'] ?? []);
-        $role->deniedPermissions()->sync($data['deny_permission_ids'] ?? []);
+
+        if (array_key_exists('grant_permission_ids', $data)) {
+            $role->syncPermissions($data['grant_permission_ids'] ?? []);
+        }
+
+        if (array_key_exists('deny_permission_ids', $data)) {
+            $role->deniedPermissions()->sync($data['deny_permission_ids'] ?? []);
+        }
     }
 
     /**

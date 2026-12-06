@@ -20,6 +20,9 @@ class AuthenticatedSessionController extends Controller
     {
         return Inertia::render('Auth/Login/index', [
             'canResetPassword' => Route::has('password.request'),
+            'canUseGoogle' => filled(config('services.google.client_id'))
+                && filled(config('services.google.client_secret'))
+                && filled(config('services.google.redirect')),
             'status' => session('status'),
         ]);
     }
@@ -34,9 +37,21 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         $pengguna = $request->user();
+        $remember = $request->boolean('remember');
 
+        if (filled($pengguna->getRememberToken())) {
+            $pengguna->rotasiTokenIngat();
+            if ($remember) {
+                Auth::guard('web')->login($pengguna, true);
+            }
+        }
+
+        $request->session()->regenerate();
         $pengguna->update(['last_login' => now()]);
-        $pengguna->batalkanSesiLain();
+        $request->session()->put(
+            'auth.session_version',
+            $pengguna->rotasiVersiSesi(),
+        );
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 

@@ -40,8 +40,19 @@ class LayananKeunggulan
     {
         return DB::transaction(function () use ($data): KeunggulanPlatform {
             $data['urutan'] = $this->keunggulanRepo->urutanBerikutnya();
+            $keunggulan = $this->keunggulanRepo->simpan($data);
 
-            return $this->keunggulanRepo->simpan($data);
+            activity()
+                ->performedOn($keunggulan)
+                ->event('keunggulan_created')
+                ->withProperties([
+                    'id' => $keunggulan->id,
+                    'judul' => $keunggulan->judul,
+                    'changed_fields' => array_keys($data),
+                ])
+                ->log('Keunggulan platform dibuat');
+
+            return $keunggulan;
         });
     }
 
@@ -50,12 +61,41 @@ class LayananKeunggulan
      */
     public function perbarui(KeunggulanPlatform $keunggulan, array $data): KeunggulanPlatform
     {
-        return $this->keunggulanRepo->perbarui($keunggulan, $data);
+        return DB::transaction(function () use ($keunggulan, $data): KeunggulanPlatform {
+            $keunggulanBaru = $this->keunggulanRepo->perbarui($keunggulan, $data);
+            $changedFields = array_values(array_diff(
+                array_keys($keunggulan->getChanges()),
+                ['updated_at'],
+            ));
+
+            activity()
+                ->performedOn($keunggulanBaru)
+                ->event('keunggulan_updated')
+                ->withProperties([
+                    'id' => $keunggulanBaru->id,
+                    'judul' => $keunggulanBaru->judul,
+                    'changed_fields' => $changedFields,
+                ])
+                ->log('Keunggulan platform diperbarui');
+
+            return $keunggulanBaru;
+        });
     }
 
     public function hapus(KeunggulanPlatform $keunggulan): void
     {
-        $this->keunggulanRepo->hapus($keunggulan);
+        DB::transaction(function () use ($keunggulan): void {
+            $this->keunggulanRepo->hapus($keunggulan);
+
+            activity()
+                ->performedOn($keunggulan)
+                ->event('keunggulan_deleted')
+                ->withProperties([
+                    'id' => $keunggulan->id,
+                    'judul' => $keunggulan->judul,
+                ])
+                ->log('Keunggulan platform dihapus');
+        });
     }
 
     /**
@@ -74,7 +114,14 @@ class LayananKeunggulan
             ]);
         }
 
-        DB::transaction(fn () => $this->keunggulanRepo->terapkanUrutan($idBerurutan));
+        DB::transaction(function () use ($idBerurutan): void {
+            $this->keunggulanRepo->terapkanUrutan($idBerurutan);
+
+            activity()
+                ->event('keunggulan_reordered')
+                ->withProperties(['id_berurutan' => $idBerurutan])
+                ->log('Urutan keunggulan platform diperbarui');
+        });
     }
 
     /**

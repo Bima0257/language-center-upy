@@ -30,6 +30,8 @@ interface PenggunaRepositoryInterface
 
     public function memilikiPenggunaDenganProgramStudi(string $programStudiId): bool;
 
+    public function temukanDenganGoogleId(string $googleId): ?Pengguna;
+
     public function temukanDenganEmail(string $email): ?Pengguna;
 
     public function create(array $data): Pengguna;

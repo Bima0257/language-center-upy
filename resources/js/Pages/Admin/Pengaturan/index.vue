@@ -1,7 +1,7 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     settings: { type: Object, default: () => ({}) },
@@ -40,6 +40,9 @@ function buildForms() {
     }
     return forms;
 }
+
+const page = usePage();
+const canUpdate = computed(() => (page.props.auth?.permissions || []).includes('admin.pengaturan.perbarui'));
 
 const forms = buildForms();
 const activeGroup = ref(props.groups[0] || 'general');
@@ -83,7 +86,8 @@ function saveGroup(group) {
                                 <input
                                     type="text"
                                     v-model="item.nilai"
-                                    class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-body-md focus:outline-none focus:border-secondary"
+                                    :disabled="!canUpdate"
+                                    class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-body-md focus:outline-none focus:border-secondary disabled:cursor-not-allowed disabled:opacity-70"
                                 />
                                 <p
                                     v-if="settingDescriptions[item.kunci]"
@@ -95,7 +99,7 @@ function saveGroup(group) {
                             <p v-if="forms[group].errors.nilai" class="text-xs text-error-red sm:col-span-2">
                                 {{ forms[group].errors.nilai }}
                             </p>
-                            <div class="flex justify-end pt-2 sm:col-span-2">
+                            <div v-if="canUpdate" class="flex justify-end pt-2 sm:col-span-2">
                                 <BaseButton type="submit" :disabled="forms[group].processing" size="lg">
                                     {{ forms[group].processing ? 'Menyimpan...' : 'Simpan Pengaturan' }}
                                 </BaseButton>

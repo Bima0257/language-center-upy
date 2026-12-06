@@ -47,10 +47,30 @@ class LayananVisiMisi
             $visiMisi = $this->visiMisiRepo->pertama();
 
             if ($visiMisi === null) {
-                return $this->visiMisiRepo->simpan($data);
+                $visiMisiBaru = $this->visiMisiRepo->simpan($data);
+                $event = 'visi_misi_created';
+                $changedFields = array_keys($data);
+            } else {
+                $visiMisiBaru = $this->visiMisiRepo->perbarui($visiMisi, $data);
+                $event = 'visi_misi_updated';
+                $changedFields = array_values(array_diff(
+                    array_keys($visiMisi->getChanges()),
+                    ['updated_at'],
+                ));
             }
 
-            return $this->visiMisiRepo->perbarui($visiMisi, $data);
+            activity()
+                ->performedOn($visiMisiBaru)
+                ->event($event)
+                ->withProperties([
+                    'id' => $visiMisiBaru->id,
+                    'changed_fields' => $changedFields,
+                ])
+                ->log($event === 'visi_misi_created'
+                    ? 'Konten Visi & Misi dibuat'
+                    : 'Konten Visi & Misi diperbarui');
+
+            return $visiMisiBaru;
         });
     }
 

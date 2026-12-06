@@ -17,7 +17,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -35,6 +34,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $aktif
  * @property bool $status
  * @property Carbon|null $last_login
+ * @property int $session_version
  * @property string|null $google_id
  * @property string|null $avatar_google
  * @property string|null $remember_token
@@ -49,7 +49,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read int $jumlah_hasil_ujian
  */
 #[Fillable(['name', 'username', 'email', 'password', 'nomor_telepon', 'foto', 'aktif', 'status', 'last_login', 'google_id', 'avatar_google', 'email_verified_at'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'session_version'])]
 class Pengguna extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<PenggunaFactory> */
@@ -69,6 +69,7 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'aktif' => 'boolean',
             'status' => 'boolean',
+            'session_version' => 'integer',
         ];
     }
 
@@ -92,6 +93,10 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
         });
 
         static::saving(function (Pengguna $pengguna): void {
+            if ($pengguna->isDirty('email')) {
+                $pengguna->email = Str::lower(trim($pengguna->email));
+            }
+
             if ($pengguna->isDirty('status')) {
                 $pengguna->aktif = $pengguna->status;
 
@@ -180,11 +185,17 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
                 ->exists();
     }
 
-    public function batalkanSesiLain(): void
+    public function rotasiVersiSesi(): int
     {
-        DB::table('sessions')
-            ->where('user_id', $this->id)
-            ->where('id', '!=', session()->getId())
-            ->delete();
+        $this->increment('session_version');
+        $this->refresh();
+
+        return (int) $this->session_version;
+    }
+
+    public function rotasiTokenIngat(): void
+    {
+        $this->setRememberToken(Str::random(60));
+        $this->save();
     }
 }

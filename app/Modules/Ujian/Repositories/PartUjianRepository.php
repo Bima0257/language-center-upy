@@ -215,7 +215,11 @@ class PartUjianRepository implements PartUjianRepositoryInterface
      */
     public function idSoalDalamPart(string $partId): array
     {
-        return SoalPartUjian::where('part_ujian_id', $partId)->pluck('soal_id')->all();
+        return SoalPartUjian::where('part_ujian_id', $partId)
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->pluck('soal_id')
+            ->all();
     }
 
     public function urutanSoalBerikutnya(string $partId): int

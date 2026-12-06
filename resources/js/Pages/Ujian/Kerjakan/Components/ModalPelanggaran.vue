@@ -5,6 +5,7 @@ defineProps({
     show: { type: Boolean, default: false },
     message: { type: String, default: '' },
     strike: { type: Number, default: 0 },
+    batas: { type: Number, default: 3 },
 });
 
 defineEmits(['close', 'back']);
@@ -28,7 +29,7 @@ defineEmits(['close', 'back']);
                         <div class="flex-1">
                             <h3 id="violation-modal-title" class="text-title-lg font-semibold text-text-heading mb-1">Peringatan Ke-{{ strike }}</h3>
                             <p class="text-text-body text-body-md">{{ message || 'Aktivitas mencurigakan terdeteksi.' }}</p>
-                            <p class="text-error-red text-label-md mt-2 font-medium">3 pelanggaran = sesi dihentikan.</p>
+                            <p class="text-error-red text-label-md mt-2 font-medium">{{ batas }} pelanggaran = sesi dihentikan.</p>
                             <button
                                 type="button"
                                 @click="$emit('back')"

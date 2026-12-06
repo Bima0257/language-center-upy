@@ -274,6 +274,20 @@ class HeroCarouselTest extends TestCase
         ]))->assertSessionHasErrors('url_cta');
     }
 
+    public function test_url_cta_menolak_protocol_relative_dan_skema_tidak_didukung(): void
+    {
+        $this->masukSebagai('admin');
+
+        foreach (['//evil.example.com', '/\\evil.example.com', 'mailto:admin@example.com', 'ftp://example.com'] as $url) {
+            $this->post(route('admin.cms.hero-carousel.simpan'), $this->dataSlide([
+                'label_cta' => 'Klik',
+                'url_cta' => $url,
+            ]))->assertSessionHasErrors('url_cta');
+        }
+
+        $this->assertDatabaseCount('slide_hero', 0);
+    }
+
     public function test_gambar_harus_berupa_gambar_yang_valid(): void
     {
         $this->masukSebagai('admin');

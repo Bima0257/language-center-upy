@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
  * Konten singleton section Visi & Misi pada landing page.
  *
  * @property string $id
+ * @property string $singleton_key
  * @property string $visi
  * @property array<int, mixed>|null $misi
  * @property bool $aktif

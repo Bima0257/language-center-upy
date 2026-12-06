@@ -8,11 +8,12 @@ class HasilWaktuUjian
         public readonly HasilSinkronisasiWaktu $waktu,
         public readonly bool $diserahkan = false,
         public readonly ?string $pesan = null,
+        public readonly bool $sesiMasihAktif = true,
     ) {}
 
     public function sesiAktif(): bool
     {
-        return $this->waktu->sesiAktif && ! $this->diserahkan;
+        return $this->sesiMasihAktif && $this->waktu->sesiAktif && ! $this->diserahkan;
     }
 
     /**

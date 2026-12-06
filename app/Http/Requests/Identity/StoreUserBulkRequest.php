@@ -5,12 +5,32 @@ namespace App\Http\Requests\Identity;
 use App\Enums\JenisPeserta;
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 
 class StoreUserBulkRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $users = $this->input('users');
+
+        if (! is_array($users)) {
+            return;
+        }
+
+        foreach ($users as $index => $user) {
+            if (! is_array($user) || ! is_string($user['email'] ?? null)) {
+                continue;
+            }
+
+            $users[$index]['email'] = Str::lower(trim($user['email']));
+        }
+
+        $this->merge(['users' => $users]);
+    }
+
     public function authorize(): bool
     {
         return true;

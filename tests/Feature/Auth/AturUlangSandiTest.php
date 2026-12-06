@@ -30,6 +30,20 @@ class AturUlangSandiTest extends TestCase
         Notification::assertSentTo($pengguna, ResetPassword::class);
     }
 
+    public function test_reset_password_link_does_not_reveal_unknown_email(): void
+    {
+        Notification::fake();
+
+        $response = $this->post('/forgot-password', [
+            'email' => 'unknown@example.com',
+        ]);
+
+        $response
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', trans('passwords.sent'));
+        Notification::assertNothingSent();
+    }
+
     public function test_reset_password_screen_can_be_rendered(): void
     {
         Notification::fake();

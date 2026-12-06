@@ -35,7 +35,7 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
             ->findOrFail($id);
     }
 
-    public function riwayatUntukPengguna(string $penggunaId): Collection
+    public function riwayatUntukPengguna(string $penggunaId, int $perPage = 15): LengthAwarePaginator
     {
         return PendaftaranUjian::query()
             ->select(['id', 'slot_ujian_id', 'status', 'catatan_admin', 'created_at'])
@@ -47,7 +47,8 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
             ])
             ->where('pengguna_id', $penggunaId)
             ->latest('created_at')
-            ->get();
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function jadwalMendatangUntukPengguna(string $penggunaId, int $batas = 3): Collection

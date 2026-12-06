@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
  * Konten singleton kontak dan sosial media pada landing page.
  *
  * @property string $id
+ * @property string $singleton_key
  * @property string|null $alamat
  * @property string|null $telepon
  * @property string|null $email

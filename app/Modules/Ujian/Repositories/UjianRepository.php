@@ -4,6 +4,7 @@ namespace App\Modules\Ujian\Repositories;
 
 use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
+use App\Enums\StatusSesi;
 use App\Models\Ujian;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -88,6 +89,13 @@ class UjianRepository implements UjianRepositoryInterface
     public function memilikiSesi(Ujian $ujian): bool
     {
         return $ujian->sesiUjian()->exists();
+    }
+
+    public function memilikiSesiAktif(Ujian $ujian): bool
+    {
+        return $ujian->sesiUjian()
+            ->whereIn('status', [StatusSesi::PENDING, StatusSesi::IN_PROGRESS])
+            ->exists();
     }
 
     public function memilikiProgramStudi(string $programStudiId): bool

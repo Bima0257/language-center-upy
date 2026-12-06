@@ -2,6 +2,8 @@
 
 namespace App\Modules\Cms\Providers;
 
+use App\Modules\Cms\Repositories\CmsUrutanRepository;
+use App\Modules\Cms\Repositories\Contracts\CmsUrutanRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\FaqRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\KeunggulanPlatformRepositoryInterface;
 use App\Modules\Cms\Repositories\Contracts\KontakRepositoryInterface;
@@ -24,6 +26,7 @@ class CmsModuleServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(CmsUrutanRepositoryInterface::class, CmsUrutanRepository::class);
         $this->app->bind(SlideHeroRepositoryInterface::class, SlideHeroRepository::class);
         $this->app->bind(LangkahAlurTesRepositoryInterface::class, LangkahAlurTesRepository::class);
         $this->app->bind(FaqRepositoryInterface::class, FaqRepository::class);

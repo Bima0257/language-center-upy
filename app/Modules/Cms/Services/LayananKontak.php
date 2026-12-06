@@ -45,10 +45,30 @@ class LayananKontak
             $kontak = $this->kontakRepo->pertama();
 
             if ($kontak === null) {
-                return $this->kontakRepo->simpan($data);
+                $kontakBaru = $this->kontakRepo->simpan($data);
+                $event = 'kontak_created';
+                $changedFields = array_keys($data);
+            } else {
+                $kontakBaru = $this->kontakRepo->perbarui($kontak, $data);
+                $event = 'kontak_updated';
+                $changedFields = array_values(array_diff(
+                    array_keys($kontak->getChanges()),
+                    ['updated_at'],
+                ));
             }
 
-            return $this->kontakRepo->perbarui($kontak, $data);
+            activity()
+                ->performedOn($kontakBaru)
+                ->event($event)
+                ->withProperties([
+                    'id' => $kontakBaru->id,
+                    'changed_fields' => $changedFields,
+                ])
+                ->log($event === 'kontak_created'
+                    ? 'Konten kontak dibuat'
+                    : 'Konten kontak diperbarui');
+
+            return $kontakBaru;
         });
     }
 

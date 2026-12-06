@@ -4,6 +4,7 @@ import BaseButton from '@/Components/Base/BaseButton.vue';
 import { statusPendaftaranLabel, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
 import {
     bisaDaftarSlot,
+    bisaLanjutkanSlot,
     bisaMulaiSlot,
     slotStatus,
     slotStatusLabel,
@@ -52,7 +53,15 @@ function bisaMendaftar(slotUjian) {
         </template>
 
         <BaseButton
-            v-if="sudahDisetujui(slotUjian) && bisaMulaiSlot(slotUjian)"
+            v-if="bisaLanjutkanSlot(slotUjian)"
+            :href="route('ujian.kerjakan', slotUjian.sesi_aktif_id)"
+            size="sm"
+        >
+            <IconClipboardCheck :size="16" />
+            Lanjutkan Ujian
+        </BaseButton>
+        <BaseButton
+            v-else-if="sudahDisetujui(slotUjian) && bisaMulaiSlot(slotUjian)"
             :href="route('ujian.pemeriksaan-awal', slotUjian.id)"
             size="sm"
         >

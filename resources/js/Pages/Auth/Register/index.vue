@@ -9,6 +9,10 @@ import AuthTurnstile from '@/Pages/Auth/Components/AuthTurnstile.vue';
 import GoogleAuthButton from '@/Pages/Auth/Components/GoogleAuthButton.vue';
 import PasswordStrengthCheck from '@/Components/Shared/PasswordStrengthCheck.vue';
 
+defineProps({
+    canUseGoogle: Boolean,
+});
+
 const form = useForm({
     name: '',
     email: '',
@@ -155,7 +159,7 @@ const handleGoogleClick = () => {
             </BaseButton>
         </form>
 
-        <div class="auth-divider relative my-4 text-center">
+        <div v-if="canUseGoogle" class="auth-divider relative my-4 text-center">
             <div class="absolute inset-0 flex items-center">
                 <div class="w-full border-t border-outline-variant"></div>
             </div>
@@ -163,6 +167,7 @@ const handleGoogleClick = () => {
         </div>
 
         <GoogleAuthButton
+            v-if="canUseGoogle"
             href="/auth/google/redirect?action=register"
             :loading="googleLoading"
             label="Daftar dengan Google"

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\DataInduk;
 
+use App\Models\BankSoal;
 use App\Models\KebijakanMateriSoal;
+use App\Models\PartSoal;
 use App\Models\Pengguna;
 use App\Models\ProgramTes;
 use App\Models\Section;
@@ -241,7 +243,7 @@ class SectionTest extends TestCase
 
     public function test_section_dengan_policy_tidak_terpakai_dapat_dihapus_beserta_policynya(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
 
         $this->post('/admin/data-induk/section', [
@@ -346,7 +348,7 @@ class SectionTest extends TestCase
 
     public function test_kode_tidak_digunakan_kembali_setelah_section_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
 
         $this->post('/admin/data-induk/section', [
@@ -369,6 +371,40 @@ class SectionTest extends TestCase
         ])->assertRedirect();
 
         $this->assertNotSame($kodeDihapus, Section::where('nama', 'Writing')->firstOrFail()->kode);
+    }
+
+    public function test_section_dengan_part_soal_tidak_dapat_dinonaktifkan(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Latihan')->firstOrFail();
+        $section = Section::create([
+            'program_tes_id' => $bankSoal->program_tes_id,
+            'kode' => '999001',
+            'nama' => 'Section Guard Nonaktif',
+            'urutan' => 99,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ]);
+        PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Guard Nonaktif',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('admin.data-induk.section.perbarui', $section), [
+            'nama' => $section->nama,
+            'deskripsi' => $section->deskripsi,
+            'durasi_menit' => $section->durasi_menit,
+            'aktif' => false,
+        ])->assertSessionHasErrors('aktif');
+
+        $this->assertDatabaseHas('section', [
+            'id' => $section->id,
+            'aktif' => true,
+        ]);
     }
 
     public function test_section_dipakai_ujian_aktif_tidak_dapat_diperbarui(): void

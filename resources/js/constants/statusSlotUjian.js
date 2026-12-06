@@ -59,6 +59,10 @@ export function bisaMulaiSlot(slotUjian) {
         && slotUjian.pendaftaran_status === 'approved';
 }
 
+export function bisaLanjutkanSlot(slotUjian) {
+    return Boolean(slotUjian?.sesi_aktif_id);
+}
+
 export function slotRelevanUntukPeserta(slotUjian) {
     return slotStatus(slotUjian) !== 'past' || isPendaftaranSlotAktif(slotUjian.pendaftaran_status);
 }

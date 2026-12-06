@@ -71,6 +71,7 @@ class SertifikatRepository implements SertifikatRepositoryInterface
     {
         return Sertifikat::query()
             ->where('status', 'aktif')
+            ->whereDate('berlaku_hingga', '>=', now()->toDateString())
             ->whereHas('sesiUjian', fn (Builder $query) => $query->where('pengguna_id', $penggunaId))
             ->count();
     }

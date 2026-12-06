@@ -148,6 +148,18 @@ class SesiUjianController extends Controller
         /** @var Pengguna $pengguna */
         $pengguna = auth()->user();
 
+        $sesiAktif = $this->sesiRepo->temukanSesiAktif($pengguna->id);
+
+        if ($sesiAktif !== null) {
+            if ($sesiAktif->slot_ujian_id === $slotUjian->id) {
+                return to_route('ujian.kerjakan', $sesiAktif->id)
+                    ->with('info', 'Melanjutkan sesi ujian yang sedang berjalan.');
+            }
+
+            return to_route('ujian.jadwal')
+                ->with('error', 'Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
+        }
+
         try {
             $this->layananPendaftaran->pastikanBolehMulai($pengguna, $slotUjian);
         } catch (\RuntimeException $exception) {
@@ -224,6 +236,7 @@ class SesiUjianController extends Controller
         }
 
         $sesi = $sesiUjian->refresh()->load([
+            'pengguna:id,name',
             'jawaban.soal',
             'partUjianAktif.section',
             'ujian.partUjian',
@@ -237,6 +250,7 @@ class SesiUjianController extends Controller
         return Inertia::render('Ujian/Kerjakan/index', [
             'sesiUjian' => $sesi,
             'soalBank' => $this->layananPelaksanaan->soalUntukSesi($sesi),
+            'ringkasanSoal' => $this->layananPelaksanaan->ringkasanSoalUntukSesi($sesi),
             'waktu' => $hasilWaktu->waktu->keArray(),
         ]);
     }
@@ -290,6 +304,13 @@ class SesiUjianController extends Controller
         try {
             $this->serahkanUjian->execute($sesiUjian->id);
         } catch (\RuntimeException $e) {
+            $sesiTerkini = $sesiUjian->fresh();
+
+            if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
+                return to_route('ujian.hasil', $sesiUjian->id)
+                    ->with('success', 'Ujian sudah disubmit sebelumnya.');
+            }
+
             return back()->with('error', $e->getMessage());
         }
 
@@ -316,9 +337,10 @@ class SesiUjianController extends Controller
         );
 
         return response()->json([
-            'pelanggaran' => $hasil->jumlahPelanggaran,
-            'peringatan' => ! $hasil->dihentikan,
-            'sesiAktif' => ! $hasil->dihentikan,
+            'jumlah_pelanggaran' => $hasil->jumlahPelanggaran,
+            'batas_pelanggaran' => $sesiUjian->batasPelanggaranMaksimum(),
+            'sesi_aktif' => $hasil->sesiAktif,
+            'peringatan' => $hasil->sesiAktif && ! $hasil->dihentikan,
         ]);
     }
 

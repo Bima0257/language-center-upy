@@ -157,7 +157,7 @@ const columns = [
     },
     {
         accessorKey: 'created_at',
-        header: 'Tanggal',
+        header: 'Tanggal Dibuat',
         cell: info => (info.getValue() ? new Date(info.getValue()).toLocaleDateString('id-ID') : '-'),
     },
     {
@@ -186,15 +186,15 @@ const columns = [
         <div class="mb-4 flex flex-wrap items-end gap-3">
             <div class="w-full sm:w-52">
                 <label class="mb-1.5 block text-label-md font-medium text-text-heading">
-                    Dari tanggal
+                    Dari tanggal dibuat
                 </label>
-                <BaseDatePicker v-model="tanggalMulai" placeholder="Mulai tanggal" />
+                <BaseDatePicker v-model="tanggalMulai" placeholder="Mulai tanggal dibuat" />
             </div>
             <div class="w-full sm:w-52">
                 <label class="mb-1.5 block text-label-md font-medium text-text-heading">
-                    Sampai tanggal
+                    Sampai tanggal dibuat
                 </label>
-                <BaseDatePicker v-model="tanggalSelesai" :min="tanggalMulai" placeholder="Sampai tanggal" />
+                <BaseDatePicker v-model="tanggalSelesai" :min="tanggalMulai" placeholder="Sampai tanggal dibuat" />
             </div>
             <BaseButton
                 v-if="tanggalMulai || tanggalSelesai"

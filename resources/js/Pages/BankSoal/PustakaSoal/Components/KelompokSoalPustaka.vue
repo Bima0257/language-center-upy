@@ -11,6 +11,12 @@ defineProps({
     attached: { type: Boolean, default: false },
     bankLocked: { type: Boolean, default: false },
     selectedSoalIds: { type: Array, default: () => [] },
+    canAddSoal: { type: Boolean, default: false },
+    canEditSoal: { type: Boolean, default: false },
+    canDeleteSoal: { type: Boolean, default: false },
+    canEditMateri: { type: Boolean, default: false },
+    canDeleteMateri: { type: Boolean, default: false },
+    canSelectSoal: { type: Boolean, default: false },
 });
 
 defineEmits([
@@ -46,6 +52,12 @@ defineEmits([
                             :attached="attached"
                             :bank-locked="bankLocked"
                             :selected-soal-ids="selectedSoalIds"
+                            :can-add-soal="canAddSoal"
+                            :can-edit-soal="canEditSoal"
+                            :can-delete-soal="canDeleteSoal"
+                            :can-edit-materi="canEditMateri"
+                            :can-delete-materi="canDeleteMateri"
+                            :can-select-soal="canSelectSoal"
                             @start-edit="$emit('start-edit', $event)"
                             @add-soal="$emit('add-soal', $event)"
                             @soal-edit="(...args) => $emit('soal-edit', ...args)"
@@ -70,6 +82,9 @@ defineEmits([
                                     :soal="kelompokPartSoal.standalone"
                                     :bank-locked="bankLocked"
                                     :selected-ids="selectedSoalIds"
+                                    :can-edit="canEditSoal"
+                                    :can-delete="canDeleteSoal"
+                                    :can-select="canSelectSoal"
                                     @edit="(...args) => $emit('soal-edit', ...args)"
                                     @delete="(...args) => $emit('soal-delete', ...args)"
                                     @toggle-select="(...args) => $emit('toggle-soal-select', ...args)"
