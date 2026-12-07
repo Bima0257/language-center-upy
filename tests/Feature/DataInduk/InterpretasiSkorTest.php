@@ -220,7 +220,7 @@ class InterpretasiSkorTest extends TestCase
 
     public function test_hapus_interpretasi_yang_membuat_gap_ditolak(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
         $skema = $this->skema($programTes);
         $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)
@@ -272,9 +272,9 @@ class InterpretasiSkorTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_admin_dapat_menghapus_interpretasi_skor(): void
+    public function test_superadmin_dapat_menghapus_interpretasi_skor(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
         $skema = $this->skema($programTes);
         $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)
@@ -361,7 +361,7 @@ class InterpretasiSkorTest extends TestCase
 
     public function test_interpretasi_skor_tidak_dapat_diubah_saat_ujian_aktif(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
         $skema = $this->skema($programTes);
         $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)

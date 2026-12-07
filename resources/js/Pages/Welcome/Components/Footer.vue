@@ -110,7 +110,7 @@ function resolveHref(href) {
 
 <template>
     <footer class="w-full border-t border-outline-variant/50 bg-surface-container">
-        <div class="w-full px-4 pb-20 pt-8 md:px-12 md:pb-6 md:pt-10 xl:px-20">
+        <div class="w-full px-4 pb-8 pt-8 md:px-12 md:pb-6 md:pt-10 xl:px-20">
             <div
                 class="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 md:gap-x-6 md:gap-y-6 lg:gap-x-10"
                 :class="gridClass"

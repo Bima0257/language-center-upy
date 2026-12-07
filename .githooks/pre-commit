@@ -5,6 +5,21 @@
 
 FAILED=0
 
+# Jangan pernah commit file environment atau secret bernilai nyata.
+if git diff --cached --name-only --diff-filter=ACM \
+    | grep -E '(^|/)\.env(\.|$)' \
+    | grep -Ev '(^|/)\.env\.example$' >/dev/null; then
+    echo "Pre-commit hook: file .env/backup tidak boleh di-commit."
+    FAILED=1
+fi
+
+# File hook dikecualikan karena berisi pola regex detector itu sendiri.
+if git diff --cached --no-color --unified=0 -- . ':(exclude).githooks/pre-commit' \
+    | grep -Eq '^\+[^+].*(APP_KEY=base64:[^[:space:]]+|GOOGLE_CLIENT_SECRET=[^[:space:]]+|TURNSTILE_SECRET_KEY=0x[^[:space:]]+|-----BEGIN (RSA|OPENSSH|EC|DSA|PRIVATE) KEY-----)'; then
+    echo "Pre-commit hook: secret terdeteksi pada perubahan staged."
+    FAILED=1
+fi
+
 if ! git diff --cached --name-only --diff-filter=ACM -z \
     | grep -z -E '\.(js|vue)$' \
     | xargs -0 -r -n 20 npx eslint --fix; then

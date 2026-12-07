@@ -35,6 +35,16 @@ class PenilaianUjianTest extends TestCase
         $this->seed();
     }
 
+    private function masukSebagai(Pengguna $pengguna): void
+    {
+        $this->post('/logout')->assertRedirect('/');
+
+        $this->post('/login', [
+            'email' => $pengguna->email,
+            'password' => 'password',
+        ])->assertRedirect();
+    }
+
     /**
      * @return array{pengguna: Pengguna, sesi: SesiUjian, soal: array<int, Soal>}
      */
@@ -375,8 +385,9 @@ class PenilaianUjianTest extends TestCase
 
         $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
 
-        $this->actingAs($pesertaLain)
-            ->get(route('ujian.sertifikat.detail', $sertifikat->id))
+        $this->masukSebagai($pesertaLain);
+
+        $this->get(route('ujian.sertifikat.detail', $sertifikat->id))
             ->assertNotFound();
     }
 
@@ -505,8 +516,9 @@ class PenilaianUjianTest extends TestCase
 
         $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
 
-        $this->actingAs($pesertaLain)
-            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+        $this->masukSebagai($pesertaLain);
+
+        $this->get(route('ujian.hasil', $dataUjian['sesi']->id))
             ->assertNotFound();
     }
 

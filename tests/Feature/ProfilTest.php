@@ -49,6 +49,17 @@ class ProfilTest extends TestCase
     {
         $this->seed(RoleSeeder::class);
 
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Profil',
+            'kode' => 'FPR',
+            'aktif' => true,
+        ]);
+        $programStudi = ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Program Studi Profil',
+            'kode' => 'PSP',
+            'aktif' => true,
+        ]);
         $pengguna = Pengguna::factory()->create();
         $pengguna->assignRole('peserta');
 
@@ -56,6 +67,8 @@ class ProfilTest extends TestCase
             'pengguna_id' => $pengguna->id,
             'jenis_peserta' => 'mahasiswa',
             'nomor_identitas' => '2200019999',
+            'fakultas_id' => $fakultas->id,
+            'program_studi_id' => $programStudi->id,
             'tahun_mulai' => 2022,
         ]);
 

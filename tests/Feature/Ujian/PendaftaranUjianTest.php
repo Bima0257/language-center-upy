@@ -731,7 +731,7 @@ class PendaftaranUjianTest extends TestCase
         $this->assertDatabaseHas('periode_pendaftaran_ujian', ['id' => $periodePendaftaran->id]);
     }
 
-    public function test_mahasiswa_tanpa_approval_identitas_dapat_membuka_jadwal(): void
+    public function test_mahasiswa_tanpa_approval_identitas_diarahkan_ke_verifikasi_identitas(): void
     {
         $mahasiswa = Pengguna::create([
             'name' => 'Mahasiswa Tanpa Approval',
@@ -747,7 +747,8 @@ class PendaftaranUjianTest extends TestCase
             'password' => 'password',
         ]);
 
-        $this->get('/ujian/jadwal')->assertOk();
+        $this->get('/ujian/jadwal')
+            ->assertRedirect(route('onboarding.verify-identity'));
     }
 
     public function test_mahasiswa_dapat_menelusuri_jadwal_dengan_konteks_ujian(): void
@@ -1483,7 +1484,7 @@ class PendaftaranUjianTest extends TestCase
         ]);
     }
 
-    public function test_pendaftaran_ditolak_jika_profil_belum_lengkap(): void
+    public function test_pendaftaran_mengarahkan_ke_verifikasi_jika_profil_belum_lengkap(): void
     {
         $dosen = $this->masukSebagai('dosen');
         $dosen->profilPeserta->update([
@@ -1494,7 +1495,7 @@ class PendaftaranUjianTest extends TestCase
 
         $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
             'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
-        ])->assertSessionHasErrors('identitas');
+        ])->assertRedirect(route('onboarding.verify-identity'));
 
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
     }

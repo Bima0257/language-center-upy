@@ -132,16 +132,43 @@ jobs:
 
       - name: Post-deploy Commands
         uses: appleboy/ssh-action@v1.2.1
+        env:
+          TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
         with:
           host: ${{ env.SSH_HOST }}
           username: ${{ env.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ env.SSH_PORT }}
+          envs: TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY
           script: |
+            set -eu
             cd ${{ env.DEPLOY_PATH }}
-            grep -q '^TURNSTILE_SITE_KEY=' .env || echo "TURNSTILE_SITE_KEY=${{ secrets.TURNSTILE_SITE_KEY }}" >> .env
-            grep -q '^TURNSTILE_SECRET_KEY=' .env || echo "TURNSTILE_SECRET_KEY=${{ secrets.TURNSTILE_SECRET_KEY }}" >> .env
-            grep -q '^VITE_TURNSTILE_SITE_KEY=' .env || echo 'VITE_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY}"' >> .env
+
+            if [ -z "$TURNSTILE_SITE_KEY" ] || [ -z "$TURNSTILE_SECRET_KEY" ]; then
+              echo "GitHub Secrets Turnstile belum dikonfigurasi."
+              exit 1
+            fi
+
+            upsert_env() {
+              key="$1"
+              value="$2"
+
+              if grep -q "^${key}=" .env; then
+                awk -v key="$key" -v value="$value" '
+                  index($0, key "=") == 1 { print key "=" value; next }
+                  { print }
+                ' .env > .env.tmp
+                mv .env.tmp .env
+              else
+                printf '%s=%s\n' "$key" "$value" >> .env
+              fi
+            }
+
+            upsert_env TURNSTILE_SITE_KEY "$TURNSTILE_SITE_KEY"
+            upsert_env TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
+            upsert_env VITE_TURNSTILE_SITE_KEY '"${TURNSTILE_SITE_KEY}"'
+
             php artisan optimize:clear
             php artisan storage:link --force
             php artisan config:cache

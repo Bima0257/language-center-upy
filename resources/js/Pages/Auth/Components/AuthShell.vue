@@ -15,7 +15,7 @@ const { isDark, toggleTheme } = useTheme();
             <div class="absolute -top-48 left-1/3 h-[560px] w-[560px] rounded-full border border-outline-variant/30"></div>
         </div>
 
-        <div class="absolute right-4 top-4 z-30 flex items-center gap-2 sm:right-6 sm:top-5">
+        <div class="absolute right-4 top-4 z-30 flex items-center gap-2 rounded-full border border-outline-variant/50 bg-surface-white/90 p-1 shadow-xs backdrop-blur-sm sm:right-6 sm:top-5">
             <Link
                 href="/"
                 title="Kembali ke landing page"
@@ -45,7 +45,7 @@ const { isDark, toggleTheme } = useTheme();
             </BaseIconButton>
         </div>
 
-        <main class="auth-shell relative mx-auto flex min-h-dvh w-full max-w-[1440px] items-center px-4 py-5 sm:px-8 lg:h-dvh lg:px-app-margin lg:py-6">
+        <main class="auth-shell relative mx-auto flex min-h-dvh w-full max-w-[1440px] items-start px-4 pb-5 pt-20 sm:px-8 sm:pt-24 lg:h-dvh lg:items-center lg:px-app-margin lg:py-6">
             <div class="grid w-full grid-cols-1 items-center gap-10 lg:h-full lg:grid-cols-2 lg:items-stretch lg:gap-card-gap xl:gap-16">
                 <AuthBrandPanel />
 

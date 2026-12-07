@@ -12,7 +12,6 @@ import VisiMisi from '@/Pages/Welcome/Components/VisiMisi.vue';
 import Faq from '@/Pages/Welcome/Components/Faq.vue';
 import Kontak from '@/Pages/Welcome/Components/Kontak.vue';
 import Footer from '@/Pages/Welcome/Components/Footer.vue';
-import MobileBottomNav from '@/Pages/Welcome/Components/MobileBottomNav.vue';
 import ScrollToTop from '@/Components/Shared/ScrollToTop.vue';
 
 defineProps({
@@ -50,11 +49,11 @@ onUnmounted(() => {
 <template>
     <Head title="UPY Language Test" />
 
-    <div class="flex flex-col min-h-screen md:h-screen md:overflow-hidden bg-surface">
+    <div class="flex h-dvh min-h-0 flex-col overflow-hidden bg-surface">
         <Navbar :can-login="canLogin" :can-register="canRegister" class="shrink-0" />
 
-        <main class="flex-1 overflow-hidden relative">
-            <div class="h-full overflow-y-auto overscroll-y-contain landing-scroll-area landing-smooth-scroll pt-6 md:pt-8">
+        <main class="relative min-h-0 flex-1 overflow-hidden">
+            <div class="landing-scroll-area landing-smooth-scroll h-full min-h-0 overflow-y-auto overscroll-y-contain pt-6 md:pt-8">
                 <div class="w-full px-4 md:px-12 xl:px-20">
                     <Hero :slides="slides" />
                     <ProgramTes v-if="programTes.length" :programs="programTes" />
@@ -70,7 +69,5 @@ onUnmounted(() => {
             </div>
             <ScrollToTop inline container=".landing-scroll-area" dock-selector="footer" />
         </main>
-
-        <MobileBottomNav />
     </div>
 </template>

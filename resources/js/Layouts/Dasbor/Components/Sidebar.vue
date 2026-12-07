@@ -159,7 +159,7 @@ watch(
                     </button>
                     <Transition name="dropdown">
                         <div
-                            v-show="openGroups[item.label]"
+                            v-show="openGroups[item.label] && !collapsed"
                             class="mt-1 space-y-1"
                         >
                             <Link
@@ -168,44 +168,27 @@ watch(
                                 :href="route(child.route)"
                                 class="group relative flex items-center rounded-lg transition-all duration-200"
                                 :class="[
-                                    collapsed
-                                        ? 'justify-center px-2 py-3'
-                                        : 'gap-3 pr-4 py-2.5',
+                                    'gap-3 pr-4 py-2.5',
                                     aktif(child.route)
                                          ? 'text-sidebar-text font-bold'
                                          : 'text-sidebar-text-muted hover:text-sidebar-text-hover',
                                 ]"
-                                :style="
-                                    collapsed ? '' : 'padding-left: 2.25rem'
-                                "
+                                style="padding-left: 2.25rem"
                             >
                                 <span
-                                    class="absolute inset-y-0 right-0 rounded-lg transition-all duration-200"
-                                    :class="[
-                                        collapsed ? 'left-0' : 'left-[20px]',
+                                    class="absolute inset-y-0 left-[20px] right-0 rounded-lg transition-all duration-200"
+                                    :class="
                                         aktif(child.route)
                                             ? 'bg-on-primary-container/15 dark:bg-surface-container'
-                                            : 'group-hover:bg-on-primary-container/10 dark:group-hover:bg-surface-container-high',
-                                    ]"
+                                            : 'group-hover:bg-on-primary-container/10 dark:group-hover:bg-surface-container-high'
+                                    "
                                 ></span>
                                 <span
                                     :class="
-                                        barClass(
-                                            aktif(child.route),
-                                            collapsed
-                                                ? 'left-0'
-                                                : 'left-[20px]',
-                                        )
+                                        barClass(aktif(child.route), 'left-[20px]')
                                     "
                                 ></span>
-                                <component
-                                    :is="child.icon"
-                                    :size="18"
-                                    :stroke="aktif(child.route) ? 2 : 1.5"
-                                    class="shrink-0 relative"
-                                />
                                 <span
-                                    v-show="!collapsed"
                                     class="text-body-md leading-tight font-medium whitespace-nowrap relative"
                                     >{{ child.label }}</span
                                 >

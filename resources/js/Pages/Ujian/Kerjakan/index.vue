@@ -12,6 +12,7 @@ import SubmitConfirmationModal from "@/Pages/Ujian/Kerjakan/Components/SubmitCon
 import PetunjukUjianModal from "@/Components/Ujian/PetunjukUjianModal.vue";
 import { IconInfoCircle, IconMaximize } from "@tabler/icons-vue";
 import { useToast } from "@/Composables/useToast";
+import { useTheme } from "@/Composables/useTheme";
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { usePengaturWaktuUjian } from "@/Modules/UjianModule/Composables/usePengaturWaktuUjian.js";
 import { useKeamananUjian } from "@/Modules/UjianModule/Composables/useKeamananUjian.js";
@@ -29,6 +30,7 @@ const props = defineProps({
 });
 
 const toast = useToast();
+const { isDark, toggleTheme } = useTheme();
 
 const partUjianAktif = computed(() => props.sesiUjian.part_ujian_aktif);
 
@@ -608,6 +610,9 @@ onUnmounted(() => {
         :total-is-danger="totalIsDanger"
         compact-header
         soft-header
+        show-theme-toggle
+        :theme-mode="isDark ? 'dark' : 'light'"
+        @toggle-theme="toggleTheme"
     >
         <div class="flex h-full min-h-0 flex-col bg-canvas">
             <ExamNavigationCard

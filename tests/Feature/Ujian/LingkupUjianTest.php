@@ -445,7 +445,7 @@ class LingkupUjianTest extends TestCase
 
     public function test_ujian_tidak_dapat_dihapus_jika_sudah_memiliki_sesi(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $ujian = $this->buatUjian(ModeUjian::TRYOUT->value);
 
@@ -465,7 +465,7 @@ class LingkupUjianTest extends TestCase
 
     public function test_program_studi_yang_dipakai_lingkup_tidak_dapat_dihapus(): void
     {
-        $this->masukSebagai('admin');
+        $this->masukSebagai('superadmin');
         $prodi = $this->prodiLain();
         $this->buatUjian(ModeUjian::TRYOUT->value, LingkupUjian::PRODI->value, [$prodi->id]);
 

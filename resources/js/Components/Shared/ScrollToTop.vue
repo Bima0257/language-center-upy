@@ -23,7 +23,7 @@ function updateDockPosition() {
         return;
     }
 
-    const naturalBottom = props.inline && isDesktop.value ? 24 : 96;
+    const naturalBottom = props.inline ? 24 : 96;
     const containerBottom = containerEl
         ? containerEl.getBoundingClientRect().bottom
         : window.innerHeight;
@@ -90,8 +90,8 @@ onUnmounted(() => {
     <Transition name="fade">
         <button v-if="visible" @click="scrollToTop"
                 :style="dockBottom !== null ? { bottom: `${dockBottom}px` } : undefined"
-                :class="inline && isDesktop
-                     ? 'absolute bottom-6 right-20 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'
+                :class="inline
+                     ? 'absolute bottom-6 right-6 md:right-20 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'
                     : container
                          ? 'absolute bottom-24 right-6 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'
                          : 'fixed bottom-24 right-6 md:right-10 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'">

@@ -1,14 +1,16 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { usePage } from "@inertiajs/vue3";
 import Sidebar from "@/Layouts/Dasbor/Components/Sidebar.vue";
 import TopBar from "@/Layouts/Dasbor/Components/TopBar.vue";
 import MobileNav from "@/Layouts/Dasbor/Components/MobileNav.vue";
 import ScrollToTop from "@/Components/Shared/ScrollToTop.vue";
 import ConfirmDialog from "@/Components/Shared/ConfirmDialog.vue";
+import UserGuide from "@/Components/Shared/UserGuide.vue";
 import Breadcrumb from "@/Layouts/Dasbor/Components/Breadcrumb.vue";
 import PageHeader from "@/Layouts/Dasbor/Components/PageHeader.vue";
 import { getBreadcrumbs } from "@/Composables/useNav";
+import { getDashboardGuide } from "@/Composables/useDashboardGuide";
 
 const props = defineProps({
     title: { type: String, default: "Dasbor" },
@@ -27,6 +29,33 @@ const sidebarCollapsed = ref(false);
 const page = usePage();
 const appVersion = page.props.app?.version || "";
 const currentYear = new Date().getFullYear();
+
+function currentRouteName() {
+    try {
+        const current = window.route()?.current?.();
+
+        return typeof current === "string" && current ? current : null;
+    } catch {
+        return null;
+    }
+}
+
+const activeRouteName = ref(currentRouteName());
+const isAdmin = computed(() => {
+    const roles = page.props.auth?.roles || [];
+
+    return roles.includes("admin") || roles.includes("superadmin");
+});
+const dashboardGuide = computed(() =>
+    isAdmin.value ? getDashboardGuide(activeRouteName.value) : null,
+);
+
+watch(
+    () => page.url,
+    () => {
+        activeRouteName.value = currentRouteName();
+    },
+);
 </script>
 
 <template>
@@ -46,8 +75,22 @@ const currentYear = new Date().getFullYear();
                             v-if="$slots['breadcrumb-actions']"
                             class="ml-auto flex shrink-0 items-center gap-2"
                         >
+                            <UserGuide
+                                v-if="dashboardGuide && props.hideHeader"
+                                :title="dashboardGuide.title"
+                                :steps="dashboardGuide.steps"
+                                :rules="dashboardGuide.rules"
+                                button-label="Panduan"
+                            />
                             <slot name="breadcrumb-actions" />
                         </div>
+                        <UserGuide
+                            v-else-if="dashboardGuide && props.hideHeader"
+                            :title="dashboardGuide.title"
+                            :steps="dashboardGuide.steps"
+                            :rules="dashboardGuide.rules"
+                            button-label="Panduan"
+                        />
                     </div>
                     <PageHeader
                         v-if="!hideHeader"
@@ -58,6 +101,13 @@ const currentYear = new Date().getFullYear();
                         :prefer-history="preferHistory"
                     >
                         <template #actions>
+                            <UserGuide
+                                v-if="dashboardGuide && !props.hideHeader"
+                                :title="dashboardGuide.title"
+                                :steps="dashboardGuide.steps"
+                                :rules="dashboardGuide.rules"
+                                button-label="Panduan"
+                            />
                             <slot name="header-actions" />
                         </template>
                     </PageHeader>
