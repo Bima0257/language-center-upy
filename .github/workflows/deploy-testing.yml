@@ -113,6 +113,7 @@ jobs:
             --exclude='.github/' \
             --exclude='node_modules/' \
             --exclude='.env' \
+            --exclude='public/storage' \
             --exclude='storage/app/public/' \
             --exclude='storage/logs/' \
             --exclude='storage/debugbar/' \
@@ -170,7 +171,18 @@ jobs:
             upsert_env VITE_TURNSTILE_SITE_KEY '"${TURNSTILE_SITE_KEY}"'
 
             php artisan optimize:clear
-            php artisan storage:link --force
+
+            mkdir -p storage/app/public
+
+            if [ -L public/storage ]; then
+              rm -f public/storage
+            elif [ -e public/storage ]; then
+              echo "public/storage ada dan bukan symlink. Periksa manual sebelum deploy."
+              exit 1
+            fi
+
+            ln -s "$(pwd)/storage/app/public" public/storage
+
             php artisan config:cache
             php artisan route:cache
             php artisan view:cache
