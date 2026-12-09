@@ -32,6 +32,8 @@ class WelcomeTest extends TestCase
     {
         Storage::disk('public')->put('hero-slides/kedua.webp', 'gambar');
 
+        SlideHero::query()->delete();
+
         SlideHero::create([
             'judul' => 'Slide Nonaktif',
             'urutan' => 1,
@@ -114,6 +116,8 @@ class WelcomeTest extends TestCase
 
     public function test_landing_menampilkan_langkah_alur_tes_aktif_sesuai_urutan(): void
     {
+        LangkahAlurTes::query()->delete();
+
         LangkahAlurTes::create([
             'judul' => 'Langkah Nonaktif',
             'deskripsi' => 'Tidak tampil.',
@@ -143,6 +147,8 @@ class WelcomeTest extends TestCase
 
     public function test_landing_menampilkan_faq_aktif_sesuai_urutan(): void
     {
+        Faq::query()->delete();
+
         Faq::create([
             'pertanyaan' => 'FAQ Nonaktif',
             'jawaban' => 'Tidak tampil.',
@@ -172,6 +178,8 @@ class WelcomeTest extends TestCase
 
     public function test_landing_menampilkan_keunggulan_aktif_sesuai_urutan(): void
     {
+        KeunggulanPlatform::query()->delete();
+
         KeunggulanPlatform::create([
             'judul' => 'Keunggulan Nonaktif',
             'deskripsi' => 'Tidak tampil.',
@@ -204,13 +212,14 @@ class WelcomeTest extends TestCase
 
     public function test_landing_menampilkan_tentang_yang_aktif(): void
     {
-        TentangKami::create([
+        TentangKami::query()->firstOrFail()->update([
             'judul' => 'Tentang UPY Language Test',
             'deskripsi' => 'Deskripsi tentang.',
             'poin' => [
                 ['judul' => 'Poin Pertama', 'deskripsi' => 'Deskripsi poin pertama.'],
                 ['judul' => 'Poin Kedua', 'deskripsi' => null],
             ],
+            'gambar' => null,
             'teks_alternatif' => 'Gedung kampus',
             'aktif' => true,
         ]);
@@ -235,7 +244,7 @@ class WelcomeTest extends TestCase
 
     public function test_landing_menampilkan_visi_misi_yang_aktif(): void
     {
-        VisiMisi::create([
+        VisiMisi::query()->firstOrFail()->update([
             'visi' => 'Visi UPY Language Test.',
             'misi' => [
                 'Misi pertama.',
@@ -258,7 +267,7 @@ class WelcomeTest extends TestCase
 
     public function test_landing_menampilkan_kontak_dan_social_media_yang_aktif(): void
     {
-        Kontak::create([
+        Kontak::query()->firstOrFail()->update([
             'alamat' => 'Gedung A, Kampus UPY.',
             'telepon' => '+62 813-2581-5705',
             'email' => 'languagecenter@upy.ac.id',

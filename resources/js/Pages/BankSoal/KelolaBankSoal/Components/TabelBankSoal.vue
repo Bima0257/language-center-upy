@@ -1,6 +1,6 @@
 <script setup>
 import { computed, h } from 'vue';
-import { IconBooks, IconEdit, IconEye, IconTrash } from '@tabler/icons-vue';
+import { IconBooks, IconEdit, IconEye, IconListDetails, IconTrash } from '@tabler/icons-vue';
 import BaseActionMenu from '@/Components/Base/BaseActionMenu.vue';
 import BaseTambahData from '@/Components/Base/BaseTambahData.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
@@ -13,9 +13,10 @@ const props = defineProps({
     canUpdate: { type: Boolean, default: false },
     canDelete: { type: Boolean, default: false },
     canManageSoal: { type: Boolean, default: false },
+    canManagePartSoal: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['create', 'detail', 'edit', 'delete', 'kelola-soal']);
+const emit = defineEmits(['create', 'detail', 'edit', 'delete', 'kelola-soal', 'part-soal']);
 
 const tableColumns = computed(() => [
     ...props.columns,
@@ -38,6 +39,15 @@ const tableColumns = computed(() => [
                         value: 'detail',
                         label: 'Lihat detail',
                         icon: IconEye,
+                    },
+                    {
+                        value: 'part-soal',
+                        label: 'Part Soal',
+                        icon: IconListDetails,
+                        disabled: !props.canManagePartSoal,
+                        title: !props.canManagePartSoal
+                            ? 'Tidak memiliki izin mengakses Part Soal'
+                            : 'Kelola part soal',
                     },
                     {
                         value: 'kelola-soal',
@@ -82,6 +92,11 @@ const tableColumns = computed(() => [
 
                     if (value === 'kelola-soal') {
                         emit('kelola-soal', row);
+                        return;
+                    }
+
+                    if (value === 'part-soal') {
+                        emit('part-soal', row);
                         return;
                     }
 

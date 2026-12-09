@@ -16,6 +16,7 @@ class KontakTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Kontak::query()->delete();
     }
 
     private function masukSebagai(string $peran): Pengguna

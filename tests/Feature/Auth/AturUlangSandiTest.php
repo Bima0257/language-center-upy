@@ -3,9 +3,15 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\Pengguna;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\AturUlangSandi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
+use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class AturUlangSandiTest extends TestCase
@@ -27,7 +33,7 @@ class AturUlangSandiTest extends TestCase
 
         $this->post('/forgot-password', ['email' => $pengguna->email]);
 
-        Notification::assertSentTo($pengguna, ResetPassword::class);
+        Notification::assertSentTo($pengguna, AturUlangSandi::class);
     }
 
     public function test_reset_password_link_does_not_reveal_unknown_email(): void
@@ -40,7 +46,7 @@ class AturUlangSandiTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('status', trans('passwords.sent'));
+            ->assertSessionHas('status', 'Tautan reset password telah dikirim ke email Anda.');
         Notification::assertNothingSent();
     }
 
@@ -52,7 +58,7 @@ class AturUlangSandiTest extends TestCase
 
         $this->post('/forgot-password', ['email' => $pengguna->email]);
 
-        Notification::assertSentTo($pengguna, ResetPassword::class, function ($notification) {
+        Notification::assertSentTo($pengguna, AturUlangSandi::class, function ($notification) {
             $response = $this->get('/reset-password/'.$notification->token);
 
             $response->assertStatus(200);
@@ -69,7 +75,7 @@ class AturUlangSandiTest extends TestCase
 
         $this->post('/forgot-password', ['email' => $pengguna->email]);
 
-        Notification::assertSentTo($pengguna, ResetPassword::class, function ($notification) use ($pengguna) {
+        Notification::assertSentTo($pengguna, AturUlangSandi::class, function ($notification) use ($pengguna) {
             $response = $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $pengguna->email,
@@ -79,9 +85,92 @@ class AturUlangSandiTest extends TestCase
 
             $response
                 ->assertSessionHasNoErrors()
+                ->assertSessionHas('reset_password_completed', true)
                 ->assertRedirect(route('login'));
 
             return true;
         });
+
+        $this->assertTrue(Hash::check('Password123!', $pengguna->fresh()->password));
+    }
+
+    public function test_login_page_exposes_reset_password_completed_flag(): void
+    {
+        $this->withSession(['reset_password_completed' => true])
+            ->get('/login')
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Login/index')
+                ->where('resetPasswordCompleted', true));
+    }
+
+    public function test_password_reset_rejects_weak_password(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+        $token = Password::createToken($pengguna);
+
+        $response = $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $pengguna->email,
+            'password' => 'weakpass',
+            'password_confirmation' => 'weakpass',
+        ]);
+
+        $response->assertSessionHasErrors('password');
+        $this->assertFalse(Hash::check('weakpass', $pengguna->fresh()->password));
+    }
+
+    public function test_password_reset_rejects_invalid_token(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this->post('/reset-password', [
+            'token' => 'token-invalid',
+            'email' => $pengguna->email,
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.',
+        ]);
+    }
+
+    public function test_password_reset_rotates_session_version(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+        $token = Password::createToken($pengguna);
+        $versiSebelum = (int) $pengguna->session_version;
+
+        $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $pengguna->email,
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertRedirect(route('login'));
+
+        $this->assertGreaterThan($versiSebelum, (int) $pengguna->fresh()->session_version);
+    }
+
+    public function test_reset_password_email_uses_branding_and_logo(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $pengguna->notify(new AturUlangSandi('token-contoh'));
+
+        $transport = Mail::mailer('array')->getSymfonyTransport();
+
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+        $sentMessage = $transport->messages()->last();
+        $this->assertNotNull($sentMessage);
+
+        $email = $sentMessage->getOriginalMessage();
+
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertSame('Reset Password - '.config('app.name'), $email->getSubject());
+        $this->assertStringContainsString(config('app.name'), $email->getHtmlBody());
+        $this->assertStringContainsString('cid:', $email->getHtmlBody());
+        $this->assertStringContainsString('target="_self"', $email->getHtmlBody());
+        $this->assertStringNotContainsString('target="_blank"', $email->getHtmlBody());
+        $this->assertNotEmpty($email->getAttachments());
     }
 }

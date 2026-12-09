@@ -1,14 +1,20 @@
 <script setup>
-import { computed } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import AuthCard from '@/Pages/Auth/Components/AuthCard.vue';
-import { IconMail } from '@tabler/icons-vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { IconInfoCircle, IconMail } from '@tabler/icons-vue';
+import OnboardingLayout from '@/Layouts/OnboardingLayout.vue';
 
 const props = defineProps({
     status: { type: String },
 });
 
+const page = usePage();
 const form = useForm({});
+let verificationStatusInterval = null;
+let checkingVerificationStatus = false;
+let hasRedirected = false;
+
+const emailPengguna = computed(() => page.props.auth?.user?.email || 'alamat email Anda');
 
 const submit = () => {
     form.post(route('verification.send'));
@@ -17,43 +23,123 @@ const submit = () => {
 const verificationLinkSent = computed(
     () => props.status === 'verification-link-sent',
 );
+
+function stopVerificationStatusPolling() {
+    if (verificationStatusInterval === null) return;
+
+    window.clearInterval(verificationStatusInterval);
+    verificationStatusInterval = null;
+}
+
+async function checkVerificationStatus() {
+    if (checkingVerificationStatus || hasRedirected) return;
+
+    checkingVerificationStatus = true;
+
+    try {
+        const response = await fetch(route('verification.status'), {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+        });
+
+        if (!response.ok) return;
+
+        const result = await response.json();
+
+        if (!result.verified) return;
+
+        hasRedirected = true;
+        stopVerificationStatusPolling();
+        router.visit(route('dasbor'));
+    } catch {
+        // Status akan dicoba lagi pada interval berikutnya.
+    } finally {
+        checkingVerificationStatus = false;
+    }
+}
+
+function checkWhenVisible() {
+    if (!document.hidden) {
+        checkVerificationStatus();
+    }
+}
+
+onMounted(() => {
+    verificationStatusInterval = window.setInterval(checkVerificationStatus, 5000);
+    window.addEventListener('focus', checkVerificationStatus);
+    document.addEventListener('visibilitychange', checkWhenVisible);
+});
+
+onBeforeUnmount(() => {
+    stopVerificationStatusPolling();
+    window.removeEventListener('focus', checkVerificationStatus);
+    document.removeEventListener('visibilitychange', checkWhenVisible);
+});
 </script>
 
 <template>
     <Head title="Verifikasi Email" />
 
-    <AuthCard title="Hampir Selesai!" subtitle="Verifikasi email Anda untuk melanjutkan ke tahap selanjutnya.">
-        <header class="mb-8">
-            <h1 class="text-headline-md font-bold text-text-heading mb-2">Verifikasi Email</h1>
-            <p class="text-text-body text-body-md">
-                Terima kasih sudah mendaftar! Sebelum melanjutkan, verifikasi alamat email Anda dengan mengklik link yang sudah kami kirimkan.
-            </p>
-        </header>
+    <OnboardingLayout :current-step="1">
+        <div class="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 py-10 sm:px-6">
+            <div class="w-full max-w-[560px] rounded-2xl border border-outline-variant bg-surface-white p-6 shadow-standard sm:p-8">
+                <div class="text-center">
+                    <BaseIconBadge :size="64" class="mb-5">
+                        <IconMail :size="30" :stroke="1.5" aria-hidden="true" />
+                    </BaseIconBadge>
+                    <h1 class="text-[26px] font-bold leading-[1.3] text-text-heading sm:text-[28px]">
+                        Verifikasi Email Anda
+                    </h1>
+                    <p class="mt-2 text-[14px] leading-relaxed text-text-muted">
+                        Terima kasih sudah mendaftar. Verifikasi email Anda untuk melanjutkan ke tahap berikutnya.
+                    </p>
+                </div>
 
-        <div class="flex items-center gap-4 bg-surface-container-low rounded-2xl p-5 mb-6">
-            <BaseIconBadge :size="48">
-                <IconMail :size="22" stroke="1.5" />
-            </BaseIconBadge>
-            <div>
-                <p class="text-label-md font-medium text-text-heading">Cek Email Anda</p>
-                <p class="text-body-md text-text-muted">Link verifikasi sudah dikirim ke email Anda</p>
+                <div class="mt-6 flex items-start gap-4 rounded-xl bg-surface-container-low p-4">
+                    <BaseIconBadge :size="44">
+                        <IconMail :size="21" :stroke="1.5" aria-hidden="true" />
+                    </BaseIconBadge>
+                    <div class="min-w-0">
+                        <p class="text-label-md font-semibold text-text-heading">Cek Email Anda</p>
+                        <p class="mt-1 break-words text-[14px] leading-relaxed text-text-muted">
+                            Tautan verifikasi telah dikirim ke <strong class="font-semibold text-text-body">{{ emailPengguna }}</strong>.
+                        </p>
+                    </div>
+                </div>
+
+                <div
+                    v-if="verificationLinkSent"
+                    class="mt-4 rounded-xl bg-success-container px-4 py-3 text-[14px] leading-relaxed text-on-success-container"
+                >
+                    Tautan verifikasi baru telah dikirim ke email Anda.
+                </div>
+
+                <div class="mt-4 flex items-start gap-3 rounded-xl border border-info/25 bg-info-container px-4 py-3">
+                    <IconInfoCircle :size="18" :stroke="1.75" class="mt-0.5 shrink-0 text-info" aria-hidden="true" />
+                    <p class="text-[13px] leading-relaxed text-on-info-container">
+                        Tidak menemukan email? Periksa folder spam atau promosi. Tautan verifikasi berlaku selama 24 jam.
+                    </p>
+                </div>
+
+                <p class="mt-4 text-center text-[13px] leading-relaxed text-text-muted">
+                    Halaman ini otomatis beralih setelah email terverifikasi.
+                </p>
+
+                <form class="mt-6" @submit.prevent="submit">
+                    <BaseButton
+                        type="submit"
+                        size="lg"
+                        shape="pill"
+                        :disabled="form.processing"
+                        class="w-full"
+                    >
+                        {{ form.processing ? 'Mengirim...' : 'Kirim Ulang Email Verifikasi' }}
+                    </BaseButton>
+                </form>
             </div>
         </div>
-
-        <div v-if="verificationLinkSent"
-             class="bg-success-container text-on-success-container text-body-md rounded-2xl px-5 py-4 mb-6">
-            Link verifikasi baru telah dikirim ke email Anda.
-        </div>
-
-        <form @submit.prevent="submit" class="space-y-4">
-            <BaseButton type="submit" :disabled="form.processing" size="xl" class="w-full shadow-lg shadow-primary-container/10">
-                {{ form.processing ? 'Mengirim...' : 'Kirim Ulang Email Verifikasi' }}
-            </BaseButton>
-
-            <Link :href="route('logout')" method="post" as="button"
-                  class="w-full text-center text-text-body text-label-md font-semibold hover:text-primary transition-colors py-2">
-                Log Out
-            </Link>
-        </form>
-    </AuthCard>
+    </OnboardingLayout>
 </template>

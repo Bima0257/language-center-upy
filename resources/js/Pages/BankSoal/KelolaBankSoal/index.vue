@@ -25,6 +25,7 @@ const canCreateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.simpan'))
 const canUpdateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.perbarui'));
 const canDeleteBank = computed(() => punyaIzin('pustaka-soal.bank-soal.hapus'));
 const canManageSoal = computed(() => punyaIzin('pustaka-soal.daftar'));
+const canManagePartSoal = computed(() => punyaIzin('admin.data-induk.part-soal.daftar'));
 
 const form = useForm({
     program_tes_id: '',
@@ -147,6 +148,15 @@ function kelolaSoal(bank) {
     });
 }
 
+function kelolaPartSoal(bank) {
+    if (!canManagePartSoal.value) return;
+
+    router.visit(route('admin.data-induk.part-soal.daftar', {
+        bank_id: bank.id,
+        program_tes_id: bank.program_tes_id,
+    }));
+}
+
 function closeDetail() {
     showDetailModal.value = false;
 }
@@ -236,9 +246,11 @@ async function destroy(bank) {
                 :can-update="canUpdateBank"
                 :can-delete="canDeleteBank"
                 :can-manage-soal="canManageSoal"
+                :can-manage-part-soal="canManagePartSoal"
                 @create="openCreate"
                 @detail="openDetail"
                 @kelola-soal="kelolaSoal"
+                @part-soal="kelolaPartSoal"
                 @edit="startEdit"
                 @delete="destroy"
             />

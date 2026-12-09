@@ -18,6 +18,7 @@ class TentangTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        TentangKami::query()->delete();
         Storage::fake('public');
     }
 

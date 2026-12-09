@@ -4,6 +4,9 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <link rel="preload" as="image" href="/assets/image/brand/logo-upy.png">
+        <link rel="icon" type="image/png" href="/assets/image/brand/logo-upy.png">
+        <link rel="apple-touch-icon" href="/assets/image/brand/logo-upy.png">
 
         @php
             $usesTurnstile = in_array($page['component'], ['Auth/Login/index', 'Auth/Register/index'])
@@ -23,7 +26,7 @@
             })();
         </script>
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <title inertia>{{ config('app.name', 'UPY Language Test') }}</title>
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

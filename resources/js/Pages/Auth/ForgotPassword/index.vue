@@ -1,6 +1,10 @@
 <script setup>
-import AuthCard from '@/Pages/Auth/Components/AuthCard.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { IconMail } from '@tabler/icons-vue';
+import { onBeforeUnmount, onMounted } from 'vue';
+import { toast } from 'vue-sonner';
+import TataLetakAuth from '@/Layouts/TataLetakAuth.vue';
+import { listenForPasswordResetCompleted } from '@/Composables/useResetPasswordSync';
 
 defineProps({
     status: String,
@@ -10,54 +14,79 @@ const form = useForm({
     email: '',
 });
 
+let stopListening = null;
+let sudahDialihkan = false;
+
 const submit = () => {
     form.post(route('password.email'));
 };
+
+onMounted(() => {
+    stopListening = listenForPasswordResetCompleted(() => {
+        if (sudahDialihkan) return;
+
+        sudahDialihkan = true;
+        toast.success('Password berhasil direset. Silakan login.');
+        router.visit(route('login'));
+    });
+});
+
+onBeforeUnmount(() => {
+    stopListening?.();
+});
 </script>
 
 <template>
-    <AuthCard
-        title="Lupa password?"
-        subtitle="Jangan khawatir, kami akan bantu mengamankan akun Anda."
-    >
-        <Head title="Lupa Password" />
+    <Head title="Lupa Password" />
 
-        <header class="mb-8">
-            <h1 class="text-text-heading text-headline-md font-bold mb-2">Lupa Password</h1>
-            <p class="text-text-body text-body-md">Masukkan email Anda dan kami akan kirimkan tautan reset password.</p>
-        </header>
-
-        <div
-            v-if="status"
-            class="mb-6 rounded-2xl bg-success-container px-5 py-4 text-body-md text-on-success-container"
-        >
-            {{ status }}
-        </div>
-
-        <form @submit.prevent="submit" class="space-y-5">
-            <div class="space-y-2">
-                <BaseFieldLabel for="email" value="Email" />
-
-                <BaseInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autofocus
-                    autocomplete="username"
-                />
-
-                <BaseInputError class="mt-2" :message="form.errors.email" />
+    <TataLetakAuth>
+        <div class="rounded-2xl border border-outline-variant bg-surface-white p-6 shadow-standard sm:p-8">
+            <div class="text-center">
+                <BaseIconBadge :size="64" class="mb-5">
+                    <IconMail :size="30" :stroke="1.5" aria-hidden="true" />
+                </BaseIconBadge>
+                <h1 class="text-[26px] font-bold leading-[1.3] text-text-heading sm:text-[28px]">
+                    Lupa Password
+                </h1>
+                <p class="mt-2 text-[14px] leading-relaxed text-text-muted">
+                    Masukkan email Anda dan kami akan mengirimkan tautan untuk mengatur ulang password.
+                </p>
             </div>
 
-            <div class="flex items-center justify-end">
+            <div
+                v-if="status"
+                class="mt-4 rounded-xl bg-success-container px-4 py-3 text-[14px] leading-relaxed text-on-success-container"
+            >
+                {{ status }}
+            </div>
+
+            <form class="mt-6 space-y-5" @submit.prevent="submit">
+                <div class="space-y-2">
+                    <BaseFieldLabel for="email" value="Email" />
+                    <BaseInput
+                        id="email"
+                        v-model="form.email"
+                        type="email"
+                        :leading-icon="IconMail"
+                        required
+                        autofocus
+                        autocomplete="username"
+                        placeholder="nama@email.com"
+                        :aria-invalid="Boolean(form.errors.email)"
+                    />
+                    <BaseInputError :message="form.errors.email" />
+                </div>
+
                 <BaseButton
+                    type="submit"
+                    size="lg"
+                    shape="pill"
                     :disabled="form.processing"
+                    class="w-full"
                 >
-                    Kirim Tautan Reset Password
+                    {{ form.processing ? 'Mengirim...' : 'Kirim Tautan Reset Password' }}
                 </BaseButton>
-            </div>
-        </form>
-    </AuthCard>
+            </form>
+        </div>
+    </TataLetakAuth>
 </template>

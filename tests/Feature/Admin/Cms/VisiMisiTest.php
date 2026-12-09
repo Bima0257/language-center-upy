@@ -16,6 +16,7 @@ class VisiMisiTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        VisiMisi::query()->delete();
     }
 
     private function masukSebagai(string $peran): Pengguna

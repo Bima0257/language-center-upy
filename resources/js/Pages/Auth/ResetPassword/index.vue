@@ -1,12 +1,13 @@
 <script setup>
-import AuthCard from '@/Pages/Auth/Components/AuthCard.vue';
-import PasswordStrengthCheck from '@/Components/Shared/PasswordStrengthCheck.vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { IconLock, IconMail } from '@tabler/icons-vue';
+import TataLetakAuth from '@/Layouts/TataLetakAuth.vue';
+import PasswordStrengthCheck from '@/Components/Shared/PasswordStrengthCheck.vue';
 
 const props = defineProps({
     email: {
         type: String,
-        required: true,
+        default: '',
     },
     token: {
         type: String,
@@ -29,78 +30,82 @@ const submit = () => {
 </script>
 
 <template>
-    <AuthCard
-        title="Buat password baru."
-        subtitle="Pilih password yang kuat dan mudah diingat untuk akun Anda."
-    >
-        <Head title="Reset Password" />
+    <Head title="Reset Password" />
 
-        <header class="mb-8">
-            <h1 class="text-text-heading text-headline-md font-bold mb-2">Reset Password</h1>
-            <p class="text-text-body text-body-md">Masukkan password baru untuk akun Anda.</p>
-        </header>
-
-        <form @submit.prevent="submit" class="space-y-5">
-            <div class="space-y-2">
-                <BaseFieldLabel for="email" value="Email" />
-
-                <BaseInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autofocus
-                    autocomplete="username"
-                />
-
-                <BaseInputError class="mt-2" :message="form.errors.email" />
-            </div>
-
-            <div class="space-y-2">
-                <BaseFieldLabel for="password" value="Password Baru" />
-
-                <BaseInput
-                    id="password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="new-password"
-                />
-
-                <PasswordStrengthCheck :password="form.password" />
-                <BaseInputError class="mt-2" :message="form.errors.password" />
-            </div>
-
-            <div class="space-y-2">
-                <BaseFieldLabel
-                    for="password_confirmation"
-                    value="Konfirmasi Password"
-                />
-
-                <BaseInput
-                    id="password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password_confirmation"
-                    required
-                    autocomplete="new-password"
-                />
-
-                <BaseInputError
-                    class="mt-2"
-                    :message="form.errors.password_confirmation"
-                />
-            </div>
-
-            <div class="flex items-center justify-end">
-                <BaseButton
-                    :disabled="form.processing"
-                >
+    <TataLetakAuth>
+        <div class="rounded-2xl border border-outline-variant bg-surface-white p-6 shadow-standard sm:p-8">
+            <div class="text-center">
+                <BaseIconBadge :size="64" class="mb-5">
+                    <IconLock :size="30" :stroke="1.5" aria-hidden="true" />
+                </BaseIconBadge>
+                <h1 class="text-[26px] font-bold leading-[1.3] text-text-heading sm:text-[28px]">
                     Reset Password
-                </BaseButton>
+                </h1>
+                <p class="mt-2 text-[14px] leading-relaxed text-text-muted">
+                    Masukkan password baru untuk akun Anda.
+                </p>
             </div>
-        </form>
-    </AuthCard>
+
+            <form class="mt-6 space-y-5" @submit.prevent="submit">
+                <div class="space-y-2">
+                    <BaseFieldLabel for="email" value="Email" />
+                    <BaseInput
+                        id="email"
+                        v-model="form.email"
+                        type="email"
+                        :leading-icon="IconMail"
+                        required
+                        autocomplete="username"
+                        placeholder="nama@email.com"
+                        :aria-invalid="Boolean(form.errors.email)"
+                    />
+                    <BaseInputError :message="form.errors.email" />
+                </div>
+
+                <div class="space-y-2">
+                    <BaseFieldLabel for="password" value="Password Baru" />
+                    <BaseInput
+                        id="password"
+                        v-model="form.password"
+                        type="password"
+                        :leading-icon="IconLock"
+                        password-toggle
+                        required
+                        autofocus
+                        autocomplete="new-password"
+                        placeholder="Min. 8 karakter, huruf besar & kecil, angka, simbol"
+                        :aria-invalid="Boolean(form.errors.password)"
+                    />
+                    <PasswordStrengthCheck :password="form.password" />
+                    <BaseInputError :message="form.errors.password" />
+                </div>
+
+                <div class="space-y-2">
+                    <BaseFieldLabel for="password_confirmation" value="Konfirmasi Password" />
+                    <BaseInput
+                        id="password_confirmation"
+                        v-model="form.password_confirmation"
+                        type="password"
+                        :leading-icon="IconLock"
+                        password-toggle
+                        required
+                        autocomplete="new-password"
+                        placeholder="Ulangi password"
+                        :aria-invalid="Boolean(form.errors.password_confirmation)"
+                    />
+                    <BaseInputError :message="form.errors.password_confirmation" />
+                </div>
+
+                <BaseButton
+                    type="submit"
+                    size="lg"
+                    shape="pill"
+                    :disabled="form.processing"
+                    class="w-full"
+                >
+                    {{ form.processing ? 'Menyimpan...' : 'Reset Password' }}
+                </BaseButton>
+            </form>
+        </div>
+    </TataLetakAuth>
 </template>

@@ -1,8 +1,9 @@
 <script setup>
 import { Link } from "@inertiajs/vue3";
-import { IconMenu2, IconSearch, IconMail, IconBell, IconSun, IconMoon, IconSettings, IconLogout } from "@tabler/icons-vue";
+import { IconMenu2, IconSearch, IconMail, IconSun, IconMoon, IconSettings, IconLogout } from "@tabler/icons-vue";
 import { ref, onMounted, onUnmounted } from "vue";
 import { useTheme } from "@/Composables/useTheme";
+import NotificationMenu from "@/Layouts/Dasbor/Components/NotificationMenu.vue";
 
 defineEmits(["toggle-sidebar"]);
 
@@ -72,14 +73,7 @@ onUnmounted(() => {
                 >
                     <IconMail :size="22" stroke="1.5" />
                 </button>
-                <button
-                    class="w-10 h-10 flex items-center justify-center text-text-body hover:bg-surface-container-low dark:hover:bg-surface-container rounded-full transition-colors relative font-semibold"
-                >
-                    <IconBell :size="22" stroke="1.5" />
-                    <span
-                        class="absolute top-2.5 right-2.5 w-2 h-2 bg-error-red rounded-full border-2 border-surface-white dark:border-surface-container-lowest"
-                    ></span>
-                </button>
+                <NotificationMenu />
                 <button @click="toggleTheme"
                         class="w-10 h-10 flex items-center justify-center text-text-body hover:bg-surface-container-low dark:hover:bg-surface-container rounded-full transition-colors font-semibold"
                         :title="isDark ? 'Mode Terang' : 'Mode Gelap'">

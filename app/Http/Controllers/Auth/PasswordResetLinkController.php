@@ -48,11 +48,19 @@ class PasswordResetLinkController extends Controller
         );
 
         if (in_array($status, [Password::RESET_LINK_SENT, Password::INVALID_USER], true)) {
-            return back()->with('status', __(Password::RESET_LINK_SENT));
+            return back()->with('status', 'Tautan reset password telah dikirim ke email Anda.');
         }
 
         throw ValidationException::withMessages([
-            'email' => [trans($status)],
+            'email' => [$this->pesanStatusReset($status)],
         ]);
+    }
+
+    private function pesanStatusReset(string $status): string
+    {
+        return match ($status) {
+            Password::RESET_THROTTLED => 'Tunggu sebentar sebelum meminta tautan reset password lagi.',
+            default => 'Gagal mengirim tautan reset password. Silakan coba lagi.',
+        };
     }
 }

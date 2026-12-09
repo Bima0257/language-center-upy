@@ -28,6 +28,13 @@ interface PendaftaranUjianRepositoryInterface
      */
     public function jadwalMendatangUntukPengguna(string $penggunaId, int $batas = 3): Collection;
 
+    /**
+     * Pendaftaran disetujui untuk slot ujian pada tanggal tertentu.
+     *
+     * @return Collection<int, PendaftaranUjian>
+     */
+    public function pendaftaranUntukPengingat(string $tanggal): Collection;
+
     public function temukanUntukSlotDanPengguna(string $slotUjianId, string $penggunaId): ?PendaftaranUjian;
 
     public function temukanDenganBuktiPembayaran(string $path): ?PendaftaranUjian;

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Pengguna;
+use App\Services\LayananTujuanSetelahAutentikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +15,10 @@ use Inertia\Response;
 
 class AuthenticatedSessionController extends Controller
 {
+    public function __construct(
+        private LayananTujuanSetelahAutentikasi $tujuanSetelahAutentikasi,
+    ) {}
+
     /**
      * Display the login view.
      */
@@ -24,6 +30,7 @@ class AuthenticatedSessionController extends Controller
                 && filled(config('services.google.client_secret'))
                 && filled(config('services.google.redirect')),
             'status' => session('status'),
+            'resetPasswordCompleted' => (bool) session('reset_password_completed'),
         ]);
     }
 
@@ -36,6 +43,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        /** @var Pengguna $pengguna */
         $pengguna = $request->user();
         $remember = $request->boolean('remember');
 
@@ -55,7 +63,7 @@ class AuthenticatedSessionController extends Controller
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
-        return redirect()->intended(route('dasbor', absolute: false));
+        return $this->tujuanSetelahAutentikasi->redirect($request, $pengguna);
     }
 
     /**

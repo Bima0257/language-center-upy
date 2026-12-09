@@ -1,15 +1,15 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "github": {
-      "type": "local",
-      "command": ["npx", "-y", "@anthropic/github-mcp"],
-      "enabled": true,
-      "env": {
-        "GITHUB_TOKEN": "{env:GITHUB_TOKEN}"
-      }
-    },
     "servers": {
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GITHUB_TOKEN}"
+        }
+      },
       "google-sheets": {
         "type": "local",
         "command": [
@@ -21,6 +21,20 @@
         "environment": {
           "CREDENTIALS_PATH": "/home/leon/.config/google-sheets/client_secret_662369285413-8iuelm1iqhdm7rbhopon8nt3t2g217oi.apps.googleusercontent.com.json",
           "TOKEN_PATH": "/home/leon/.config/google-sheets/token.json"
+        },
+        "protocol": "legacy"
+      },
+      "google-forms": {
+        "type": "local",
+        "command": [
+          "/home/leon/.config/google-forms-mcp/.venv/bin/python",
+          "/home/leon/.config/google-forms-mcp/server.py"
+        ],
+        "environment": {
+          "TOKEN_PATH": "/home/leon/.config/google-sheets/token-forms.json"
+        },
+        "timeout": {
+          "startup": 45000
         },
         "protocol": "legacy"
       }

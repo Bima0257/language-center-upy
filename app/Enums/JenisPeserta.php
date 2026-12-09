@@ -22,7 +22,7 @@ enum JenisPeserta: string
         return match ($this) {
             self::MAHASISWA => 'NIM',
             self::DOSEN => 'NIDN/NIP',
-            self::UMUM => 'NIK',
+            self::UMUM => 'Nomor Identitas',
         };
     }
 

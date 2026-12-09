@@ -42,10 +42,6 @@ const props = defineProps({
         type: Boolean,
         default: true,
     },
-    scrollable: {
-        type: Boolean,
-        default: false,
-    },
     ariaLabel: {
         type: String,
         default: null,
@@ -262,9 +258,7 @@ const modalWidthClass = computed(() => [
                     class="modal-scroll-container relative z-10 mb-0 flex max-h-[calc(100dvh-3rem)] min-h-0 flex-col overflow-hidden overscroll-contain rounded-2xl bg-surface-white shadow-soft transition-all transform dark:bg-surface-container sm:mx-auto"
                     :class="[
                         modalWidthClass,
-                        scrollable
-                            ? 'h-[calc(100dvh-3rem)]'
-                            : 'h-fit',
+                        'h-fit',
                         isClosing ? 'pointer-events-none' : '',
                     ]"
                     :inert="isClosing"

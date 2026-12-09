@@ -6,6 +6,7 @@ use App\Models\Pengguna;
 use App\Modules\Identity\Contracts\IdentityContract;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceRoutePermission
@@ -19,6 +20,10 @@ class EnforceRoutePermission
         $pengguna = $request->user();
 
         if (! $pengguna instanceof Pengguna) {
+            Log::warning('Akses route ditolak: pengguna tidak valid.', [
+                'route' => $request->route()?->getName(),
+            ]);
+
             abort(403);
         }
 
@@ -28,8 +33,23 @@ class EnforceRoutePermission
 
         $routeName = $request->route()?->getName();
 
-        abort_if(blank($routeName), 403);
-        abort_unless($this->identity->userHasPermission($pengguna, $routeName), 403);
+        if (blank($routeName)) {
+            Log::warning('Akses route ditolak: route tidak memiliki nama.', [
+                'pengguna_id' => $pengguna->id,
+            ]);
+
+            abort(403);
+        }
+
+        if (! $this->identity->userHasPermission($pengguna, $routeName)) {
+            Log::warning('Akses route ditolak: permission tidak dimiliki.', [
+                'pengguna_id' => $pengguna->id,
+                'route' => $routeName,
+                'roles' => $pengguna->getRoleNames()->values()->all(),
+            ]);
+
+            abort(403);
+        }
 
         return $next($request);
     }

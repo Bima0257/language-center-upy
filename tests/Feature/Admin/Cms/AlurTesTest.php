@@ -16,6 +16,7 @@ class AlurTesTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        LangkahAlurTes::query()->delete();
     }
 
     private function masukSebagai(string $peran): Pengguna

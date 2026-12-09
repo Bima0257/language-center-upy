@@ -4,8 +4,11 @@ namespace App\Modules\PelaksanaanUjian\Actions;
 
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\StatusSesi;
+use App\Enums\TipeNotifikasi;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Actions\TerbitkanSertifikat;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\DTOs\HasilPenyerahan;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
@@ -26,6 +29,7 @@ class SerahkanUjian
         private HasilPenilaianRepositoryInterface $hasilPenilaianRepo,
         private LayananAturanPenilaian $layananAturan,
         private TerbitkanSertifikat $terbitkanSertifikat,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     public function execute(
@@ -114,6 +118,15 @@ class SerahkanUjian
                 'tingkat_cefr' => $hasil->tingkatCefr,
             ])
             ->log('exam_submitted');
+
+        $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+            penggunaIds: [$sesi->pengguna_id],
+            tipe: TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
+            judul: 'Hasil ujian tersedia',
+            pesan: 'Ujian Anda telah selesai. Hasil dan skor dapat dilihat sekarang.',
+            url: route('ujian.hasil', $sesiId),
+            data: ['sesi_ujian_id' => $sesiId],
+        ));
 
         return new HasilPenyerahan(
             sesiId: $sesiId,

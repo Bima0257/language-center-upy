@@ -4,10 +4,13 @@ namespace App\Modules\Pengawasan\Actions;
 
 use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSesi;
+use App\Enums\TipeNotifikasi;
 use App\Models\PendaftaranUjian;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Actions\CabutSertifikat;
 use App\Modules\DataInduk\Actions\TerbitkanSertifikat;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
 use App\Modules\Pengawasan\DTOs\DataKeputusanTinjauan;
@@ -22,6 +25,7 @@ class TinjauSesi
         private PendaftaranUjianRepositoryInterface $pendaftaranRepo,
         private TerbitkanSertifikat $terbitkanSertifikat,
         private CabutSertifikat $cabutSertifikat,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     public function execute(string $sesiId, DataKeputusanTinjauan $keputusan, bool $koreksi = false): void
@@ -77,6 +81,28 @@ class TinjauSesi
                     'peninjau_id' => $keputusan->peninjauId,
                 ])
                 ->log('review:'.$keputusan->status);
+
+            $labelKeputusan = match ($keputusan->status) {
+                'sah' => 'Sah',
+                'ujian_ulang' => 'Ujian ulang',
+                'dibatalkan' => 'Dibatalkan',
+                default => $keputusan->status,
+            };
+
+            $pesan = "Keputusan tinjauan ujian Anda: {$labelKeputusan}.";
+
+            if (filled($keputusan->catatan)) {
+                $pesan .= ' Catatan: '.strip_tags((string) $keputusan->catatan);
+            }
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$sesi->pengguna_id],
+                tipe: TipeNotifikasi::TINJAUAN_UJIAN_DIPERBARUI,
+                judul: 'Tinjauan ujian diperbarui',
+                pesan: $pesan,
+                url: route('ujian.riwayat'),
+                data: ['sesi_ujian_id' => $sesi->id],
+            ));
         });
     }
 

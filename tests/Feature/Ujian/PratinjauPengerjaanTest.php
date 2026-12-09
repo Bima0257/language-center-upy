@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Ujian;
 
+use App\Enums\StatusSesi;
 use App\Models\BankSoal;
 use App\Models\PartUjian;
 use App\Models\Pengguna;
+use App\Models\SesiUjian;
 use App\Models\Soal;
 use App\Models\SoalPartUjian;
 use App\Models\Ujian;
@@ -58,6 +60,24 @@ class PratinjauPengerjaanTest extends TestCase
                 ->component('Ujian/PratinjauPengerjaan/index')
                 ->has('blocks', 5)
                 ->where('blocks.3.soal.1.materiSoal', null));
+    }
+
+    public function test_mahasiswa_tidak_melihat_sesi_ujian_peserta_lain(): void
+    {
+        $this->masukSebagaiMahasiswa();
+
+        $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+
+        $this->assertTrue(
+            SesiUjian::query()
+                ->where('pengguna_id', $pesertaLain->id)
+                ->where('status', StatusSesi::IN_PROGRESS)
+                ->exists(),
+        );
+
+        $page = $this->get('/preview/exam-take?soal=10')->assertOk()->inertiaPage();
+
+        $this->assertSame(0, $page['props']['sesiUjian']['id']);
     }
 
     public function test_admin_mendapatkan_preview_dari_bank_soal_dengan_kunci_jawaban(): void

@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Repositories;
 use App\Models\Pengguna;
 use App\Modules\Identity\Repositories\Contracts\AktivitasRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Spatie\Activitylog\Models\Activity;
 
@@ -32,8 +33,11 @@ class AktivitasRepository implements AktivitasRepositoryInterface
         $aktivitas = Activity::query()
             ->selectRaw('causer_id, COUNT(*) as logs_count, MAX(created_at) as last_activity_at')
             ->where('causer_type', (new Pengguna)->getMorphClass())
-            ->whereNotNull('causer_id')
-            ->groupBy('causer_id');
+            ->whereNotNull('causer_id');
+
+        $this->kecualikanCauserSuperadmin($aktivitas);
+
+        $aktivitas->groupBy('causer_id');
 
         return Pengguna::query()
             ->joinSub(
@@ -67,8 +71,12 @@ class AktivitasRepository implements AktivitasRepositoryInterface
         $sort = $this->logSortColumn($filters['sort'] ?? null);
         $direction = $this->direction($filters['dir'] ?? 'desc');
 
-        return Activity::query()
-            ->select(['id', 'description', 'event', 'causer_id', 'created_at'])
+        $query = Activity::query()
+            ->select(['id', 'description', 'event', 'causer_id', 'created_at']);
+
+        $this->kecualikanCauserSuperadmin($query);
+
+        return $query
             ->when(
                 filled($filters['causer_id'] ?? null),
                 fn ($query) => $query
@@ -106,6 +114,20 @@ class AktivitasRepository implements AktivitasRepositoryInterface
     public function temukanPengguna(string $id): ?Pengguna
     {
         return Pengguna::query()->find($id);
+    }
+
+    private function kecualikanCauserSuperadmin(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            $query->whereNull('causer_id')
+                ->orWhereNotIn('causer_id', function ($subquery): void {
+                    $subquery->select('model_has_roles.model_id')
+                        ->from('model_has_roles')
+                        ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                        ->where('roles.name', 'superadmin')
+                        ->where('model_has_roles.model_type', (new Pengguna)->getMorphClass());
+                });
+        });
     }
 
     private function userSortColumn(?string $sort): string

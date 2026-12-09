@@ -16,6 +16,7 @@ class KeunggulanTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        KeunggulanPlatform::query()->delete();
     }
 
     private function masukSebagai(string $peran): Pengguna

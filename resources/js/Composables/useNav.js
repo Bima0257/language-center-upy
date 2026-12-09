@@ -1,6 +1,5 @@
 import {
     IconChartPie,
-    IconBooks,
     IconClipboardCheck,
     IconCircleCheck,
     IconFileDescription,
@@ -94,7 +93,7 @@ export function getNav(roles, permissions = []) {
                 ],
             },
             {
-                label: "Konfigurasi Ujian",
+                label: "Konfigurasi & Materi",
                 icon: IconSettings,
                 children: [
                     {
@@ -102,12 +101,14 @@ export function getNav(roles, permissions = []) {
                         icon: IconCategory,
                         route: "admin.data-induk.program-tes.daftar",
                         permission: "admin.data-induk.program-tes.daftar",
+                        matchPrefixes: ["admin.data-induk.section"],
                     },
                     {
-                        label: "Section",
-                        icon: IconListDetails,
-                        route: "admin.data-induk.section.daftar",
-                        permission: "admin.data-induk.section.daftar",
+                        label: "Bank Soal",
+                        icon: IconFolders,
+                        route: "pustaka-soal.bank-soal.daftar",
+                        permission: "pustaka-soal.bank-soal.daftar",
+                        matchPrefixes: ["admin.data-induk.part-soal", "pustaka-soal.daftar"],
                     },
                     {
                         label: "Aturan Penilaian",
@@ -120,24 +121,6 @@ export function getNav(roles, permissions = []) {
                         icon: IconListDetails,
                         route: "admin.data-induk.interpretasi-skor.daftar",
                         permission: "admin.data-induk.interpretasi-skor.daftar",
-                    },
-                ],
-            },
-            {
-                label: "Materi & Soal",
-                icon: IconBooks,
-                children: [
-                    {
-                        label: "Part Soal",
-                        icon: IconListDetails,
-                        route: "admin.data-induk.part-soal.daftar",
-                        permission: "admin.data-induk.part-soal.daftar",
-                    },
-                    {
-                        label: "Bank Soal",
-                        icon: IconFolders,
-                        route: "pustaka-soal.bank-soal.daftar",
-                        permission: "pustaka-soal.bank-soal.daftar",
                     },
                 ],
             },

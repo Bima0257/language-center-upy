@@ -1,17 +1,25 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { IconLock, IconMail } from '@tabler/icons-vue';
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import AuthInputField from '@/Pages/Auth/Components/AuthInputField.vue';
 import AuthPageIntro from '@/Pages/Auth/Components/AuthPageIntro.vue';
 import AuthShell from '@/Pages/Auth/Components/AuthShell.vue';
 import AuthTurnstile from '@/Pages/Auth/Components/AuthTurnstile.vue';
 import GoogleAuthButton from '@/Pages/Auth/Components/GoogleAuthButton.vue';
+import { broadcastPasswordResetCompleted } from '@/Composables/useResetPasswordSync';
 
-defineProps({
+const props = defineProps({
     canResetPassword: Boolean,
     canUseGoogle: Boolean,
     status: String,
+    resetPasswordCompleted: Boolean,
+});
+
+onMounted(() => {
+    if (props.resetPasswordCompleted) {
+        broadcastPasswordResetCompleted();
+    }
 });
 
 const form = useForm({

@@ -42,7 +42,7 @@ Route::post('/kontak', [KontakPublikController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('kontak.kirim');
 
-Route::middleware('auth')->prefix('onboarding')->name('onboarding.')->group(function () {
+Route::middleware(['auth', 'verified', 'role:peserta'])->prefix('onboarding')->name('onboarding.')->group(function () {
     Route::get('/verify-identity', [OrientasiController::class, 'verifikasiIdentitas'])->name('verify-identity');
     Route::post('/upload-identity', [OrientasiController::class, 'unggahIdentitas'])->name('upload-identity');
 });

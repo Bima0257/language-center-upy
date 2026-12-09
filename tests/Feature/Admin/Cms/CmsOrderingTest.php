@@ -17,6 +17,7 @@ class CmsOrderingTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        SlideHero::query()->delete();
     }
 
     public function test_counter_urutan_menghasilkan_nilai_monoton(): void

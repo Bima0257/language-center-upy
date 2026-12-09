@@ -18,6 +18,7 @@ class HeroCarouselTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        SlideHero::query()->delete();
         Storage::fake('public');
     }
 

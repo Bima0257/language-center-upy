@@ -20,8 +20,7 @@ const show = ref(false);
 
     <BaseModal
         :show="show"
-        max-width="2xl"
-        scrollable
+        max-width="3xl"
         aria-labelledby="user-guide-title"
         @close="show = false"
     >

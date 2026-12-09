@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\JenisPeserta;
 use App\Models\Pengguna;
 use App\Models\ProgramStudi;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -51,7 +52,9 @@ class ProfileUpdateRequest extends FormRequest
             'nomor_identitas' => [
                 $wajibIdentitas ? 'required' : 'nullable',
                 'string',
-                'max:30',
+                in_array($jenisPeserta, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true)
+                    ? 'digits_between:1,30'
+                    : 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
             ],
             'institusi' => [

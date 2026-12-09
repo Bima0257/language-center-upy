@@ -7,6 +7,7 @@ use App\Models\ProfilPeserta;
 use App\Models\Role;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 class PenggunaRepository implements PenggunaRepositoryInterface
@@ -78,6 +79,18 @@ class PenggunaRepository implements PenggunaRepositoryInterface
             ->orderBy('name')
             ->pluck('name')
             ->all();
+    }
+
+    public function penggunaDenganPermission(string $permission): Collection
+    {
+        return Pengguna::query()
+            ->where('aktif', true)
+            ->where(function ($query) use ($permission): void {
+                $query->whereHas('roles', fn ($roleQuery) => $roleQuery->where('name', 'superadmin'))
+                    ->orWhereHas('permissions', fn ($permissionQuery) => $permissionQuery->where('name', $permission))
+                    ->orWhereHas('roles.permissions', fn ($permissionQuery) => $permissionQuery->where('name', $permission));
+            })
+            ->get();
     }
 
     public function count(): int

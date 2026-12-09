@@ -22,6 +22,11 @@ class CmsActivityLogTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Activity::query()->delete();
+        Faq::query()->delete();
+        SlideHero::query()->delete();
+        TentangKami::query()->delete();
+        VisiMisi::query()->delete();
     }
 
     private function masukSebagaiAdmin(): Pengguna

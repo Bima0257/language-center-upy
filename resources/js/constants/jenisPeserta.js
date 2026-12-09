@@ -13,7 +13,7 @@ export const jenisPesertaLabel = {
 export const jenisPesertaIdentitasLabel = {
     mahasiswa: 'NIM',
     dosen: 'NIDN/NIP',
-    umum: 'NIK',
+    umum: 'Nomor Identitas',
 };
 
 export const jenisPesertaVariant = {

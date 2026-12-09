@@ -15,3 +15,7 @@ Schedule::command('pendaftaran:tandai-kedaluwarsa')
 Schedule::command('ujian:selesaikan-kedaluwarsa')
     ->everyMinute()
     ->withoutOverlapping();
+
+Schedule::command('ujian:kirim-pengingat')
+    ->dailyAt('08:00')
+    ->withoutOverlapping();

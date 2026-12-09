@@ -4,6 +4,7 @@ namespace App\Modules\PendaftaranUjian\Services;
 
 use App\Enums\ModeUjian;
 use App\Enums\StatusPendaftaranUjian;
+use App\Enums\TipeNotifikasi;
 use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
@@ -12,6 +13,8 @@ use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\FakultasRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
@@ -41,6 +44,7 @@ class LayananPendaftaranUjian
         private PenjadwalanRepositoryInterface $penjadwalanRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
         private ImageCompressionService $imageCompression,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     /**
@@ -673,6 +677,22 @@ class LayananPendaftaranUjian
                 ? 'Pendaftaran ujian diajukan'
                 : 'Pendaftaran ujian diajukan ulang');
 
+        $adminIds = $this->penggunaRepo
+            ->penggunaDenganPermission('admin.pendaftaran-ujian.approval')
+            ->pluck('id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->all();
+
+        $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+            penggunaIds: $adminIds,
+            tipe: TipeNotifikasi::PENDAFTARAN_DIAJUKAN,
+            judul: 'Pendaftaran ujian baru',
+            pesan: "{$pengguna->name} mengajukan pendaftaran untuk ujian "
+                .$slotUjian->periodeUjian->ujian->judul.'.',
+            url: route('admin.pendaftaran-ujian.approval'),
+            data: ['pendaftaran_id' => $pendaftaran->id],
+        ));
+
         return $pendaftaran;
     }
 
@@ -775,6 +795,15 @@ class LayananPendaftaranUjian
                     'status' => StatusPendaftaranUjian::APPROVED->value,
                 ])
                 ->log('Pendaftaran ujian disetujui');
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$pendaftaran->pengguna_id],
+                tipe: TipeNotifikasi::PENDAFTARAN_DISETUJUI,
+                judul: 'Pendaftaran ujian disetujui',
+                pesan: "Pendaftaran Anda untuk ujian {$ujian->judul} telah disetujui.",
+                url: route('ujian.resmi'),
+                data: ['pendaftaran_id' => $pendaftaran->id],
+            ));
         });
     }
 
@@ -787,11 +816,13 @@ class LayananPendaftaranUjian
                 throw new \RuntimeException('Hanya pendaftaran yang menunggu yang dapat ditolak.');
             }
 
+            $catatanBersih = $this->bersihkanCatatan($catatan);
+
             $this->pendaftaranRepo->perbarui($pendaftaran, [
                 'status' => StatusPendaftaranUjian::REJECTED,
                 'diproses_oleh_id' => $adminId,
                 'diproses_pada' => now(),
-                'catatan_admin' => $this->bersihkanCatatan($catatan),
+                'catatan_admin' => $catatanBersih,
             ]);
 
             activity()
@@ -802,6 +833,21 @@ class LayananPendaftaranUjian
                     'status' => StatusPendaftaranUjian::REJECTED->value,
                 ])
                 ->log('Pendaftaran ujian ditolak');
+
+            $pesan = 'Pendaftaran ujian Anda ditolak.';
+
+            if ($catatanBersih !== null) {
+                $pesan .= ' Catatan: '.strip_tags($catatanBersih);
+            }
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$pendaftaran->pengguna_id],
+                tipe: TipeNotifikasi::PENDAFTARAN_DITOLAK,
+                judul: 'Pendaftaran ujian ditolak',
+                pesan: $pesan,
+                url: route('ujian.pendaftaran.daftar'),
+                data: ['pendaftaran_id' => $pendaftaran->id],
+            ));
         });
     }
 
@@ -869,11 +915,13 @@ class LayananPendaftaranUjian
                 throw new \RuntimeException('Pendaftaran tidak dapat dibatalkan setelah slot ujian dimulai.');
             }
 
+            $catatanBersih = $this->bersihkanCatatan($catatan);
+
             $this->pendaftaranRepo->perbarui($pendaftaran, [
                 'status' => StatusPendaftaranUjian::CANCELLED,
                 'diproses_oleh_id' => $adminId,
                 'diproses_pada' => now(),
-                'catatan_admin' => $this->bersihkanCatatan($catatan),
+                'catatan_admin' => $catatanBersih,
             ]);
 
             activity()
@@ -884,6 +932,21 @@ class LayananPendaftaranUjian
                     'status' => StatusPendaftaranUjian::CANCELLED->value,
                 ])
                 ->log('Pendaftaran ujian dibatalkan oleh admin');
+
+            $pesan = 'Pendaftaran ujian Anda dibatalkan oleh admin.';
+
+            if ($catatanBersih !== null) {
+                $pesan .= ' Catatan: '.strip_tags($catatanBersih);
+            }
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$pendaftaran->pengguna_id],
+                tipe: TipeNotifikasi::PENDAFTARAN_DIBATALKAN,
+                judul: 'Pendaftaran ujian dibatalkan',
+                pesan: $pesan,
+                url: route('ujian.pendaftaran.daftar'),
+                data: ['pendaftaran_id' => $pendaftaran->id],
+            ));
         });
     }
 
@@ -913,6 +976,16 @@ class LayananPendaftaranUjian
                     'sebelumnya' => StatusPendaftaranUjian::EXPIRED->value,
                 ])
                 ->log('Status hangus pendaftaran ujian dibuka oleh admin');
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$pendaftaran->pengguna_id],
+                tipe: TipeNotifikasi::PENDAFTARAN_DIBATALKAN,
+                judul: 'Status pendaftaran dibuka',
+                pesan: 'Status hangus pendaftaran ujian Anda telah dibuka oleh admin. '
+                    .'Silakan periksa kembali status pendaftaran Anda.',
+                url: route('ujian.pendaftaran.daftar'),
+                data: ['pendaftaran_id' => $pendaftaran->id],
+            ));
         });
     }
 

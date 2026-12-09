@@ -3,8 +3,11 @@
 namespace App\Modules\PendaftaranUjian\Actions;
 
 use App\Enums\StatusPendaftaranUjian;
+use App\Enums\TipeNotifikasi;
 use App\Models\PendaftaranUjian;
 use App\Models\SlotUjian;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
@@ -21,6 +24,7 @@ class TandaiPendaftaranKedaluwarsa
         private PenggunaRepositoryInterface $penggunaRepo,
         private SlotUjianRepositoryInterface $slotRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     /**
@@ -106,6 +110,15 @@ class TandaiPendaftaranKedaluwarsa
                 ])
                 ->log('Pendaftaran ujian hangus karena tidak hadir');
 
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$pendaftaran->pengguna_id],
+                tipe: TipeNotifikasi::PENDAFTARAN_HANGUS,
+                judul: 'Pendaftaran ujian hangus',
+                pesan: 'Pendaftaran ujian Anda hangus karena tidak hadir pada slot yang dijadwalkan.',
+                url: route('ujian.pendaftaran.daftar'),
+                data: ['pendaftaran_id' => $pendaftaran->id],
+            ));
+
             return true;
         });
     }
@@ -143,6 +156,15 @@ class TandaiPendaftaranKedaluwarsa
                     'alasan' => 'slot_lewat',
                 ])
                 ->log('Pendaftaran ujian dibatalkan karena slot telah lewat');
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$pendaftaran->pengguna_id],
+                tipe: TipeNotifikasi::PENDAFTARAN_DIBATALKAN,
+                judul: 'Pendaftaran ujian dibatalkan',
+                pesan: 'Pendaftaran ujian Anda dibatalkan karena slot ujian telah lewat sebelum diproses.',
+                url: route('ujian.pendaftaran.daftar'),
+                data: ['pendaftaran_id' => $pendaftaran->id],
+            ));
 
             return true;
         });

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
+use App\Services\LayananTujuanSetelahAutentikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +14,10 @@ use Inertia\Response;
 
 class ConfirmablePasswordController extends Controller
 {
+    public function __construct(
+        private LayananTujuanSetelahAutentikasi $tujuanSetelahAutentikasi,
+    ) {}
+
     /**
      * Show the confirm password view.
      */
@@ -36,6 +42,9 @@ class ConfirmablePasswordController extends Controller
 
         $request->session()->put('auth.password_confirmed_at', time());
 
-        return redirect()->intended(route('dasbor', absolute: false));
+        /** @var Pengguna $pengguna */
+        $pengguna = $request->user();
+
+        return $this->tujuanSetelahAutentikasi->redirect($request, $pengguna);
     }
 }

@@ -11,15 +11,19 @@ import FloatingVue from 'floating-vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { toast } from 'vue-sonner';
 import ToastProvider from './Components/ToastProvider.vue';
+import GlobalLoadingScreen from './Components/Shared/GlobalLoadingScreen.vue';
+import { setupGlobalLoadingRouter } from './Composables/useGlobalLoadingRouter';
 
 if (typeof window !== 'undefined' && typeof route !== 'undefined') {
     window.route = window.route || route;
 }
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'UPY Language Test';
 
 const baseComponents = import.meta.glob('./Components/Base/*.vue', { eager: true });
 const pageComponents = import.meta.glob('./Pages/**/*.vue');
+
+setupGlobalLoadingRouter();
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -33,6 +37,7 @@ createInertiaApp({
             render() {
                 return h('div', null, [
                     h(ToastProvider),
+                    h(GlobalLoadingScreen),
                     h(App, props),
                 ])
             }

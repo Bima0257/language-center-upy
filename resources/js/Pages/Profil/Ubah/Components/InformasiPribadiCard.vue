@@ -48,6 +48,16 @@ const memerlukanInstitusi = computed(() => jenisPeserta.value === 'umum');
 const memerlukanTahun = computed(() => jenisPeserta.value === 'mahasiswa');
 const labelIdentitas = computed(() => props.peserta?.label_identitas || 'Nomor Identitas');
 const labelTahun = computed(() => (memerlukanTahun.value ? 'Tahun Angkatan' : 'Tahun Mulai'));
+const memerlukanNomorAngka = computed(() => ['mahasiswa', 'dosen'].includes(jenisPeserta.value));
+const tahunMaksimal = new Date().getFullYear() + 1;
+const nomorIdentitas = computed({
+    get: () => form.nomor_identitas,
+    set: (nilai) => {
+        form.nomor_identitas = memerlukanNomorAngka.value
+            ? String(nilai ?? '').replace(/\D/g, '')
+            : nilai;
+    },
+});
 
 const bisaSimpan = computed(() => {
     if (!form.name || !form.email) return false;
@@ -226,8 +236,11 @@ function simpan() {
                         <BaseFieldLabel for="profil-nomor-identitas" :value="labelIdentitas" />
                         <BaseInput
                             id="profil-nomor-identitas"
-                            v-model="form.nomor_identitas"
+                            v-model="nomorIdentitas"
                             type="text"
+                            :inputmode="memerlukanNomorAngka ? 'numeric' : 'text'"
+                            :pattern="memerlukanNomorAngka ? '[0-9]*' : undefined"
+                            maxlength="30"
                             required
                             :disabled="identitasTerkunci"
                         />
@@ -282,7 +295,7 @@ function simpan() {
                                 v-model="form.tahun_mulai"
                                 type="number"
                                 min="2000"
-                                max="2100"
+                                :max="tahunMaksimal"
                                 :required="memerlukanTahun"
                             />
                             <BaseInputError :message="form.errors.tahun_mulai" class="mt-2" />

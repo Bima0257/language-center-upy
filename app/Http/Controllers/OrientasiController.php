@@ -30,6 +30,6 @@ class OrientasiController extends Controller
             return back()->withErrors(['program_studi_id' => $exception->getMessage()]);
         }
 
-        return redirect()->route('onboarding.verify-identity')->with('success', 'Data identitas berhasil disimpan.');
+        return redirect()->route('dasbor')->with('success', 'Data identitas berhasil disimpan.');
     }
 }

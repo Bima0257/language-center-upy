@@ -36,7 +36,9 @@ class UnggahIdentitasRequest extends FormRequest
             'nomor_identitas' => [
                 $identitasTerkunci ? 'nullable' : 'required',
                 'string',
-                'max:30',
+                in_array($jenisPeserta, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true)
+                    ? 'digits_between:1,30'
+                    : 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
             ],
             'institusi' => [
@@ -63,6 +65,12 @@ class UnggahIdentitasRequest extends FormRequest
                 'integer',
                 'min:2000',
                 'max:'.(date('Y') + 1),
+            ],
+            'foto' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:'.config('image.max_kb'),
             ],
         ];
     }

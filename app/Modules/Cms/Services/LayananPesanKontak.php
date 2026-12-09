@@ -2,8 +2,12 @@
 
 namespace App\Modules\Cms\Services;
 
+use App\Enums\TipeNotifikasi;
 use App\Models\PesanKontak;
 use App\Modules\Cms\Repositories\Contracts\PesanKontakRepositoryInterface;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
+use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -13,6 +17,8 @@ class LayananPesanKontak
 {
     public function __construct(
         private PesanKontakRepositoryInterface $pesanKontakRepo,
+        private PenggunaRepositoryInterface $penggunaRepo,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     public function dataDaftar(int $perPage = 15): LengthAwarePaginator
@@ -61,6 +67,21 @@ class LayananPesanKontak
             'pesan_kontak_id' => $pesanKontak->id,
             'subjek' => $pesanKontak->subjek->value,
         ]);
+
+        $adminIds = $this->penggunaRepo
+            ->penggunaDenganPermission('admin.cms.pesan-kontak.daftar')
+            ->pluck('id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->all();
+
+        $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+            penggunaIds: $adminIds,
+            tipe: TipeNotifikasi::PESAN_KONTAK_BARU,
+            judul: 'Pesan kontak baru',
+            pesan: "{$pesanKontak->nama} mengirim pesan: {$pesanKontak->subjek->label()}.",
+            url: route('admin.cms.pesan-kontak.daftar'),
+            data: ['pesan_kontak_id' => $pesanKontak->id],
+        ));
 
         return $pesanKontak;
     }

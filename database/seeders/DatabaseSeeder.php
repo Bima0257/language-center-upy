@@ -19,6 +19,15 @@ class DatabaseSeeder extends Seeder
         $this->call(DataIndukSeeder::class);
         $this->call(KebijakanMateriSoalSeeder::class);
 
+        $this->call(HeroSlideSeeder::class);
+        $this->call(LangkahAlurTesSeeder::class);
+        $this->call(KeunggulanPlatformSeeder::class);
+        $this->call(TentangKamiSeeder::class);
+        $this->call(TentangPoinSeeder::class);
+        $this->call(VisiMisiSeeder::class);
+        $this->call(FaqSeeder::class);
+        $this->call(KontakSeeder::class);
+
         $this->buatPengguna();
 
         $this->call(SoalEptSeeder::class);
@@ -75,7 +84,7 @@ class DatabaseSeeder extends Seeder
             ['pengguna_id' => $dosen->id],
             [
                 'jenis_peserta' => 'dosen',
-                'nomor_identitas' => 'NIDN-2200010002',
+                'nomor_identitas' => '2200010002',
                 'institusi' => null,
                 'fakultas_id' => $fkip->id,
                 'program_studi_id' => $pbi->id,

@@ -22,9 +22,4 @@ class LayananKeamanan
     {
         return $this->pelanggaranRepo->hitungBerdasarkanSesi($sesiId);
     }
-
-    public function batasPelanggaranTercapai(string $sesiId): bool
-    {
-        return $this->ambilJumlahPelanggaran($sesiId) >= 3;
-    }
 }

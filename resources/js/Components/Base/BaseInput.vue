@@ -71,7 +71,7 @@ defineExpose({ focus: () => input.value.focus() });
             v-model="model"
             ref="input"
             :type="inputType"
-            class="w-full bg-surface-container-lowest border border-outline-variant text-text-body focus:outline-none focus:ring-2 focus:ring-secondary/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            class="w-full bg-surface-container-lowest border border-outline-variant text-text-body focus:outline-none focus:ring-2 focus:ring-secondary/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed aria-invalid:border-error-red aria-invalid:focus:border-error-red"
             :class="[sizeClasses, paddingClasses, focusClass, passwordToggle ? 'pr-12' : '']"
         />
 

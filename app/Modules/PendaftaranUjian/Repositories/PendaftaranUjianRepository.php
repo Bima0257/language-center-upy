@@ -80,6 +80,19 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
             ->get();
     }
 
+    public function pendaftaranUntukPengingat(string $tanggal): Collection
+    {
+        return PendaftaranUjian::query()
+            ->with([
+                'slotUjian:id,periode_ujian_id,tanggal,waktu_mulai,waktu_selesai',
+                'slotUjian.periodeUjian:id,ujian_id,judul',
+                'slotUjian.periodeUjian.ujian:id,judul',
+            ])
+            ->where('status', StatusPendaftaranUjian::APPROVED)
+            ->whereHas('slotUjian', fn (Builder $query) => $query->whereDate('tanggal', $tanggal))
+            ->get();
+    }
+
     public function temukanUntukSlotDanPengguna(string $slotUjianId, string $penggunaId): ?PendaftaranUjian
     {
         return $this->queryDenganRelasi()

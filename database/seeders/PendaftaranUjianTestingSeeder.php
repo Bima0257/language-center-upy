@@ -245,7 +245,7 @@ class PendaftaranUjianTestingSeeder extends Seeder
     {
         return match ($jenis) {
             JenisPeserta::MAHASISWA => '220009'.str_pad((string) $index, 4, '0', STR_PAD_LEFT),
-            JenisPeserta::DOSEN => 'NIDN-99'.str_pad((string) $index, 6, '0', STR_PAD_LEFT),
+            JenisPeserta::DOSEN => '99'.str_pad((string) $index, 6, '0', STR_PAD_LEFT),
             JenisPeserta::UMUM => 'NIK-3400'.str_pad((string) $index, 12, '0', STR_PAD_LEFT),
         };
     }

@@ -3,14 +3,18 @@
 namespace App\Modules\DataInduk\Actions;
 
 use App\Enums\StatusSertifikat;
+use App\Enums\TipeNotifikasi;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 
 class CabutSertifikat
 {
     public function __construct(
         private SertifikatRepositoryInterface $sertifikatRepo,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     public function execute(SesiUjian $sesi, string $alasan, ?string $dicabutOlehId = null): ?Sertifikat
@@ -40,6 +44,15 @@ class CabutSertifikat
                 'dicabut_oleh_id' => $dicabutOlehId,
             ])
             ->log('Sertifikat dicabut');
+
+        $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+            penggunaIds: [$sesi->pengguna_id],
+            tipe: TipeNotifikasi::SERTIFIKAT_DICABUT,
+            judul: 'Sertifikat dicabut',
+            pesan: "Sertifikat Anda telah dicabut. Alasan: {$alasan}",
+            url: route('ujian.sertifikat'),
+            data: ['sertifikat_id' => $sertifikat->id],
+        ));
 
         return $sertifikat;
     }

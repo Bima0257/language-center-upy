@@ -5,6 +5,7 @@ use App\Modules\DataInduk\Providers\DataIndukModuleServiceProvider;
 use App\Modules\Identity\Providers\IdentityModuleServiceProvider;
 use App\Modules\Keamanan\Providers\KeamananModuleServiceProvider;
 use App\Modules\Laporan\Providers\LaporanModuleServiceProvider;
+use App\Modules\Notifikasi\Providers\NotifikasiModuleServiceProvider;
 use App\Modules\PelaksanaanUjian\Providers\PelaksanaanUjianModuleServiceProvider;
 use App\Modules\PendaftaranUjian\Providers\PendaftaranUjianModuleServiceProvider;
 use App\Modules\Pengawasan\Providers\PengawasanModuleServiceProvider;
@@ -24,6 +25,7 @@ return [
     PengawasanModuleServiceProvider::class,
     PenilaianModuleServiceProvider::class,
     LaporanModuleServiceProvider::class,
+    NotifikasiModuleServiceProvider::class,
     DataIndukModuleServiceProvider::class,
     PenggunaModuleServiceProvider::class,
     IdentityModuleServiceProvider::class,

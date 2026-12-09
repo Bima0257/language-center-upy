@@ -5,11 +5,14 @@ namespace App\Modules\DataInduk\Actions;
 use App\Enums\ModeUjian;
 use App\Enums\StatusSertifikat;
 use App\Enums\StatusSesi;
+use App\Enums\TipeNotifikasi;
 use App\Models\Pengaturan;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\DataInduk\Services\LayananNomorSertifikat;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\Penilaian\DTOs\HasilPenilaianSesi;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +23,7 @@ class TerbitkanSertifikat
         private SertifikatRepositoryInterface $sertifikatRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
         private LayananNomorSertifikat $layananNomor,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     public function execute(SesiUjian $sesi, ?HasilPenilaianSesi $hasil = null): ?Sertifikat
@@ -96,6 +100,15 @@ class TerbitkanSertifikat
                     ->withProperties(['sesi_ujian_id' => $sesi->id])
                     ->log('Sertifikat diaktifkan kembali');
 
+                $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                    penggunaIds: [$sesi->pengguna_id],
+                    tipe: TipeNotifikasi::SERTIFIKAT_TERBIT,
+                    judul: 'Sertifikat aktif kembali',
+                    pesan: "Sertifikat Anda untuk ujian {$ujian->judul} telah diaktifkan kembali.",
+                    url: route('ujian.sertifikat.detail', $sertifikat->id),
+                    data: ['sertifikat_id' => $sertifikat->id],
+                ));
+
                 return $sertifikat;
             }
 
@@ -128,6 +141,15 @@ class TerbitkanSertifikat
                 'otomatis' => $otomatis,
             ])
             ->log('Sertifikat diterbitkan');
+
+        $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+            penggunaIds: [$sesi->pengguna_id],
+            tipe: TipeNotifikasi::SERTIFIKAT_TERBIT,
+            judul: 'Sertifikat terbit',
+            pesan: "Sertifikat Anda untuk ujian {$ujian->judul} telah diterbitkan.",
+            url: route('ujian.sertifikat.detail', $sertifikat->id),
+            data: ['sertifikat_id' => $sertifikat->id],
+        ));
 
         $this->bersihkanKegagalan($sesi);
 

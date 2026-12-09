@@ -25,7 +25,7 @@ class NewPasswordController extends Controller
         $email = $request->query('email');
 
         return Inertia::render('Auth/ResetPassword/index', [
-            'email' => is_string($email) ? Str::lower(trim($email)) : $email,
+            'email' => is_string($email) ? Str::lower(trim($email)) : '',
             'token' => $request->route('token'),
         ]);
     }
@@ -70,11 +70,24 @@ class NewPasswordController extends Controller
         // the application's home authenticated view. If there is an error we can
         // redirect them back to where they came from with their error message.
         if ($status == Password::PASSWORD_RESET) {
-            return redirect()->route('login')->with('status', __($status));
+            return redirect()
+                ->route('login')
+                ->with('status', 'Password berhasil direset. Silakan login dengan password baru.')
+                ->with('reset_password_completed', true);
         }
 
         throw ValidationException::withMessages([
-            'email' => [trans($status)],
+            'email' => [$this->pesanStatusReset($status)],
         ]);
+    }
+
+    private function pesanStatusReset(string $status): string
+    {
+        return match ($status) {
+            Password::INVALID_TOKEN => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.',
+            Password::INVALID_USER => 'Email tidak ditemukan.',
+            Password::RESET_THROTTLED => 'Tunggu sebentar sebelum mencoba lagi.',
+            default => 'Password gagal direset. Silakan coba lagi.',
+        };
     }
 }

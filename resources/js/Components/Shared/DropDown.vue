@@ -17,6 +17,9 @@ const props = defineProps({
     teleportMenu: { type: Boolean, default: false },
     clearable: { type: Boolean, default: false },
     emptyMessage: { type: String, default: '' },
+    invalid: { type: Boolean, default: false },
+    wrapOptions: { type: Boolean, default: false },
+    required: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'change', 'open-change'])
@@ -202,19 +205,26 @@ onBeforeUnmount(() => {
 const sizeClasses = {
     md: 'px-4 py-3 text-body-md rounded-2xl',
     sm: 'px-3 py-2 text-body-md rounded-xl',
+    form: 'h-11 px-3 text-[14px] rounded-lg',
 }
 </script>
 
 <template>
     <div ref="dropdownRoot">
-        <label v-if="label" class="text-label-md font-medium text-text-heading block mb-1.5">{{ label }}</label>
+        <label v-if="label" class="text-label-md font-medium text-text-heading block mb-1.5">
+            {{ label }}
+            <span v-if="required" class="text-error-red" aria-hidden="true"> *</span>
+        </label>
         <Listbox :model-value="selected" @update:model-value="handleUpdate" :disabled="disabled">
             <div class="relative">
                 <ListboxButton
                     ref="buttonElement"
                     v-slot="{ open }"
-                    class="w-full flex items-center justify-between gap-2 bg-surface-container-lowest border border-outline-variant text-text-body focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="w-full flex items-center justify-between gap-2 bg-surface-container-lowest border border-outline-variant text-text-body focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed aria-invalid:border-error-red aria-invalid:focus:border-error-red"
                     :class="[sizeClasses[size], buttonClass]"
+                    :aria-invalid="invalid ? 'true' : undefined"
+                    :aria-required="required ? 'true' : undefined"
+                    :title="selected ? labelOf(selected) : undefined"
                     @click="toggleMenu"
                     @keydown.esc="closeMenu"
                 >
@@ -268,7 +278,7 @@ const sizeClasses = {
                                     class="flex items-center gap-2 px-3.5 py-2.5 cursor-pointer text-body-md transition-colors"
                                     :class="active ? 'bg-secondary/10 text-text-heading' : 'text-text-body'"
                                 >
-                                    <span class="flex-1 truncate">{{ labelOf(o) }}</span>
+                                    <span class="flex-1" :class="wrapOptions ? 'whitespace-normal break-words' : 'truncate'">{{ labelOf(o) }}</span>
                                     <IconCheck v-if="isSelected" :size="16" class="text-secondary shrink-0" />
                                 </div>
                             </ListboxOption>

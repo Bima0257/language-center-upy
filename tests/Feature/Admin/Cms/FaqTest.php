@@ -16,6 +16,7 @@ class FaqTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Faq::query()->delete();
     }
 
     private function masukSebagai(string $peran): Pengguna

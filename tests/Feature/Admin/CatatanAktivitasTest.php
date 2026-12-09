@@ -152,4 +152,37 @@ class CatatanAktivitasTest extends TestCase
 
         $this->assertTrue($ids->contains($peserta->id));
     }
+
+    public function test_superadmin_tidak_muncul_dalam_daftar_pengguna_aktivitas(): void
+    {
+        $admin = $this->masukSebagai('admin');
+        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+
+        activity()->causedBy($superadmin)->event('superadmin_action')->log('Log superadmin');
+        activity()->causedBy($admin)->event('admin_action')->log('Log admin');
+
+        $page = $this->get('/admin/catatan-aktivitas')
+            ->assertOk()
+            ->inertiaPage();
+
+        $ids = collect($page['props']['pengguna']['data'])->pluck('id');
+
+        $this->assertTrue($ids->contains($admin->id));
+        $this->assertFalse($ids->contains($superadmin->id));
+    }
+
+    public function test_log_superadmin_tidak_tampil_pada_detail_causer(): void
+    {
+        $this->masukSebagai('admin');
+        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+
+        activity()->causedBy($superadmin)->event('superadmin_action')->log('Log superadmin');
+
+        $page = $this->get('/admin/catatan-aktivitas?causer_id='.$superadmin->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('logs', $page['props']['mode']);
+        $this->assertSame(0, $page['props']['logs']['total']);
+    }
 }

@@ -4,6 +4,9 @@ namespace App\Modules\Keamanan\Actions;
 
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\StatusSesi;
+use App\Enums\TipeNotifikasi;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +16,7 @@ class HentikanSesi
     public function __construct(
         private SesiUjianRepositoryInterface $sesiRepo,
         private SesiPartUjianRepositoryInterface $sesiPartRepo,
+        private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
     public function execute(string $sesiId, string $alasan): void
@@ -48,6 +52,15 @@ class HentikanSesi
                 ->performedOn($sesi)
                 ->withProperties(['alasan' => $alasan])
                 ->log('session_terminated');
+
+            $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
+                penggunaIds: [$sesi->pengguna_id],
+                tipe: TipeNotifikasi::SESI_DIHENTIKAN,
+                judul: 'Sesi ujian dihentikan',
+                pesan: "Sesi ujian Anda dihentikan oleh pengawas. Alasan: {$alasan}",
+                url: route('ujian.riwayat'),
+                data: ['sesi_ujian_id' => $sesi->id],
+            ));
         });
     }
 }

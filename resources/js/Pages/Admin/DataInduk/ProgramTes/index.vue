@@ -60,6 +60,10 @@ function closeDetail() {
     showDetailModal.value = false;
 }
 
+function kelolaSection(type) {
+    router.visit(route('admin.data-induk.section.program-tes.daftar', type.id));
+}
+
 function startEdit(type) {
     creating.value = false;
     editingType.value = type;
@@ -93,7 +97,14 @@ async function destroy(type) {
 <template>
     <Head title="Data Induk - Program Tes" />
     <TataLetakDasbor title="Data Induk Program Tes" subtitle="Kelola data program tes">
-        <ProgramTesTable :program-tes="programTes" @create="openCreate" @edit="startEdit" @delete="destroy" @detail="openDetail" />
+        <ProgramTesTable
+            :program-tes="programTes"
+            @create="openCreate"
+            @edit="startEdit"
+            @delete="destroy"
+            @detail="openDetail"
+            @kelola-section="kelolaSection"
+        />
         <ProgramTesFormModal
             :show="showModal"
             :creating="creating"

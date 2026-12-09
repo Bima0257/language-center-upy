@@ -95,16 +95,15 @@ class PratinjauController extends Controller
 
     public function pratinjauPengerjaan(Request $request)
     {
+        /** @var Pengguna $pengguna */
         $pengguna = $request->user();
 
         if ($request->filled('bank_soal_id')) {
             abort_unless(
-                $pengguna instanceof Pengguna
-                    && $this->identity->userHasPermission($pengguna, 'pustaka-soal.daftar'),
+                $this->identity->userHasPermission($pengguna, 'pustaka-soal.daftar'),
                 403,
             );
 
-            /** @var Pengguna $pengguna */
             $bankSoalId = (string) $request->query('bank_soal_id');
             $programTesId = $request->filled('program_tes_id')
                 ? (string) $request->query('program_tes_id')
@@ -131,6 +130,7 @@ class PratinjauController extends Controller
 
         if ($ujian) {
             $session = SesiUjian::where('status', 'in_progress')
+                ->where('pengguna_id', $pengguna->id)
                 ->with(['slotUjian.periodeUjian.ujian.partUjian', 'jawaban.soal', 'partUjianAktif.section'])
                 ->first();
 
@@ -142,13 +142,12 @@ class PratinjauController extends Controller
         }
 
         if (! $session) {
-            $pengguna = $request->user();
             $partUjian = $ujian?->partUjian()->with('section')->first();
 
             $session = new \stdClass;
             $session->id = 0;
             $session->status = 'preview';
-            $session->pengguna = (object) ['name' => $pengguna->name ?? 'Peserta Preview'];
+            $session->pengguna = (object) ['name' => $pengguna->name];
             $session->dimulai_pada = now()->subMinutes(25)->toIso8601String();
             $session->jumlah_pelanggaran = 0;
             $session->jawaban = collect();

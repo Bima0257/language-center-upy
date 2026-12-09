@@ -1,17 +1,13 @@
 <script setup>
 import { Head, useForm } from '@inertiajs/vue3';
-import AuthCard from '@/Pages/Auth/Components/AuthCard.vue';
+import { IconInfoCircle, IconLock } from '@tabler/icons-vue';
+import OnboardingLayout from '@/Layouts/OnboardingLayout.vue';
 import PasswordStrengthCheck from '@/Components/Shared/PasswordStrengthCheck.vue';
-import { IconLock, IconEye, IconEyeOff } from '@tabler/icons-vue';
-import { ref } from 'vue';
 
 const form = useForm({
     password: '',
     password_confirmation: '',
 });
-
-const showPassword = ref(false);
-const showConfirm = ref(false);
 
 const submit = () => {
     form.post(route('google.set-password.store'), {
@@ -23,64 +19,74 @@ const submit = () => {
 <template>
     <Head title="Atur Password" />
 
-    <AuthCard
-        title="Akun Berhasil Dibuat!"
-        subtitle="Sekarang atur password untuk login manual di masa mendatang."
-    >
-        <header class="mb-8">
-            <h1 class="text-headline-md font-bold text-text-heading mb-2">Atur Password</h1>
-            <p class="text-text-body text-body-md">
-                Buat password untuk akun Anda. Setelah ini, Anda bisa login menggunakan Google atau email + password.
-            </p>
-        </header>
-
-        <form @submit.prevent="submit" class="space-y-5">
-            <div class="space-y-2">
-                <label class="text-text-heading text-label-md font-medium block ml-1" for="password">Password</label>
-                <div class="relative">
-                    <IconLock class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" :size="18" />
-                    <input
-                        id="password"
-                        :type="showPassword ? 'text' : 'password'"
-                        v-model="form.password"
-                        required
-                        autocomplete="new-password"
-                        placeholder="Min. 8 karakter, huruf besar & kecil, angka, simbol"
-                        class="w-full pl-11 pr-12 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md transition-all placeholder:text-text-muted focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
-                    />
-                    <BaseIconButton :size="28" class="absolute right-3 top-1/2 -translate-y-1/2" aria-label="Tampilkan password" @click="showPassword = !showPassword">
-                        <IconEye v-if="!showPassword" :size="20" />
-                        <IconEyeOff v-else :size="20" />
-                    </BaseIconButton>
+    <OnboardingLayout :show-steps="false">
+        <div class="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 py-10 sm:px-6">
+            <div class="w-full max-w-[560px] rounded-2xl border border-outline-variant bg-surface-white p-6 shadow-standard sm:p-8">
+                <div class="text-center">
+                    <BaseIconBadge :size="64" class="mb-5">
+                        <IconLock :size="30" :stroke="1.5" aria-hidden="true" />
+                    </BaseIconBadge>
+                    <h1 class="text-[26px] font-bold leading-[1.3] text-text-heading sm:text-[28px]">
+                        Atur Password
+                    </h1>
+                    <p class="mt-2 text-[14px] leading-relaxed text-text-muted">
+                        Akun Google Anda berhasil dibuat. Buat password untuk login manual menggunakan email.
+                    </p>
                 </div>
-                <PasswordStrengthCheck :password="form.password" />
-                <p v-if="form.errors.password" class="text-error-red text-xs mt-1 ml-1">{{ form.errors.password }}</p>
-            </div>
 
-            <div class="space-y-2">
-                    <label class="text-text-heading text-label-md font-medium block ml-1" for="password_confirmation">Konfirmasi Password</label>
-                <div class="relative">
-                    <IconLock class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" :size="18" />
-                    <input
-                        id="password_confirmation"
-                        :type="showConfirm ? 'text' : 'password'"
-                        v-model="form.password_confirmation"
-                        required
-                        autocomplete="new-password"
-                        placeholder="Ulangi password"
-                        class="w-full pl-11 pr-12 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md transition-all placeholder:text-text-muted focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
-                    />
-                    <BaseIconButton :size="28" class="absolute right-3 top-1/2 -translate-y-1/2" aria-label="Tampilkan konfirmasi password" @click="showConfirm = !showConfirm">
-                        <IconEye v-if="!showConfirm" :size="20" />
-                        <IconEyeOff v-else :size="20" />
-                    </BaseIconButton>
+                <form class="mt-8 space-y-5" @submit.prevent="submit">
+                    <div class="space-y-2">
+                        <BaseFieldLabel for="password" value="Password" />
+                        <BaseInput
+                            id="password"
+                            v-model="form.password"
+                            type="password"
+                            :leading-icon="IconLock"
+                            password-toggle
+                            required
+                            autofocus
+                            autocomplete="new-password"
+                            placeholder="Min. 8 karakter, huruf besar & kecil, angka, simbol"
+                            :aria-invalid="Boolean(form.errors.password)"
+                        />
+                        <PasswordStrengthCheck :password="form.password" />
+                        <BaseInputError :message="form.errors.password" />
+                    </div>
+
+                    <div class="space-y-2">
+                        <BaseFieldLabel for="password_confirmation" value="Konfirmasi Password" />
+                        <BaseInput
+                            id="password_confirmation"
+                            v-model="form.password_confirmation"
+                            type="password"
+                            :leading-icon="IconLock"
+                            password-toggle
+                            required
+                            autocomplete="new-password"
+                            placeholder="Ulangi password"
+                            :aria-invalid="Boolean(form.errors.password_confirmation)"
+                        />
+                        <BaseInputError :message="form.errors.password_confirmation" />
+                    </div>
+
+                    <BaseButton
+                        type="submit"
+                        size="lg"
+                        shape="pill"
+                        :disabled="form.processing"
+                        class="w-full"
+                    >
+                        {{ form.processing ? 'Menyimpan...' : 'Simpan Password' }}
+                    </BaseButton>
+                </form>
+
+                <div class="mt-5 flex items-start gap-3 rounded-xl border border-info/25 bg-info-container px-4 py-3">
+                    <IconInfoCircle :size="18" :stroke="1.75" class="mt-0.5 shrink-0 text-info" aria-hidden="true" />
+                    <p class="text-[13px] leading-relaxed text-on-info-container">
+                        Anda tetap bisa login menggunakan Google. Password ini digunakan untuk login manual dengan email.
+                    </p>
                 </div>
-                <p v-if="form.errors.password_confirmation" class="text-error-red text-xs mt-1 ml-1">{{ form.errors.password_confirmation }}</p>
             </div>
-
-            <BaseButton type="submit" :disabled="form.processing" size="xl" class="w-full mt-2 shadow-lg shadow-primary-container/10">
-                {{ form.processing ? 'Menyimpan...' : 'Simpan Password' }}
-            </BaseButton>
-        </form>
-    </AuthCard>
+        </div>
+    </OnboardingLayout>
 </template>

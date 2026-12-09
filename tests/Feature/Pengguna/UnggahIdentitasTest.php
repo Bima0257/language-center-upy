@@ -6,6 +6,8 @@ use App\Models\Fakultas;
 use App\Models\Pengguna;
 use App\Models\ProgramStudi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class UnggahIdentitasTest extends TestCase
@@ -57,7 +59,7 @@ class UnggahIdentitasTest extends TestCase
         ]);
 
         $this->post('/onboarding/upload-identity', [
-            'nomor_identitas' => 'NIDN-2200010002',
+            'nomor_identitas' => '2200010002',
         ])->assertSessionHasErrors(['fakultas_id', 'program_studi_id']);
     }
 
@@ -70,14 +72,14 @@ class UnggahIdentitasTest extends TestCase
         ]);
 
         $this->post('/onboarding/upload-identity', [
-            'nomor_identitas' => 'NIDN-2200010002',
+            'nomor_identitas' => '2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
-        ])->assertRedirect(route('onboarding.verify-identity'));
+        ])->assertRedirect(route('dasbor'));
 
         $this->assertDatabaseHas('profil_peserta', [
             'jenis_peserta' => 'dosen',
-            'nomor_identitas' => 'NIDN-2200010002',
+            'nomor_identitas' => '2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
         ]);
@@ -107,7 +109,7 @@ class UnggahIdentitasTest extends TestCase
         $this->post('/onboarding/upload-identity', [
             'nomor_identitas' => 'NIK-3400000000000001',
             'institusi' => 'Masyarakat Umum',
-        ])->assertRedirect(route('onboarding.verify-identity'));
+        ])->assertRedirect(route('dasbor'));
 
         $this->assertDatabaseHas('profil_peserta', [
             'jenis_peserta' => 'umum',
@@ -125,16 +127,16 @@ class UnggahIdentitasTest extends TestCase
         ]);
 
         $this->post('/onboarding/upload-identity', [
-            'nomor_identitas' => 'NIDN-2200010002',
+            'nomor_identitas' => '2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
             'tahun_mulai' => 2015,
             'institusi' => 'Institusi Tidak Relevan',
-        ])->assertRedirect(route('onboarding.verify-identity'));
+        ])->assertRedirect(route('dasbor'));
 
         $this->assertDatabaseHas('profil_peserta', [
             'jenis_peserta' => 'dosen',
-            'nomor_identitas' => 'NIDN-2200010002',
+            'nomor_identitas' => '2200010002',
             'tahun_mulai' => null,
             'institusi' => null,
         ]);
@@ -154,7 +156,7 @@ class UnggahIdentitasTest extends TestCase
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
             'tahun_mulai' => 2020,
-        ])->assertRedirect(route('onboarding.verify-identity'));
+        ])->assertRedirect(route('dasbor'));
 
         $this->assertDatabaseHas('profil_peserta', [
             'jenis_peserta' => 'umum',
@@ -195,5 +197,135 @@ class UnggahIdentitasTest extends TestCase
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
         ])->assertSessionHasErrors('tahun_mulai');
+    }
+
+    public function test_nim_mahasiswa_harus_berupa_angka(): void
+    {
+        $this->post('/onboarding/upload-identity', [
+            ...$this->dataIdentitas(),
+            'nomor_identitas' => 'NIM2200010001',
+        ])->assertSessionHasErrors('nomor_identitas');
+    }
+
+    public function test_nim_mahasiswa_berupa_angka_dapat_disimpan(): void
+    {
+        $this->post('/onboarding/upload-identity', [
+            ...$this->dataIdentitas(),
+            'nomor_identitas' => '2200019998',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('profil_peserta', [
+            'pengguna_id' => $this->pengguna->id,
+            'nomor_identitas' => '2200019998',
+        ]);
+    }
+
+    public function test_nidn_dosen_harus_berupa_angka(): void
+    {
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => 'dosen@toefl.test',
+            'password' => 'password',
+        ]);
+
+        $this->post('/onboarding/upload-identity', [
+            'nomor_identitas' => 'NIDN2200010002',
+            'fakultas_id' => $this->fakultas->id,
+            'program_studi_id' => $this->programStudi->id,
+        ])->assertSessionHasErrors('nomor_identitas');
+    }
+
+    public function test_nidn_dosen_berupa_angka_dapat_disimpan(): void
+    {
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => 'dosen@toefl.test',
+            'password' => 'password',
+        ]);
+
+        $this->post('/onboarding/upload-identity', [
+            'nomor_identitas' => '2200019997',
+            'fakultas_id' => $this->fakultas->id,
+            'program_studi_id' => $this->programStudi->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('profil_peserta', [
+            'jenis_peserta' => 'dosen',
+            'nomor_identitas' => '2200019997',
+        ]);
+    }
+
+    public function test_foto_profil_opsional_dapat_diunggah_saat_onboarding(): void
+    {
+        Storage::fake('public');
+
+        $this->post('/onboarding/upload-identity', [
+            ...$this->dataIdentitas(),
+            'foto' => UploadedFile::fake()->image('wajah.jpg', 600, 600),
+        ])->assertSessionHasNoErrors();
+
+        $pengguna = $this->pengguna->fresh();
+
+        $this->assertNotNull($pengguna->foto);
+        Storage::disk('public')->assertExists($pengguna->foto);
+    }
+
+    public function test_foto_profil_harus_berupa_gambar(): void
+    {
+        Storage::fake('public');
+
+        $this->post('/onboarding/upload-identity', [
+            ...$this->dataIdentitas(),
+            'foto' => UploadedFile::fake()->create('identitas.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('foto');
+    }
+
+    public function test_foto_profil_lama_tetap_disimpan_jika_tidak_mengunggah_baru(): void
+    {
+        Storage::fake('public');
+
+        $this->pengguna->update(['foto' => 'photos/foto-lama.webp']);
+        Storage::disk('public')->put('photos/foto-lama.webp', 'foto lama');
+
+        $this->post('/onboarding/upload-identity', $this->dataIdentitas())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('photos/foto-lama.webp', $this->pengguna->fresh()->foto);
+    }
+
+    public function test_peserta_belum_verifikasi_tidak_dapat_mengakses_onboarding_identitas(): void
+    {
+        $this->post('/logout');
+
+        $pengguna = Pengguna::factory()->unverified()->create();
+        $pengguna->assignRole('peserta');
+
+        $response = $this->actingAs($pengguna)->get('/onboarding/verify-identity');
+
+        $response->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_peserta_belum_verifikasi_tidak_dapat_mengunggah_identitas(): void
+    {
+        $this->post('/logout');
+
+        $pengguna = Pengguna::factory()->unverified()->create();
+        $pengguna->assignRole('peserta');
+
+        $response = $this->actingAs($pengguna)->post('/onboarding/upload-identity', $this->dataIdentitas());
+
+        $response->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_admin_tidak_dapat_mengakses_onboarding_identitas(): void
+    {
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => 'admin@toefl.test',
+            'password' => 'password',
+        ]);
+
+        $this->get('/onboarding/verify-identity')->assertForbidden();
+        $this->post('/onboarding/upload-identity', $this->dataIdentitas())->assertForbidden();
     }
 }

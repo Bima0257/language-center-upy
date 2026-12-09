@@ -7,6 +7,7 @@ use App\Models\Pengguna;
 use App\Modules\DataInduk\Repositories\Contracts\FakultasRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,6 +17,7 @@ class LayananOrientasi
         private PenggunaRepositoryInterface $penggunaRepo,
         private FakultasRepositoryInterface $fakultasRepo,
         private ProgramStudiRepositoryInterface $programStudiRepo,
+        private LayananProfil $layananProfil,
     ) {}
 
     public function dataVerifikasiIdentitas(Pengguna $pengguna): array
@@ -38,6 +40,7 @@ class LayananOrientasi
             'bisaPilihJenis' => $profil === null,
             'prodiTerkunci' => $profil !== null && $pengguna->sudahMemakaiUjian(),
             'identitasTerkunci' => $profil?->identitas_terkunci_pada !== null,
+            'fotoUrl' => filled($pengguna->foto) ? '/media/'.$pengguna->foto : null,
             'profil' => $profil ? [
                 'jenis_peserta' => $profil->jenis_peserta->value,
                 'nomor_identitas' => $profil->nomor_identitas,
@@ -53,10 +56,17 @@ class LayananOrientasi
         Pengguna $pengguna,
         array $data,
     ): void {
-        DB::transaction(function () use ($pengguna, $data): void {
+        $foto = $data['foto'] ?? null;
+        unset($data['foto']);
+
+        DB::transaction(function () use ($pengguna, $data, $foto): void {
             $penggunaTerkunci = $this->penggunaRepo->temukanUntukUpdate($pengguna->id);
 
             $this->terapkanIdentitas($penggunaTerkunci, $data);
+
+            if ($foto instanceof UploadedFile) {
+                $this->layananProfil->perbaruiFoto($penggunaTerkunci, $foto);
+            }
         });
     }
 

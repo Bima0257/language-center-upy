@@ -207,6 +207,84 @@ class ProfilTest extends TestCase
         $this->assertSame(2023, $profil->tahun_mulai);
     }
 
+    public function test_nim_mahasiswa_harus_berupa_angka_dari_profil(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Teknik',
+            'kode' => 'FT',
+            'aktif' => true,
+        ]);
+        $programStudi = ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Teknik Informatika',
+            'kode' => 'TI',
+            'aktif' => true,
+        ]);
+
+        $pengguna = Pengguna::factory()->create();
+        $pengguna->assignRole('peserta');
+
+        ProfilPeserta::create([
+            'pengguna_id' => $pengguna->id,
+            'jenis_peserta' => 'mahasiswa',
+            'nomor_identitas' => '2200010001',
+            'fakultas_id' => $fakultas->id,
+            'program_studi_id' => $programStudi->id,
+            'tahun_mulai' => 2022,
+        ]);
+
+        $this->actingAs($pengguna)
+            ->patch('/profil', [
+                'name' => $pengguna->name,
+                'email' => $pengguna->email,
+                'nomor_identitas' => 'NIM-2200010001',
+                'fakultas_id' => $fakultas->id,
+                'program_studi_id' => $programStudi->id,
+                'tahun_mulai' => 2022,
+            ])
+            ->assertSessionHasErrors('nomor_identitas');
+    }
+
+    public function test_nidn_dosen_harus_berupa_angka_dari_profil(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Teknik',
+            'kode' => 'FT',
+            'aktif' => true,
+        ]);
+        $programStudi = ProgramStudi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Teknik Informatika',
+            'kode' => 'TI',
+            'aktif' => true,
+        ]);
+
+        $pengguna = Pengguna::factory()->create();
+        $pengguna->assignRole('peserta');
+
+        ProfilPeserta::create([
+            'pengguna_id' => $pengguna->id,
+            'jenis_peserta' => 'dosen',
+            'nomor_identitas' => '2200010002',
+            'fakultas_id' => $fakultas->id,
+            'program_studi_id' => $programStudi->id,
+        ]);
+
+        $this->actingAs($pengguna)
+            ->patch('/profil', [
+                'name' => $pengguna->name,
+                'email' => $pengguna->email,
+                'nomor_identitas' => 'NIDN-2200010002',
+                'fakultas_id' => $fakultas->id,
+                'program_studi_id' => $programStudi->id,
+            ])
+            ->assertSessionHasErrors('nomor_identitas');
+    }
+
     public function test_peserta_tidak_dapat_mengubah_prodi_jika_pendaftaran_disetujui(): void
     {
         $this->seed(RoleSeeder::class);

@@ -11,7 +11,6 @@ export default [
             'node_modules/**',
             'dist/**',
             'build/**',
-            'resources/js/ziggy.js',
         ],
     },
     js.configs.recommended,

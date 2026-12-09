@@ -53,4 +53,27 @@ class GoogleSetPasswordTest extends TestCase
 
         $this->get(route('google.set-password'))->assertForbidden();
     }
+
+    public function test_password_lemah_ditolak_dan_tidak_mengubah_password(): void
+    {
+        $pengguna = Pengguna::create([
+            'name' => 'Google Lemah',
+            'email' => 'google-lemah@toefl.test',
+            'password' => 'password-acak-awal',
+            'google_id' => 'google-id-lemah',
+            'email_verified_at' => now(),
+            'status' => true,
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($pengguna)
+            ->withSession(['google_set_password_user' => $pengguna->id])
+            ->post(route('google.set-password.store'), [
+                'password' => 'weakpass',
+                'password_confirmation' => 'weakpass',
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->assertTrue(Hash::check('password-acak-awal', $pengguna->fresh()->password));
+    }
 }

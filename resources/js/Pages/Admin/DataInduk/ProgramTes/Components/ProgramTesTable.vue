@@ -1,8 +1,8 @@
 <script setup>
 import { h } from 'vue';
-import { IconEdit, IconEye, IconTrash } from '@tabler/icons-vue';
+import { IconEdit, IconEye, IconLayoutList, IconTrash } from '@tabler/icons-vue';
+import BaseActionMenu from '@/Components/Base/BaseActionMenu.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
-import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseTambahData from '@/Components/Base/BaseTambahData.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 import { formatProgramTes } from '@/constants/programTes';
@@ -12,7 +12,7 @@ const props = defineProps({
     tableKey: { type: String, default: 'admin-program-tes' },
 });
 
-const emit = defineEmits(['create', 'edit', 'delete', 'detail']);
+const emit = defineEmits(['create', 'edit', 'delete', 'detail', 'kelola-section']);
 
 function stripHtml(html) {
     const div = document.createElement('div');
@@ -66,43 +66,57 @@ const columns = [
             const deletable = canDelete(row);
             const editable = !(row.ujian_aktif_count > 0);
 
-            return h('div', { class: 'flex items-center justify-center gap-1' }, [
-                h(
-                    BaseButton,
+            return h(BaseActionMenu, {
+                items: [
                     {
-                        variant: 'secondary',
-                        iconOnly: true,
-                        title: 'Lihat detail',
-                        'aria-label': 'Lihat detail',
-                        onClick: () => emit('detail', row),
+                        value: 'detail',
+                        label: 'Lihat detail',
+                        icon: IconEye,
                     },
-                    () => h(IconEye, { size: 16 }),
-                ),
-                h(
-                    BaseButton,
                     {
-                        variant: 'secondary',
-                        iconOnly: true,
+                        value: 'kelola-section',
+                        label: 'Kelola Section',
+                        icon: IconLayoutList,
+                    },
+                    {
+                        value: 'edit',
+                        label: 'Ubah',
+                        icon: IconEdit,
                         disabled: !editable,
                         title: editable ? 'Ubah' : 'Tidak bisa diubah karena dipakai ujian aktif',
-                        'aria-label': editable ? 'Ubah' : 'Tidak bisa diubah karena dipakai ujian aktif',
-                        onClick: () => emit('edit', row),
                     },
-                    () => h(IconEdit, { size: 16 }),
-                ),
-                h(
-                    BaseButton,
                     {
+                        value: 'delete',
+                        label: 'Hapus',
+                        icon: IconTrash,
                         variant: 'danger',
-                        iconOnly: true,
                         disabled: !deletable,
                         title: deletable ? 'Hapus' : 'Tidak bisa dihapus karena masih digunakan konfigurasi ujian',
-                        'aria-label': deletable ? 'Hapus' : 'Tidak bisa dihapus karena masih digunakan konfigurasi ujian',
-                        onClick: () => emit('delete', row),
                     },
-                    () => h(IconTrash, { size: 16 }),
-                ),
-            ]);
+                ],
+                teleportMenu: true,
+                ariaLabel: `Aksi program tes ${row.nama}`,
+                onSelect: (value) => {
+                    if (value === 'detail') {
+                        emit('detail', row);
+                        return;
+                    }
+
+                    if (value === 'kelola-section') {
+                        emit('kelola-section', row);
+                        return;
+                    }
+
+                    if (value === 'edit') {
+                        emit('edit', row);
+                        return;
+                    }
+
+                    if (value === 'delete') {
+                        emit('delete', row);
+                    }
+                },
+            });
         },
     },
 ];

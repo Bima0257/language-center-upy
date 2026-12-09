@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pengguna;
 use App\Modules\Pengguna\Services\LayananAutentikasiGoogle;
+use App\Services\LayananTujuanSetelahAutentikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +22,7 @@ class GoogleAuthController extends Controller
 {
     public function __construct(
         private LayananAutentikasiGoogle $layananAutentikasiGoogle,
+        private LayananTujuanSetelahAutentikasi $tujuanSetelahAutentikasi,
     ) {}
 
     public function redirect(Request $request): \Symfony\Component\HttpFoundation\RedirectResponse
@@ -172,7 +175,7 @@ class GoogleAuthController extends Controller
             return redirect()->route('google.set-password');
         }
 
-        return redirect()->intended(route('dasbor'));
+        return $this->tujuanSetelahAutentikasi->redirect($request, $pengguna, route('dasbor'));
     }
 
     public function showSetPassword(): Response
@@ -190,6 +193,7 @@ class GoogleAuthController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        /** @var Pengguna $pengguna */
         $pengguna = auth()->user();
         $pengguna->password = Hash::make($request->password);
         $pengguna->save();
@@ -202,7 +206,8 @@ class GoogleAuthController extends Controller
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
-        return redirect()->intended(route('dasbor'))
+        return $this->tujuanSetelahAutentikasi
+            ->redirect($request, $pengguna, route('dasbor'))
             ->with('success', 'Password berhasil dibuat. Sekarang Anda bisa login dengan email dan password.');
     }
 
