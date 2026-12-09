@@ -12,6 +12,7 @@ use App\Modules\Ujian\Services\LayananSoal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,8 +32,19 @@ class PustakaSoalController extends Controller
         ));
     }
 
-    public function daftar(Request $request): Response
+    public function daftar(Request $request): Response|RedirectResponse
     {
+        $bankSoalId = $request->query('bank_soal_id');
+
+        if (
+            is_string($bankSoalId)
+            && $bankSoalId !== ''
+            && (! Str::isUuid($bankSoalId) || ! $this->layananSoal->bankSoalAktif($bankSoalId))
+        ) {
+            return to_route('pustaka-soal.daftar')
+                ->with('error', 'Bank soal tidak ditemukan atau tidak aktif.');
+        }
+
         return Inertia::render('BankSoal/PustakaSoal/index', $this->layananSoal->dataDaftar(
             $request->only(['program_tes_id', 'section', 'bank_soal_id', 'materi_soal_id', 'part_soal_id'])
         ));

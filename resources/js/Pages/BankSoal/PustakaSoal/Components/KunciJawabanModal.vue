@@ -24,7 +24,13 @@ let requestId = 0;
 const bankSoalId = computed(() => props.bankSoal?.id ?? null);
 
 async function muat() {
-    if (!bankSoalId.value) return;
+    if (!bankSoalId.value) {
+        loading.value = false;
+        error.value = 'Bank soal tidak ditemukan.';
+        daftar.value = [];
+
+        return;
+    }
 
     const id = ++requestId;
     loading.value = true;

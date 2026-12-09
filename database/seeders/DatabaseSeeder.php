@@ -31,7 +31,10 @@ class DatabaseSeeder extends Seeder
         $this->buatPengguna();
 
         $this->call(SoalEptSeeder::class);
-        $this->call(UjianSeeder::class);
+
+        if (! app()->environment('production')) {
+            $this->call(UjianSeeder::class);
+        }
     }
 
     private function buatPengguna(): void

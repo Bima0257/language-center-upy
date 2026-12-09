@@ -51,6 +51,7 @@ const partSoalPertama = props.partSoal.find(
 const partSoalTerpilihId = ref(props.filter.part_soal_id || partSoalPertama?.id || "");
 const search = ref("");
 const soalTerpilih = ref([]);
+const showKunciJawaban = ref(false);
 
 const createParams = computed(() => {
     const p = {};
@@ -624,7 +625,7 @@ watch(search, bersihkanPilihanSoal);
 
         <template #header-actions>
             <BaseButton
-                v-if="bankSoalTerpilihId && canViewKunciJawaban"
+                v-if="bankSoalTerpilih && canViewKunciJawaban"
                 type="button"
                 variant="secondary"
                 size="sm"

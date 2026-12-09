@@ -11,6 +11,7 @@ use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PustakaSoalTest extends TestCase
@@ -154,6 +155,32 @@ class PustakaSoalTest extends TestCase
         $this->masukSebagai('admin');
 
         $this->get('/pustaka-soal')->assertOk();
+    }
+
+    public function test_bank_soal_tidak_dikenal_dialihkan_ke_daftar(): void
+    {
+        $this->masukSebagai('admin');
+
+        $response = $this->get('/pustaka-soal?bank_soal_id='.(string) Str::uuid());
+
+        $response->assertRedirect(route('pustaka-soal.daftar'));
+        $response->assertSessionHas('error', 'Bank soal tidak ditemukan atau tidak aktif.');
+    }
+
+    public function test_bank_soal_nonaktif_dialihkan_ke_daftar(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => ProgramTes::first()->id,
+            'nama' => 'Bank Soal Nonaktif',
+            'aktif' => false,
+        ]);
+
+        $response = $this->get('/pustaka-soal?bank_soal_id='.$bankSoal->id);
+
+        $response->assertRedirect(route('pustaka-soal.daftar'));
+        $response->assertSessionHas('error', 'Bank soal tidak ditemukan atau tidak aktif.');
     }
 
     public function test_admin_mendapatkan_seluruh_kunci_jawaban_bank_soal(): void

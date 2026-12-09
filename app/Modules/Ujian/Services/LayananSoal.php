@@ -73,6 +73,11 @@ class LayananSoal
         ];
     }
 
+    public function bankSoalAktif(string $id): bool
+    {
+        return $this->bankSoalRepo->adaAktif($id);
+    }
+
     public function dataDaftar(array $filter): array
     {
         $bankSoalId = $filter['bank_soal_id'] ?? null;
@@ -95,8 +100,8 @@ class LayananSoal
             : new Collection;
         $normalizedFilter = $filter;
 
-        if ($bankSoalId !== null) {
-            $normalizedFilter['bank_soal_id'] = $bankSoalId;
+        if ($bankSoal !== null) {
+            $normalizedFilter['bank_soal_id'] = $bankSoal->id;
         }
 
         if ($bankSoal !== null) {
@@ -152,7 +157,7 @@ class LayananSoal
             }
         }
 
-        $soal = $bankSoalId
+        $soal = $bankSoal !== null
             ? $this->soalRepo->paginateDenganFilter($normalizedFilter, self::SOAL_PER_HALAMAN_PUSTAKA)
             : $this->soalRepo->paginatorKosong(self::SOAL_PER_HALAMAN_PUSTAKA);
 
@@ -169,7 +174,7 @@ class LayananSoal
             'partSoal' => $partSoal,
             'kebijakanMateriSoal' => $this->kebijakanMateri->semuaUntukFrontend(),
             'filter' => $normalizedFilter,
-            'bankSoalTerpilihId' => $bankSoalId,
+            'bankSoalTerpilihId' => $bankSoal?->id,
             'programTesTerpilihId' => $programTesId,
         ];
     }
