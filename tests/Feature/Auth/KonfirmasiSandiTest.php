@@ -39,6 +39,6 @@ class KonfirmasiSandiTest extends TestCase
             'password' => 'wrong-password',
         ]);
 
-        $response->assertSessionHasErrors();
+        $response->assertSessionHasErrors(['password' => __('auth.password')]);
     }
 }

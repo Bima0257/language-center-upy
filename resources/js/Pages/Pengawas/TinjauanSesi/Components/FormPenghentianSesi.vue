@@ -1,13 +1,14 @@
 <script setup>
 const props = defineProps({
     form: { type: Object, required: true },
+    embedded: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['submit']);
 </script>
 
 <template>
-    <div class="rounded-2xl border border-error-red/30 bg-surface-white p-4 shadow-soft">
+    <div :class="props.embedded ? '' : 'rounded-2xl border border-error-red/30 bg-surface-white p-4 shadow-soft'">
         <h2 class="mb-3 text-label-md font-semibold uppercase tracking-wider text-error-red">
             Hentikan Sesi
         </h2>

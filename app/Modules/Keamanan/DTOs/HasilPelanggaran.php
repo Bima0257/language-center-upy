@@ -8,5 +8,7 @@ class HasilPelanggaran
         public readonly int $jumlahPelanggaran,
         public readonly bool $dihentikan,
         public readonly bool $sesiAktif = true,
+        public readonly bool $batasDilewati = false,
+        public readonly bool $ditandai = false,
     ) {}
 }

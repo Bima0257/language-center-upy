@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penilaian\Actions;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Jawaban;
 use App\Models\SesiUjian;
 use App\Models\Soal;
@@ -52,7 +53,7 @@ class HitungPenilaianSesi
         $aturanList = $snapshot['aturan'] ?? [];
 
         if (! is_array($aturanList) || $aturanList === []) {
-            throw new \RuntimeException('Snapshot aturan penilaian tidak memiliki konfigurasi section.');
+            throw new PesanPenggunaException('Snapshot aturan penilaian tidak memiliki konfigurasi section.');
         }
 
         $idSectionSkema = collect($aturanList)
@@ -66,7 +67,7 @@ class HitungPenilaianSesi
             ->diff($idSectionSkema);
 
         if ($idSectionTanpaAturan->isNotEmpty()) {
-            throw new \RuntimeException(
+            throw new PesanPenggunaException(
                 'Terdapat section pada ujian yang belum memiliki aturan penilaian: '.
                 $idSectionTanpaAturan->implode(', ').'.',
             );
@@ -79,7 +80,7 @@ class HitungPenilaianSesi
             $sectionId = (string) ($aturan['section_id'] ?? '');
 
             if ($sectionId === '') {
-                throw new \RuntimeException('Snapshot aturan penilaian tidak memiliki section_id.');
+                throw new PesanPenggunaException('Snapshot aturan penilaian tidak memiliki section_id.');
             }
 
             $soalSection = $soalUjian

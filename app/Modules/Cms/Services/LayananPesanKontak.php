@@ -78,7 +78,7 @@ class LayananPesanKontak
             penggunaIds: $adminIds,
             tipe: TipeNotifikasi::PESAN_KONTAK_BARU,
             judul: 'Pesan kontak baru',
-            pesan: "{$pesanKontak->nama} mengirim pesan: {$pesanKontak->subjek->label()}.",
+            pesan: Str::limit(strip_tags($pesanKontak->nama), 100)." mengirim pesan: {$pesanKontak->subjek->label()}.",
             url: route('admin.cms.pesan-kontak.daftar'),
             data: ['pesan_kontak_id' => $pesanKontak->id],
         ));

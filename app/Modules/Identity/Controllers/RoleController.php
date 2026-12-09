@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Identity\IndexRoleRequest;
 use App\Http\Requests\Identity\StoreRoleRequest;
@@ -49,38 +50,38 @@ class RoleController extends Controller
     {
         try {
             $role = $this->identity->createRole($request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
         $this->flashRoleHighlight($role, 'created', $request);
 
         return to_route('admin.identity.roles.index', $this->redirectQuery($request, 'custom'))
-            ->with('success', "Role {$role->name} berhasil dibuat.");
+            ->with('success', 'Role berhasil dibuat.');
     }
 
     public function update(UpdateRoleRequest $request, Role $role): RedirectResponse
     {
         try {
             $role = $this->identity->updateRole($role, $request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
         $this->flashRoleHighlight($role, 'updated', $request);
 
-        return back()->with('success', "Role {$role->name} berhasil diperbarui.");
+        return back()->with('success', 'Role berhasil diperbarui.');
     }
 
     public function destroy(Request $request, Role $role): RedirectResponse
     {
         try {
             $this->identity->deleteRole($role);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', "Role {$role->name} berhasil dihapus.");
+        return back()->with('success', 'Role berhasil dihapus.');
     }
 
     private function flashRoleHighlight(Role $role, string $action, Request $request): void

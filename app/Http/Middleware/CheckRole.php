@@ -24,7 +24,7 @@ class CheckRole
                     : [],
             ]);
 
-            abort(403, 'Unauthorized.');
+            abort(403, __('auth.unauthorized'));
         }
 
         return $next($request);

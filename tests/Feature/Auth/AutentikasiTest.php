@@ -81,12 +81,13 @@ class AutentikasiTest extends TestCase
     {
         $pengguna = Pengguna::factory()->create();
 
-        $this->post('/login', [
+        $response = $this->post('/login', [
             'email' => $pengguna->email,
             'password' => 'wrong-password',
         ]);
 
         $this->assertGuest();
+        $response->assertSessionHasErrors(['email' => __('auth.failed')]);
     }
 
     public function test_users_can_logout(): void

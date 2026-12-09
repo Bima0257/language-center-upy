@@ -44,8 +44,8 @@ const accessibleLabel = computed(
             @click="emit('update:modelValue', !modelValue)"
         >
             <span
-                class="pointer-events-none absolute inset-y-0 flex items-center whitespace-nowrap text-xs font-semibold leading-none transition-all duration-200"
-                :class="modelValue ? 'right-8' : 'left-8'"
+                class="pointer-events-none absolute inset-y-0 flex items-center whitespace-nowrap px-3 text-xs font-semibold leading-none transition-all duration-200"
+                :class="modelValue ? 'left-0 right-7 justify-center' : 'left-7 right-0 justify-center'"
             >
                 {{ stateLabel }}
             </span>

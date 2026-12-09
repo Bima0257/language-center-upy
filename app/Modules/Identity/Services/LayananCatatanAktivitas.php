@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Modules\Identity\Repositories\Contracts\AktivitasRepositoryInterface;
 
 class LayananCatatanAktivitas
@@ -40,7 +41,7 @@ class LayananCatatanAktivitas
         $pengguna = $this->aktivitasRepo->temukanPengguna($filters['causer_id']);
 
         if ($pengguna === null) {
-            throw new \RuntimeException('Pengguna tidak ditemukan.');
+            throw new PesanPenggunaException('Pengguna tidak ditemukan.');
         }
 
         return [

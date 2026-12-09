@@ -26,6 +26,8 @@ interface PenggunaRepositoryInterface
 
     public function count(): int;
 
+    public function countAktif(): int;
+
     public function findOrFail(string $id): Pengguna;
 
     public function muatProfilLengkap(Pengguna $pengguna): Pengguna;

@@ -6,6 +6,7 @@ use App\Enums\ModeUjian;
 use App\Enums\StatusSertifikat;
 use App\Enums\StatusSesi;
 use App\Enums\TipeNotifikasi;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengaturan;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
@@ -51,19 +52,19 @@ class TerbitkanSertifikat
     public function executeManual(SesiUjian $sesi): Sertifikat
     {
         if ($sesi->status !== StatusSesi::SUBMITTED) {
-            throw new \RuntimeException('Sesi ujian belum diselesaikan.');
+            throw new PesanPenggunaException('Sesi ujian belum diselesaikan.');
         }
 
         if ($sesi->lulus !== true) {
-            throw new \RuntimeException('Sertifikat hanya dapat diterbitkan untuk peserta yang lulus.');
+            throw new PesanPenggunaException('Sertifikat hanya dapat diterbitkan untuk peserta yang lulus.');
         }
 
         if ($sesi->status_tinjauan !== null && $sesi->status_tinjauan !== 'sah') {
-            throw new \RuntimeException('Sertifikat tidak dapat diterbitkan karena hasil ujian sudah dibatalkan atau menunggu ujian ulang.');
+            throw new PesanPenggunaException('Sertifikat tidak dapat diterbitkan karena hasil ujian sudah dibatalkan atau menunggu ujian ulang.');
         }
 
         if ($sesi->ditandai && $sesi->status_tinjauan !== 'sah') {
-            throw new \RuntimeException('Sertifikat tidak dapat diterbitkan selama sesi masih menunggu tinjauan pengawas.');
+            throw new PesanPenggunaException('Sertifikat tidak dapat diterbitkan selama sesi masih menunggu tinjauan pengawas.');
         }
 
         return DB::transaction(fn (): Sertifikat => $this->terbitkan($sesi, false));
@@ -79,7 +80,7 @@ class TerbitkanSertifikat
         $ujian = $sesi->ujian ?? $sesi->slotUjian?->periodeUjian?->ujian;
 
         if ($ujian === null || $ujian->mode !== ModeUjian::OFFICIAL) {
-            throw new \RuntimeException('Sertifikat hanya diterbitkan untuk ujian resmi.');
+            throw new PesanPenggunaException('Sertifikat hanya diterbitkan untuk ujian resmi.');
         }
 
         $sertifikat = $this->sertifikatRepo->temukanUntukSesi($sesi->id);
@@ -118,7 +119,7 @@ class TerbitkanSertifikat
                 return $sertifikat;
             }
 
-            throw new \RuntimeException('Sesi ini sudah memiliki sertifikat.');
+            throw new PesanPenggunaException('Sesi ini sudah memiliki sertifikat.');
         }
 
         $diterbitkanPada = now();

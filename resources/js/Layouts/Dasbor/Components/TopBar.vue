@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from "@inertiajs/vue3";
-import { IconMenu2, IconSearch, IconMail, IconSun, IconMoon, IconSettings, IconLogout } from "@tabler/icons-vue";
+import { IconMenu2, IconSearch, IconSun, IconMoon, IconSettings, IconLogout } from "@tabler/icons-vue";
 import { ref, onMounted, onUnmounted } from "vue";
 import { useTheme } from "@/Composables/useTheme";
 import NotificationMenu from "@/Layouts/Dasbor/Components/NotificationMenu.vue";
@@ -68,11 +68,6 @@ onUnmounted(() => {
         </div>
         <div class="flex items-center gap-6">
             <div class="flex items-center gap-4">
-                <button
-                    class="w-10 h-10 flex items-center justify-center text-text-body hover:bg-surface-container-low dark:hover:bg-surface-container rounded-full transition-colors font-semibold"
-                >
-                    <IconMail :size="22" stroke="1.5" />
-                </button>
                 <NotificationMenu />
                 <button @click="toggleTheme"
                         class="w-10 h-10 flex items-center justify-center text-text-body hover:bg-surface-container-low dark:hover:bg-surface-container rounded-full transition-colors font-semibold"

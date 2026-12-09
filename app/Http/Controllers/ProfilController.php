@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Requests\Pengguna\PerbaruiFotoProfilRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Pengguna;
@@ -67,7 +68,7 @@ class ProfilController extends Controller
                     ]);
                 }
             });
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return Redirect::back()
                 ->withErrors(['program_studi_id' => $exception->getMessage()])
                 ->withInput();
@@ -89,7 +90,7 @@ class ProfilController extends Controller
 
         try {
             $this->layananProfil->perbaruiFoto($pengguna, $foto);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return Redirect::back()->withErrors(['foto' => $exception->getMessage()]);
         }
 

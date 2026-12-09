@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Identity\IndexPermissionCategoryRequest;
 use App\Http\Requests\Identity\UpdatePermissionCategoryRequest;
@@ -86,7 +87,7 @@ class PermissionController extends Controller
     {
         try {
             $this->identity->updatePermissionCategory($permissionCategory, $request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -105,7 +106,7 @@ class PermissionController extends Controller
     {
         try {
             $this->identity->assignPermission($permissionCategory, $permission);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 

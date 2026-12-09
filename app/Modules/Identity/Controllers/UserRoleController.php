@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Identity\IndexUserRequest;
 use App\Http\Requests\Identity\StoreUserBulkRequest;
@@ -48,21 +49,21 @@ class UserRoleController extends Controller
     {
         try {
             $pengguna = $this->identity->createUser($request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
         $this->flashUserHighlight($pengguna, 'created', $request);
 
         return to_route('admin.identity.users.index', $this->redirectQuery($request))
-            ->with('success', "Pengguna {$pengguna->name} berhasil dibuat.");
+            ->with('success', 'Pengguna berhasil dibuat.');
     }
 
     public function storeBulk(StoreUserBulkRequest $request): RedirectResponse
     {
         try {
             $count = $this->identity->createUserBulk($request->validated()['users']);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             $message = $exception->getMessage();
             $errors = ['users' => $message];
 
@@ -87,24 +88,24 @@ class UserRoleController extends Controller
     {
         try {
             $pengguna = $this->identity->updateUser($pengguna, $request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
         $this->flashUserHighlight($pengguna, 'updated', $request);
 
-        return back()->with('success', "Data {$pengguna->name} berhasil diperbarui.");
+        return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
     public function destroy(Request $request, Pengguna $pengguna): RedirectResponse
     {
         try {
             $this->identity->deleteUser($pengguna);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', "Pengguna {$pengguna->name} berhasil dihapus.");
+        return back()->with('success', 'Pengguna berhasil dihapus.');
     }
 
     private function flashUserHighlight(Pengguna $pengguna, string $action, Request $request): void

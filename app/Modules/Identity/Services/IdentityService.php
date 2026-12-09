@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Services;
 
 use App\Enums\JenisPeserta;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengguna;
 use App\Models\Permission;
 use App\Models\PermissionCategory;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
 
 class IdentityService implements IdentityContract
@@ -132,19 +134,19 @@ class IdentityService implements IdentityContract
         $memilikiRolePeserta = $roles->contains('name', 'peserta');
 
         if ($memilikiRolePeserta && blank($data['nomor_identitas'] ?? null)) {
-            throw new \RuntimeException('Nomor identitas wajib diisi untuk peserta.');
+            throw new PesanPenggunaException('Nomor identitas wajib diisi untuk peserta.');
         }
 
         if ($memilikiRolePeserta && $memerlukanAkademik && blank($programStudiId)) {
-            throw new \RuntimeException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
+            throw new PesanPenggunaException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
         }
 
         if ($memilikiRolePeserta && $jenisPeserta->memerlukanTahun() && blank($data['tahun_mulai'] ?? null)) {
-            throw new \RuntimeException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
+            throw new PesanPenggunaException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
         }
 
         if ($memilikiRolePeserta && $jenisPeserta->memerlukanInstitusi() && blank($data['institusi'] ?? null)) {
-            throw new \RuntimeException('Institusi wajib diisi untuk peserta umum.');
+            throw new PesanPenggunaException('Institusi wajib diisi untuk peserta umum.');
         }
 
         $programStudi = $programStudiId !== null
@@ -206,8 +208,23 @@ class IdentityService implements IdentityContract
             foreach ($users as $index => $user) {
                 try {
                     $this->createUser($user, false);
+                } catch (ValidationException $exception) {
+                    throw new PesanPenggunaException(
+                        'Baris '.($index + 1).': '.$exception->validator->errors()->first(),
+                        previous: $exception,
+                    );
+                } catch (PesanPenggunaException $exception) {
+                    throw new PesanPenggunaException(
+                        'Baris '.($index + 1).': '.$exception->pesanPengguna,
+                        previous: $exception,
+                    );
                 } catch (\Throwable $exception) {
-                    throw new \RuntimeException('Baris '.($index + 1).': '.$exception->getMessage());
+                    report($exception);
+
+                    throw new PesanPenggunaException(
+                        'Baris '.($index + 1).': gagal diproses. Silakan periksa data.',
+                        previous: $exception,
+                    );
                 }
             }
 
@@ -227,7 +244,7 @@ class IdentityService implements IdentityContract
         }
 
         if ($pengguna->hasRole('superadmin')) {
-            throw new \RuntimeException('Akun superadmin tidak dapat diubah dari pengelolaan pengguna.');
+            throw new PesanPenggunaException('Akun superadmin tidak dapat diubah dari pengelolaan pengguna.');
         }
 
         $roles = array_key_exists('role_ids', $data)
@@ -294,19 +311,19 @@ class IdentityService implements IdentityContract
                     : $profil?->tahun_mulai;
 
                 if (blank($nomorIdentitas)) {
-                    throw new \RuntimeException('Nomor identitas wajib diisi untuk peserta.');
+                    throw new PesanPenggunaException('Nomor identitas wajib diisi untuk peserta.');
                 }
 
                 if ($memerlukanAkademik && blank($programStudiId)) {
-                    throw new \RuntimeException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
+                    throw new PesanPenggunaException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
                 }
 
                 if ($jenisPeserta->memerlukanInstitusi() && blank($institusi)) {
-                    throw new \RuntimeException('Institusi wajib diisi untuk peserta umum.');
+                    throw new PesanPenggunaException('Institusi wajib diisi untuk peserta umum.');
                 }
 
                 if ($jenisPeserta->memerlukanTahun() && blank($tahunMulai)) {
-                    throw new \RuntimeException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
+                    throw new PesanPenggunaException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
                 }
 
                 $dataProfil = [
@@ -348,15 +365,15 @@ class IdentityService implements IdentityContract
     public function deleteUser(Pengguna $pengguna): void
     {
         if (auth()->id() === $pengguna->id) {
-            throw new \RuntimeException('Anda tidak dapat menghapus akun sendiri.');
+            throw new PesanPenggunaException('Anda tidak dapat menghapus akun sendiri.');
         }
 
         if ($pengguna->hasRole('superadmin')) {
-            throw new \RuntimeException('Akun superadmin tidak dapat dihapus.');
+            throw new PesanPenggunaException('Akun superadmin tidak dapat dihapus.');
         }
 
         if ($pengguna->sesiUjian()->exists() || $pengguna->pendaftaranUjian()->exists()) {
-            throw new \RuntimeException('Pengguna tidak dapat dihapus karena memiliki riwayat ujian.');
+            throw new PesanPenggunaException('Pengguna tidak dapat dihapus karena memiliki riwayat ujian.');
         }
 
         DB::transaction(function () use ($pengguna): void {
@@ -467,17 +484,17 @@ class IdentityService implements IdentityContract
         $name = Str::slug((string) $data['name'], '-');
 
         if ($name === '') {
-            throw new \RuntimeException('Nama role tidak valid.');
+            throw new PesanPenggunaException('Nama role tidak valid.');
         }
 
         if (Role::query()->where('name', $name)->exists()) {
-            throw new \RuntimeException('Nama role sudah digunakan.');
+            throw new PesanPenggunaException('Nama role sudah digunakan.');
         }
 
         $parentIds = $data['parent_role_ids'] ?? [];
 
         if ($parentIds === []) {
-            throw new \RuntimeException('Role harus memiliki minimal satu parent.');
+            throw new PesanPenggunaException('Role harus memiliki minimal satu parent.');
         }
 
         return DB::transaction(function () use ($name, $data, $parentIds): Role {
@@ -508,7 +525,7 @@ class IdentityService implements IdentityContract
     public function updateRole(Role $role, array $data): Role
     {
         if ($role->name === 'superadmin') {
-            throw new \RuntimeException('Role superadmin tidak dapat diubah.');
+            throw new PesanPenggunaException('Role superadmin tidak dapat diubah.');
         }
 
         return DB::transaction(function () use ($role, $data): Role {
@@ -516,11 +533,11 @@ class IdentityService implements IdentityContract
                 $name = Str::slug((string) ($data['name'] ?? $role->name), '-');
 
                 if ($name === '') {
-                    throw new \RuntimeException('Nama role tidak valid.');
+                    throw new PesanPenggunaException('Nama role tidak valid.');
                 }
 
                 if (Role::query()->where('name', $name)->where('id', '!=', $role->id)->exists()) {
-                    throw new \RuntimeException('Nama role sudah digunakan.');
+                    throw new PesanPenggunaException('Nama role sudah digunakan.');
                 }
 
                 $role->name = $name;
@@ -553,15 +570,15 @@ class IdentityService implements IdentityContract
     public function deleteRole(Role $role): void
     {
         if ($role->is_default) {
-            throw new \RuntimeException('Role default tidak dapat dihapus.');
+            throw new PesanPenggunaException('Role default tidak dapat dihapus.');
         }
 
         if ($role->name === 'superadmin') {
-            throw new \RuntimeException('Role superadmin tidak dapat dihapus.');
+            throw new PesanPenggunaException('Role superadmin tidak dapat dihapus.');
         }
 
         if ($role->users()->exists() || $role->children()->exists()) {
-            throw new \RuntimeException('Role masih digunakan pengguna atau memiliki role turunan.');
+            throw new PesanPenggunaException('Role masih digunakan pengguna atau memiliki role turunan.');
         }
 
         activity()
@@ -766,7 +783,7 @@ class IdentityService implements IdentityContract
         $permissionIds = $data['permission_ids'] ?? null;
 
         if ($category->code === 'uncategorized' && is_array($permissionIds) && $permissionIds !== []) {
-            throw new \RuntimeException('Kategori uncategorized tidak dapat menerima permission langsung.');
+            throw new PesanPenggunaException('Kategori uncategorized tidak dapat menerima permission langsung.');
         }
 
         return DB::transaction(function () use ($category, $data, $uncategorized, $permissionIds): PermissionCategory {
@@ -800,7 +817,7 @@ class IdentityService implements IdentityContract
     public function assignPermission(PermissionCategory $category, Permission $permission): Permission
     {
         if ($category->code === 'uncategorized') {
-            throw new \RuntimeException('Permission tidak dapat di-assign ke uncategorized.');
+            throw new PesanPenggunaException('Permission tidak dapat di-assign ke uncategorized.');
         }
 
         $permission->update([
@@ -1035,15 +1052,15 @@ class IdentityService implements IdentityContract
     private function guardRoleSelection(Collection $roles): void
     {
         if ($roles->isEmpty()) {
-            throw new \RuntimeException('Minimal satu role harus dipilih.');
+            throw new PesanPenggunaException('Minimal satu role harus dipilih.');
         }
 
         if ($roles->contains('name', 'superadmin')) {
-            throw new \RuntimeException('Role superadmin tidak dapat diberikan dari pengelolaan pengguna.');
+            throw new PesanPenggunaException('Role superadmin tidak dapat diberikan dari pengelolaan pengguna.');
         }
 
         if ($roles->contains('name', 'peserta') && $roles->count() > 1) {
-            throw new \RuntimeException('Role peserta tidak dapat digabung dengan role lain.');
+            throw new PesanPenggunaException('Role peserta tidak dapat digabung dengan role lain.');
         }
     }
 
@@ -1155,16 +1172,16 @@ class IdentityService implements IdentityContract
         $parents = Role::query()->whereIn('id', $parentIds)->get();
 
         if ($parents->contains('name', 'superadmin')) {
-            throw new \RuntimeException('Role superadmin tidak dapat digunakan dalam inheritance.');
+            throw new PesanPenggunaException('Role superadmin tidak dapat digunakan dalam inheritance.');
         }
 
         if (in_array($role->id, $parentIds, true)) {
-            throw new \RuntimeException('Role tidak boleh menjadi parent bagi dirinya sendiri.');
+            throw new PesanPenggunaException('Role tidak boleh menjadi parent bagi dirinya sendiri.');
         }
 
         foreach ($parents as $parent) {
             if ($this->ancestorRoles($parent)->contains(fn (Role $ancestor): bool => $ancestor->id === $role->id)) {
-                throw new \RuntimeException('Inheritance role membentuk siklus yang tidak valid.');
+                throw new PesanPenggunaException('Inheritance role membentuk siklus yang tidak valid.');
             }
         }
 

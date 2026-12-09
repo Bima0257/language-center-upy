@@ -4,7 +4,6 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import InformasiPeserta from '@/Pages/Pengawas/TinjauanSesi/Components/InformasiPeserta.vue';
 import RingkasanSkor from '@/Pages/Pengawas/TinjauanSesi/Components/RingkasanSkor.vue';
-import FormPenghentianSesi from '@/Pages/Pengawas/TinjauanSesi/Components/FormPenghentianSesi.vue';
 import PanelKeputusanTinjauan from '@/Pages/Pengawas/TinjauanSesi/Components/PanelKeputusanTinjauan.vue';
 import LinimasaPelanggaran from '@/Pages/Pengawas/TinjauanSesi/Components/LinimasaPelanggaran.vue';
 import KoreksiKeputusanModal from '@/Pages/Pengawas/TinjauanSesi/Components/KoreksiKeputusanModal.vue';
@@ -93,9 +92,12 @@ function refresh() {
                 :form="reviewForm"
                 :can-review="canReview"
                 :can-correct="canCorrect"
+                :can-terminate="canTerminate"
+                :terminate-form="terminateForm"
                 class="lg:col-start-2 lg:row-start-1"
                 @submit="submitReview"
                 @open-koreksi="bukaKoreksi"
+                @terminate="terminateSession"
             />
 
             <RingkasanSkor
@@ -103,19 +105,12 @@ function refresh() {
                 :sesi-ujian="sesiUjian"
                 class="lg:col-start-1 lg:row-start-2"
             />
-
-            <FormPenghentianSesi
-                v-if="canTerminate && sesiUjian.status === 'in_progress'"
-                :form="terminateForm"
-                class="lg:col-start-2 lg:row-start-2"
-                @submit="terminateSession"
-            />
         </div>
 
         <div class="mt-4">
             <LinimasaPelanggaran
                 :pelanggaran="sesiUjian.catatan_pelanggaran"
-                :batas-pelanggaran="sesiUjian.batas_pelanggaran || 3"
+                :batas-pelanggaran="sesiUjian.batas_pelanggaran ?? 3"
             />
         </div>
 

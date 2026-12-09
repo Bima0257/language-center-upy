@@ -72,7 +72,7 @@ class NewPasswordController extends Controller
         if ($status == Password::PASSWORD_RESET) {
             return redirect()
                 ->route('login')
-                ->with('status', 'Password berhasil direset. Silakan login dengan password baru.')
+                ->with('status', __('passwords.reset'))
                 ->with('reset_password_completed', true);
         }
 
@@ -84,9 +84,9 @@ class NewPasswordController extends Controller
     private function pesanStatusReset(string $status): string
     {
         return match ($status) {
-            Password::INVALID_TOKEN => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.',
-            Password::INVALID_USER => 'Email tidak ditemukan.',
-            Password::RESET_THROTTLED => 'Tunggu sebentar sebelum mencoba lagi.',
+            Password::INVALID_TOKEN => __('passwords.token'),
+            Password::INVALID_USER => __('passwords.user'),
+            Password::RESET_THROTTLED => __('passwords.throttled'),
             default => 'Password gagal direset. Silakan coba lagi.',
         };
     }

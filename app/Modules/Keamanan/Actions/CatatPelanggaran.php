@@ -2,12 +2,10 @@
 
 namespace App\Modules\Keamanan\Actions;
 
-use App\Enums\AlasanSelesaiPart;
 use App\Enums\JenisPelanggaran;
 use App\Enums\StatusSesi;
 use App\Modules\Keamanan\DTOs\HasilPelanggaran;
 use App\Modules\Keamanan\Repositories\Contracts\PelanggaranRepositoryInterface;
-use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +14,7 @@ class CatatPelanggaran
     public function __construct(
         private PelanggaranRepositoryInterface $pelanggaranRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
-        private SesiPartUjianRepositoryInterface $sesiPartRepo,
+        private KirimNotifikasiPelanggaran $kirimNotifikasiPelanggaran,
     ) {}
 
     public function execute(string $sesiId, string $jenis): HasilPelanggaran
@@ -29,6 +27,7 @@ class CatatPelanggaran
                     jumlahPelanggaran: $sesi->jumlah_pelanggaran,
                     dihentikan: false,
                     sesiAktif: false,
+                    ditandai: $sesi->ditandai,
                 );
             }
 
@@ -46,6 +45,7 @@ class CatatPelanggaran
                 return new HasilPelanggaran(
                     jumlahPelanggaran: $sesi->jumlah_pelanggaran,
                     dihentikan: false,
+                    ditandai: $sesi->ditandai,
                 );
             }
 
@@ -58,29 +58,28 @@ class CatatPelanggaran
                 'jumlah_pelanggaran' => $jumlahBaru,
             ]);
 
-            $dihentikan = false;
             $batasPelanggaran = $sesi->batasPelanggaranMaksimum();
+            $batasDilewati = $jumlahBaru > $batasPelanggaran;
+            $sesiResmi = $sesi->slot_ujian_id !== null;
+            $perluDitandai = $sesiResmi && $batasDilewati && ! $sesi->ditandai;
 
-            if ($jumlahBaru >= $batasPelanggaran) {
-                $this->sesiPartRepo->selesaikanSemuaTerbuka(
-                    $sesiId,
-                    AlasanSelesaiPart::DIBATALKAN,
-                    now(),
+            $updates = [
+                'jumlah_pelanggaran' => $jumlahBaru,
+            ];
+
+            if ($perluDitandai) {
+                $updates['ditandai'] = true;
+                $updates['alasan_penandaan'] = "Pelanggaran melebihi batas {$batasPelanggaran} strike.";
+            }
+
+            $this->sesiRepo->update($sesiId, $updates);
+
+            if ($perluDitandai) {
+                $this->kirimNotifikasiPelanggaran->execute(
+                    $sesi,
+                    $jumlahBaru,
+                    $batasPelanggaran,
                 );
-
-                $this->sesiRepo->update($sesiId, [
-                    'status' => StatusSesi::TERMINATED,
-                    'dihentikan_pada' => now(),
-                    'alasan_penghentian' => "Pelanggaran mencapai {$batasPelanggaran} strike.",
-                    'jumlah_pelanggaran' => $jumlahBaru,
-                    'ditandai' => true,
-                    'alasan_penandaan' => "Pelanggaran mencapai {$batasPelanggaran} strike.",
-                ]);
-                $dihentikan = true;
-            } else {
-                $this->sesiRepo->update($sesiId, [
-                    'jumlah_pelanggaran' => $jumlahBaru,
-                ]);
             }
 
             activity()
@@ -90,8 +89,10 @@ class CatatPelanggaran
 
             return new HasilPelanggaran(
                 jumlahPelanggaran: $jumlahBaru,
-                dihentikan: $dihentikan,
-                sesiAktif: ! $dihentikan,
+                dihentikan: false,
+                sesiAktif: true,
+                batasDilewati: $batasDilewati,
+                ditandai: $sesi->ditandai || $perluDitandai,
             );
         });
     }

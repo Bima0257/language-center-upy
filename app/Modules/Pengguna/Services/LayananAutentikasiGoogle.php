@@ -2,6 +2,7 @@
 
 namespace App\Modules\Pengguna\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengguna;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,7 @@ class LayananAutentikasiGoogle
         string $emailGoogle,
     ): void {
         if (filled($pengguna->google_id) && $pengguna->google_id !== $googleId) {
-            throw new \RuntimeException('Akun sudah terhubung ke akun Google lain.');
+            throw new PesanPenggunaException('Akun sudah terhubung ke akun Google lain.');
         }
 
         $payload = [

@@ -4,6 +4,7 @@ namespace App\Modules\Ujian\Services;
 
 use App\Enums\JenisMedia;
 use App\Enums\KetentuanMedia;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\KebijakanMateriSoal;
 use App\Models\MateriSoal;
 use App\Models\Soal;
@@ -42,7 +43,7 @@ class LayananKebijakanMateriSoal
         $konfigurasi = $this->selesaikan($sectionId);
 
         if ($konfigurasi === null) {
-            throw new \RuntimeException('Section ini belum memiliki konfigurasi aturan materi soal. Atur kebijakan materi soal terlebih dahulu.');
+            throw new PesanPenggunaException('Section ini belum memiliki konfigurasi aturan materi soal. Atur kebijakan materi soal terlebih dahulu.');
         }
 
         return $konfigurasi;
@@ -280,7 +281,7 @@ class LayananKebijakanMateriSoal
             $konfigurasi = $this->selesaikan($sectionId);
 
             if ($konfigurasi === null) {
-                throw new \RuntimeException('Section pada soal yang memakai materi ini belum memiliki konfigurasi aturan materi soal.');
+                throw new PesanPenggunaException('Section pada soal yang memakai materi ini belum memiliki konfigurasi aturan materi soal.');
             }
 
             try {
@@ -288,7 +289,7 @@ class LayananKebijakanMateriSoal
             } catch (ValidationException $exception) {
                 $messages = $exception->errors()['materi_soal'] ?? [];
 
-                throw new \RuntimeException($messages[0] ?? 'Materi soal melanggar aturan section yang memakainya.');
+                throw new PesanPenggunaException($messages[0] ?? 'Materi soal melanggar aturan section yang memakainya.');
             }
         }
     }

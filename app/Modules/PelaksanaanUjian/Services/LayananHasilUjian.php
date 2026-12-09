@@ -38,6 +38,9 @@ class LayananHasilUjian
                 'status' => $sesi->status->value,
                 'diserahkan_pada' => $sesi->diserahkan_pada?->toIso8601String(),
                 'tanggal_ujian' => $sesi->slotUjian?->tanggal?->toDateString(),
+                'ditandai' => (bool) $sesi->ditandai,
+                'status_tinjauan' => $sesi->status_tinjauan,
+                'sertifikat_gagal_pada' => $sesi->sertifikat_gagal_pada?->toIso8601String(),
             ],
             'ujian' => [
                 'judul' => $ujian?->judul,

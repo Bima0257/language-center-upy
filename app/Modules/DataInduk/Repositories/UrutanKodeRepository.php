@@ -2,6 +2,7 @@
 
 namespace App\Modules\DataInduk\Repositories;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\UrutanKode;
 use App\Modules\DataInduk\Repositories\Contracts\UrutanKodeRepositoryInterface;
 
@@ -36,7 +37,7 @@ class UrutanKodeRepository implements UrutanKodeRepositoryInterface
         $nilaiBerikutnya = $urutan->nilai_terakhir + 1;
 
         if ($nilaiBerikutnya > $batas) {
-            throw new \RuntimeException("Kapasitas kode {$batas} sudah habis.");
+            throw new PesanPenggunaException("Kapasitas kode {$batas} sudah habis.");
         }
 
         $urutan->update(['nilai_terakhir' => $nilaiBerikutnya]);

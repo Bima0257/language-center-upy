@@ -3,6 +3,7 @@
 namespace App\Modules\Penjadwalan\Services;
 
 use App\Enums\ModeUjian;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
 use App\Models\SlotUjian;
@@ -105,15 +106,15 @@ class LayananPenjadwalan
         $ujian = $this->ujianRepo->temukanDenganProgramTes($data['ujian_id']);
 
         if ($ujian->mode !== ModeUjian::OFFICIAL) {
-            throw new \RuntimeException('Penjadwalan hanya tersedia untuk ujian resmi.');
+            throw new PesanPenggunaException('Penjadwalan hanya tersedia untuk ujian resmi.');
         }
 
         if (! $ujian->aktif) {
-            throw new \RuntimeException('Ujian harus aktif sebelum dijadwalkan.');
+            throw new PesanPenggunaException('Ujian harus aktif sebelum dijadwalkan.');
         }
 
         if (! $this->ujianRepo->memilikiSoal($ujian)) {
-            throw new \RuntimeException('Ujian belum memiliki soal sehingga tidak dapat dijadwalkan.');
+            throw new PesanPenggunaException('Ujian belum memiliki soal sehingga tidak dapat dijadwalkan.');
         }
 
         $this->pastikanTidakAdaTanggalTumpangTindih($data);
@@ -128,7 +129,7 @@ class LayananPenjadwalan
 
         if ($tanggalBerubah) {
             if ($this->penjadwalanRepo->memilikiSlot($periode)) {
-                throw new \RuntimeException('Tanggal periode tidak dapat diubah karena sudah memiliki slot.');
+                throw new PesanPenggunaException('Tanggal periode tidak dapat diubah karena sudah memiliki slot.');
             }
 
             $this->pastikanTidakAdaTanggalTumpangTindih(
@@ -141,7 +142,7 @@ class LayananPenjadwalan
             && ! (bool) $data['aktif']
             && ($this->penjadwalanRepo->memilikiSlot($periode)
                 || $this->penjadwalanRepo->memilikiSesiUntukPeriodeUjian($periode->id))) {
-            throw new \RuntimeException('Periode tidak dapat dinonaktifkan karena sudah memiliki slot atau sesi.');
+            throw new PesanPenggunaException('Periode tidak dapat dinonaktifkan karena sudah memiliki slot atau sesi.');
         }
 
         return $this->penjadwalanRepo->update($periode, $data);
@@ -150,7 +151,7 @@ class LayananPenjadwalan
     public function hapus(PeriodeUjian $periode): void
     {
         if ($this->penjadwalanRepo->memilikiSlot($periode)) {
-            throw new \RuntimeException('Periode tidak bisa dihapus karena sudah memiliki sesi.');
+            throw new PesanPenggunaException('Periode tidak bisa dihapus karena sudah memiliki sesi.');
         }
 
         $this->penjadwalanRepo->delete($periode);
@@ -171,7 +172,7 @@ class LayananPenjadwalan
         $tanggal = Carbon::parse($data['tanggal']);
 
         if ($this->slotRepo->memilikiSesi($slotUjian)) {
-            throw new \RuntimeException('Slot tidak dapat diubah karena sudah memiliki sesi.');
+            throw new PesanPenggunaException('Slot tidak dapat diubah karena sudah memiliki sesi.');
         }
 
         $tanggalBerubah = $tanggal->toDateString() !== $slotUjian->tanggal->toDateString();
@@ -183,17 +184,17 @@ class LayananPenjadwalan
 
         if ($this->slotRepo->memilikiPendaftaran($slotUjian)) {
             if ($tanggalBerubah || $waktuBerubah) {
-                throw new \RuntimeException('Tanggal dan waktu slot tidak dapat diubah karena sudah memiliki pendaftaran.');
+                throw new PesanPenggunaException('Tanggal dan waktu slot tidak dapat diubah karena sudah memiliki pendaftaran.');
             }
 
             $jumlahDisetujui = $this->slotRepo->hitungPendaftaranDisetujui($slotUjian);
 
             if ($kapasitasBerubah && (int) ($data['kapasitas_peserta'] ?? 0) < $jumlahDisetujui) {
-                throw new \RuntimeException('Kapasitas slot tidak boleh lebih kecil dari jumlah peserta yang sudah disetujui.');
+                throw new PesanPenggunaException('Kapasitas slot tidak boleh lebih kecil dari jumlah peserta yang sudah disetujui.');
             }
 
             if ($aktifBerubah && ! (bool) $data['aktif']) {
-                throw new \RuntimeException('Slot tidak dapat dinonaktifkan karena sudah memiliki pendaftaran.');
+                throw new PesanPenggunaException('Slot tidak dapat dinonaktifkan karena sudah memiliki pendaftaran.');
             }
         }
 
@@ -206,7 +207,7 @@ class LayananPenjadwalan
     public function hapusSlot(SlotUjian $slotUjian): void
     {
         if ($this->slotRepo->memilikiSesi($slotUjian) || $this->slotRepo->memilikiPendaftaran($slotUjian)) {
-            throw new \RuntimeException('Sesi tidak bisa dihapus karena sudah memiliki peserta atau pendaftaran.');
+            throw new PesanPenggunaException('Sesi tidak bisa dihapus karena sudah memiliki peserta atau pendaftaran.');
         }
 
         $this->slotRepo->delete($slotUjian);
@@ -220,7 +221,7 @@ class LayananPenjadwalan
             Carbon::parse($data['tanggal_selesai']),
             $kecualiId,
         )) {
-            throw new \RuntimeException('Periode bertabrakan dengan periode lain pada ujian ini.');
+            throw new PesanPenggunaException('Periode bertabrakan dengan periode lain pada ujian ini.');
         }
     }
 
@@ -228,14 +229,14 @@ class LayananPenjadwalan
     {
         if ($tanggal->toDateString() < $periode->tanggal_mulai->toDateString()
             || $tanggal->toDateString() > $periode->tanggal_selesai->toDateString()) {
-            throw new \RuntimeException('Tanggal sesi harus berada dalam rentang periode ujian.');
+            throw new PesanPenggunaException('Tanggal sesi harus berada dalam rentang periode ujian.');
         }
     }
 
     private function pastikanTidakAdaWaktuTumpangTindih(string $periodeUjianId, Carbon $tanggal, string $waktuMulai, string $waktuSelesai, ?string $kecualiId = null): void
     {
         if ($this->slotRepo->memilikiWaktuTumpangTindih($periodeUjianId, $tanggal, $waktuMulai, $waktuSelesai, $kecualiId)) {
-            throw new \RuntimeException('Sesi bertabrakan dengan sesi lain pada tanggal yang sama.');
+            throw new PesanPenggunaException('Sesi bertabrakan dengan sesi lain pada tanggal yang sama.');
         }
     }
 }

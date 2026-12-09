@@ -24,9 +24,17 @@ function formatTime(value) {
 
 <template>
     <BaseCard>
-        <div class="mb-4 flex items-center gap-2">
-            <IconCalendarEvent :size="20" class="text-secondary" />
-            <h2 class="text-title-lg font-semibold text-text-heading">Jadwal Ujian Terdekat</h2>
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <IconCalendarEvent :size="20" class="text-secondary" />
+                <h2 class="text-title-lg font-semibold text-text-heading">Jadwal Ujian Terdekat</h2>
+            </div>
+            <Link
+                :href="route('admin.periode-ujian.daftar')"
+                class="shrink-0 text-label-md font-semibold text-secondary hover:underline"
+            >
+                Lihat semua jadwal
+            </Link>
         </div>
 
         <div v-if="jadwal.length" class="space-y-3">

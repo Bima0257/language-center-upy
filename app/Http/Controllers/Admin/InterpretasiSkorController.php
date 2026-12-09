@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DataInduk\PerbaruiInterpretasiSkorRequest;
 use App\Http\Requests\DataInduk\SimpanInterpretasiSkorMassalRequest;
@@ -56,7 +57,7 @@ class InterpretasiSkorController extends Controller
 
         try {
             $this->layananDataInduk->buatInterpretasiSkor($validated);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -70,11 +71,11 @@ class InterpretasiSkorController extends Controller
             $skema = $this->layananAturan->temukanSkema($validated['skema_penilaian_id']);
 
             if ($skema->program_tes_id !== $programTes->id) {
-                throw new \RuntimeException('Skema penilaian tidak sesuai dengan program tes.');
+                throw new PesanPenggunaException('Skema penilaian tidak sesuai dengan program tes.');
             }
         } catch (ModelNotFoundException) {
             return back()->with('error', 'Skema penilaian tidak ditemukan.');
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -84,7 +85,7 @@ class InterpretasiSkorController extends Controller
                 $validated['interpretasi_skor'],
                 $skema->id,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -107,7 +108,7 @@ class InterpretasiSkorController extends Controller
 
         try {
             $this->layananDataInduk->perbaruiInterpretasiSkor($interpretasiSkor, $data);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -124,7 +125,7 @@ class InterpretasiSkorController extends Controller
 
         try {
             $this->layananDataInduk->hapusInterpretasiSkor($interpretasiSkor);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 

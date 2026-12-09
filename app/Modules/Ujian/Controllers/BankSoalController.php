@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\PerbaruiBankSoalRequest;
 use App\Http\Requests\Ujian\SimpanBankSoalRequest;
@@ -48,7 +49,7 @@ class BankSoalController extends Controller
     {
         try {
             $this->layananBank->hapus($bankSoal);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 

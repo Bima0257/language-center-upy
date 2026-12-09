@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Requests\Pengguna\UnggahIdentitasRequest;
 use App\Modules\Pengguna\Services\LayananOrientasi;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,7 @@ class OrientasiController extends Controller
                 auth()->user(),
                 $request->validated(),
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->withErrors(['program_studi_id' => $exception->getMessage()]);
         }
 

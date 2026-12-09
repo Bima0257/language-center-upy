@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penilaian\Actions;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Jawaban;
 use App\Models\Ujian;
 use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
@@ -26,7 +27,7 @@ class HitungPenilaianDemo
         $soalUjian = $this->layananPelaksanaan->soalUntukUjian($ujian);
 
         if ($soalUjian->isEmpty()) {
-            throw new \RuntimeException('Ujian ini belum memiliki soal untuk dinilai.');
+            throw new PesanPenggunaException('Ujian ini belum memiliki soal untuk dinilai.');
         }
 
         $jawabanPerSoal = $this->petaJawaban($jawaban);

@@ -2,6 +2,8 @@
 
 namespace App\Modules\Penilaian\Services;
 
+use App\Exceptions\PesanPenggunaException;
+
 class LayananInterpretasiSkor
 {
     /**
@@ -19,7 +21,7 @@ class LayananInterpretasiSkor
             }
         }
 
-        throw new \RuntimeException(
+        throw new PesanPenggunaException(
             'Total skor '.$total.' tidak masuk ke rentang interpretasi skor yang dikonfigurasi.',
         );
     }

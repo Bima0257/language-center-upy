@@ -14,7 +14,7 @@ class EnsureExamSessionActive
         $sesiUjian = $request->route('sesiUjian');
 
         if (! $sesiUjian || $sesiUjian->pengguna_id !== $request->user()->id) {
-            abort(403, 'Unauthorized.');
+            abort(403, __('auth.unauthorized'));
         }
 
         if ($sesiUjian->status !== StatusSesi::IN_PROGRESS) {

@@ -3,6 +3,7 @@
 namespace App\Modules\PendaftaranUjian\Services;
 
 use App\Enums\ModeUjian;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\PeriodePendaftaranUjian;
 use App\Models\ProgramTes;
 use App\Models\Ujian;
@@ -91,19 +92,19 @@ class LayananPeriodePendaftaranUjian
         $periodeUjian = $this->penjadwalanRepo->findOrFail($data['periode_ujian_id']);
 
         if ($periodeUjian->ujian->mode !== ModeUjian::OFFICIAL) {
-            throw new \RuntimeException('Periode pendaftaran hanya tersedia untuk ujian resmi.');
+            throw new PesanPenggunaException('Periode pendaftaran hanya tersedia untuk ujian resmi.');
         }
 
         if (! $periodeUjian->aktif || ! $periodeUjian->ujian->aktif) {
-            throw new \RuntimeException('Periode ujian dan ujian harus aktif sebelum membuat periode pendaftaran.');
+            throw new PesanPenggunaException('Periode ujian dan ujian harus aktif sebelum membuat periode pendaftaran.');
         }
 
         if (! $this->ujianRepo->memilikiSoal($periodeUjian->ujian)) {
-            throw new \RuntimeException('Ujian belum memiliki soal sehingga periode pendaftaran tidak dapat dibuat.');
+            throw new PesanPenggunaException('Ujian belum memiliki soal sehingga periode pendaftaran tidak dapat dibuat.');
         }
 
         if ($this->periodePendaftaranRepo->temukanUntukPeriodeUjian($data['periode_ujian_id']) !== null) {
-            throw new \RuntimeException('Periode ujian tersebut sudah memiliki periode pendaftaran.');
+            throw new PesanPenggunaException('Periode ujian tersebut sudah memiliki periode pendaftaran.');
         }
 
         return $this->periodePendaftaranRepo->buat($data);
@@ -120,7 +121,7 @@ class LayananPeriodePendaftaranUjian
             || $this->penjadwalanRepo->memilikiSesiUntukPeriodeUjian($periodePendaftaran->periode_ujian_id);
 
         if ($memilikiRiwayat && ($tanggalBerubah || $aktifBerubah)) {
-            throw new \RuntimeException('Periode pendaftaran tidak dapat diubah karena sudah memiliki pendaftaran atau sesi.');
+            throw new PesanPenggunaException('Periode pendaftaran tidak dapat diubah karena sudah memiliki pendaftaran atau sesi.');
         }
 
         return $this->periodePendaftaranRepo->perbarui($periodePendaftaran, $data);
@@ -129,11 +130,11 @@ class LayananPeriodePendaftaranUjian
     public function hapus(PeriodePendaftaranUjian $periodePendaftaran): void
     {
         if ($this->pendaftaranRepo->memilikiUntukPeriodeUjian($periodePendaftaran->periode_ujian_id)) {
-            throw new \RuntimeException('Periode pendaftaran tidak dapat dihapus karena sudah memiliki pendaftaran peserta.');
+            throw new PesanPenggunaException('Periode pendaftaran tidak dapat dihapus karena sudah memiliki pendaftaran peserta.');
         }
 
         if ($this->penjadwalanRepo->memilikiSesiUntukPeriodeUjian($periodePendaftaran->periode_ujian_id)) {
-            throw new \RuntimeException('Periode pendaftaran tidak dapat dihapus karena sudah memiliki sesi ujian.');
+            throw new PesanPenggunaException('Periode pendaftaran tidak dapat dihapus karena sudah memiliki sesi ujian.');
         }
 
         $this->periodePendaftaranRepo->hapus($periodePendaftaran);

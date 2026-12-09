@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\FilterUjianRequest;
 use App\Http\Requests\Ujian\PerbaruiUjianRequest;
@@ -64,7 +65,7 @@ class UjianController extends Controller
     {
         try {
             $dibuat = $this->layananUjian->sinkronkanPart($ujian);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -87,7 +88,7 @@ class UjianController extends Controller
     {
         try {
             $this->layananUjian->hapus($ujian);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 

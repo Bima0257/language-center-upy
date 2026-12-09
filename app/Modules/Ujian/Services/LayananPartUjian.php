@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\PartUjian;
 use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\PartSoalRepositoryInterface;
@@ -256,14 +257,14 @@ class LayananPartUjian
     private function pastikanUjianTidakAktif(Ujian $ujian): void
     {
         if ($ujian->aktif) {
-            throw new \RuntimeException('Ujian aktif tidak dapat diubah. Nonaktifkan ujian terlebih dahulu.');
+            throw new PesanPenggunaException('Ujian aktif tidak dapat diubah. Nonaktifkan ujian terlebih dahulu.');
         }
     }
 
     private function pastikanBelumPunyaJadwalAtauSesi(Ujian $ujian): void
     {
         if ($ujian->periodeUjian()->exists() || $ujian->sesiUjian()->exists()) {
-            throw new \RuntimeException('Part ujian tidak dapat diubah karena ujian sudah memiliki jadwal atau sesi.');
+            throw new PesanPenggunaException('Part ujian tidak dapat diubah karena ujian sudah memiliki jadwal atau sesi.');
         }
     }
 }

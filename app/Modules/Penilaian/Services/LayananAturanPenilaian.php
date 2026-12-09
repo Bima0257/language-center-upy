@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penilaian\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\SkemaPenilaian;
@@ -154,7 +155,7 @@ class LayananAturanPenilaian
         }
 
         if ($this->layananUjian->adaUjianAktifUntukProgramTes($skema->program_tes_id)) {
-            throw new \RuntimeException('Aturan penilaian tidak dapat diubah karena program tes dipakai ujian aktif.');
+            throw new PesanPenggunaException('Aturan penilaian tidak dapat diubah karena program tes dipakai ujian aktif.');
         }
 
         $tabelKonversi = collect($data['tabel_konversi'])

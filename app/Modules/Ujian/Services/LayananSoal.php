@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\BankSoal;
 use App\Models\MateriSoal;
 use App\Models\PartSoal;
@@ -865,7 +866,7 @@ class LayananSoal
     {
         try {
             return $this->kebijakanMateri->selesaikanAtauGagal($sectionId);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             throw ValidationException::withMessages([$kunciKesalahan => $e->getMessage()]);
         }
     }

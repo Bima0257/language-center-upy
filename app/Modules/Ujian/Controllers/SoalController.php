@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\SimpanSoalRequest;
 use App\Models\Soal;
@@ -32,7 +33,7 @@ class SoalController extends Controller
     {
         try {
             $this->layananSoal->hapus($soal);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 

@@ -9,6 +9,7 @@ use App\Models\SesiUjian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
 use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
+use Illuminate\Support\Str;
 
 class CabutSertifikat
 {
@@ -19,6 +20,8 @@ class CabutSertifikat
 
     public function execute(SesiUjian $sesi, string $alasan, ?string $dicabutOlehId = null): ?Sertifikat
     {
+        $alasan = Str::limit(strip_tags(trim($alasan)), 500);
+
         $sertifikat = $this->sertifikatRepo->temukanUntukSesi($sesi->id);
 
         if ($sertifikat === null) {

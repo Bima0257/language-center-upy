@@ -8,35 +8,24 @@ use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
+use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use App\Modules\Penjadwalan\Repositories\Contracts\PenjadwalanRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
 use Spatie\Activitylog\Models\Activity;
 
 class LayananDasbor
 {
-    private const BULAN_SINGKAT = [
-        1 => 'Jan',
-        2 => 'Feb',
-        3 => 'Mar',
-        4 => 'Apr',
-        5 => 'Mei',
-        6 => 'Jun',
-        7 => 'Jul',
-        8 => 'Agu',
-        9 => 'Sep',
-        10 => 'Okt',
-        11 => 'Nov',
-        12 => 'Des',
-    ];
-
     public function __construct(
         private SesiUjianRepositoryInterface $sesiRepo,
         private UjianRepositoryInterface $ujianRepo,
         private PendaftaranUjianRepositoryInterface $pendaftaranRepo,
         private SertifikatRepositoryInterface $sertifikatRepo,
         private PenjadwalanRepositoryInterface $penjadwalanRepo,
+        private PenggunaRepositoryInterface $penggunaRepo,
+        private IdentityContract $identity,
     ) {}
 
     public function dataUntuk(Pengguna $pengguna): array
@@ -85,8 +74,19 @@ class LayananDasbor
             $data['jumlahSertifikatBulanIni'] = $this->sertifikatRepo->hitungDiterbitkanBulanIni();
             $data['ringkasanKelulusan'] = $this->sesiRepo->ringkasanKelulusanResmi();
             $data['trenKelulusan'] = $this->formatTrenKelulusan(
-                $this->sesiRepo->hitungKelulusanPerBulan(),
+                $this->sesiRepo->hitungKelulusanPerPeriode(),
             );
+
+            if ($pengguna->hasRole('superadmin')) {
+                $data['statistikSistem'] = [
+                    'totalPengguna' => $this->penggunaRepo->count(),
+                    'penggunaAktif' => $this->penggunaRepo->countAktif(),
+                    'totalRole' => array_sum($this->identity->countRolesByTab([])),
+                    'aktivitasMingguIni' => Activity::query()
+                        ->where('created_at', '>=', now()->subWeek())
+                        ->count(),
+                ];
+            }
 
             $data['jadwalMendatang'] = $this->penjadwalanRepo->slotMendatang(5)
                 ->map(fn (SlotUjian $slot): array => [
@@ -136,24 +136,22 @@ class LayananDasbor
     }
 
     /**
-     * @param  array<string, array{total: int, lulus: int}>  $perBulan
+     * @param  array<int, array{id: string, judul: string, tanggal_mulai: string|null, total: int, lulus: int}>  $perPeriode
      * @return array{labels: array<int, string>, lulus: array<int, int>, persentase: array<int, int|null>}
      */
-    private function formatTrenKelulusan(array $perBulan, int $bulan = 6): array
+    private function formatTrenKelulusan(array $perPeriode): array
     {
         $labels = [];
         $lulus = [];
         $persentase = [];
-        $mulai = now()->startOfMonth()->subMonths($bulan - 1);
 
-        for ($index = 0; $index < $bulan; $index++) {
-            $tanggal = $mulai->copy()->addMonths($index);
-            $key = $tanggal->format('Y-m');
-            $data = $perBulan[$key] ?? ['total' => 0, 'lulus' => 0];
+        foreach ($perPeriode as $data) {
             $total = (int) $data['total'];
             $jumlahLulus = (int) $data['lulus'];
 
-            $labels[] = self::BULAN_SINGKAT[(int) $tanggal->format('n')].' '.$tanggal->format('Y');
+            $labels[] = filled($data['judul'])
+                ? (string) $data['judul']
+                : (string) ($data['tanggal_mulai'] ?? '-');
             $lulus[] = $jumlahLulus;
             $persentase[] = $total > 0 ? (int) round(($jumlahLulus / $total) * 100) : null;
         }

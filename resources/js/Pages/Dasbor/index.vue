@@ -7,10 +7,9 @@ import StatsGrid from "@/Pages/Dasbor/Components/StatsGrid.vue";
 import AssignmentsList from "@/Pages/Dasbor/Components/AssignmentsList.vue";
 import RecentExams from "@/Pages/Dasbor/Components/RecentExams.vue";
 import AdminStatCards from "@/Pages/Dasbor/Components/AdminStatCards.vue";
-import AdminQuickLinks from "@/Pages/Dasbor/Components/AdminQuickLinks.vue";
+import SuperadminStatCards from "@/Pages/Dasbor/Components/SuperadminStatCards.vue";
 import AdminUpcomingExams from "@/Pages/Dasbor/Components/AdminUpcomingExams.vue";
 import AdminFlaggedSessions from "@/Pages/Dasbor/Components/AdminFlaggedSessions.vue";
-import AdminRecentActivity from "@/Pages/Dasbor/Components/AdminRecentActivity.vue";
 import AdminTrendCharts from "@/Pages/Dasbor/Components/AdminTrendCharts.vue";
 import DemoUjianCard from "@/Pages/Dasbor/Components/DemoUjianCard.vue";
 
@@ -21,22 +20,20 @@ defineProps({
     ujianMendatang: { type: Array, default: () => [] },
     ujianDemo: { type: Array, default: () => [] },
     jumlahPendaftaranPending: { type: Number, default: 0 },
+    statistikSistem: {
+        type: Object,
+        default: () => ({
+            totalPengguna: 0,
+            penggunaAktif: 0,
+            totalRole: 0,
+            aktivitasMingguIni: 0,
+        }),
+    },
     jumlahSesiAktif: { type: Number, default: 0 },
     jumlahSesiDitandai: { type: Number, default: 0 },
     jumlahSertifikatBulanIni: { type: Number, default: 0 },
     jadwalMendatang: { type: Array, default: () => [] },
     sesiDitandaiTerbaru: { type: Array, default: () => [] },
-    aktivitasTerbaru: { type: Array, default: () => [] },
-    ringkasanKelulusan: {
-        type: Object,
-        default: () => ({
-            total: 0,
-            peserta: 0,
-            lulus: 0,
-            tidak_lulus: 0,
-            persentase: null,
-        }),
-    },
     trenKelulusan: {
         type: Object,
         default: () => ({ labels: [], lulus: [], persentase: [] }),
@@ -45,7 +42,8 @@ defineProps({
 
 const roles = usePage().props.auth?.roles || [];
 const isPeserta = roles.includes("peserta");
-const isAdmin = roles.includes("admin") || roles.includes("superadmin");
+const isSuperadmin = roles.includes("superadmin");
+const isAdmin = roles.includes("admin") || isSuperadmin;
 
 </script>
 
@@ -88,35 +86,32 @@ const isAdmin = roles.includes("admin") || roles.includes("superadmin");
 
         <!-- === ADMIN DASHBOARD === -->
         <template v-else-if="isAdmin">
+            <SuperadminStatCards
+                v-if="isSuperadmin"
+                :statistik-sistem="statistikSistem"
+                :users-href="route('admin.identity.users.index')"
+                :active-users-href="route('admin.identity.users.index', { f_status: 'true' })"
+                :roles-href="route('admin.identity.roles.index')"
+                :activity-href="route('admin.catatan-aktivitas.daftar')"
+            />
             <AdminStatCards
-                :ringkasan-kelulusan="ringkasanKelulusan"
+                v-else
                 :jumlah-sesi-aktif="jumlahSesiAktif"
                 :jumlah-sesi-ditandai="jumlahSesiDitandai"
                 :jumlah-pendaftaran-pending="jumlahPendaftaranPending"
                 :jumlah-sertifikat-bulan-ini="jumlahSertifikatBulanIni"
-                :results-href="route('admin.laporan.sesi')"
                 :pending-href="route('admin.pendaftaran-ujian.approval')"
                 :active-href="route('pengawas.dasbor')"
                 :flagged-href="route('pengawas.ditandai')"
                 :certificates-href="route('admin.sertifikat.daftar')"
             />
-            <AdminTrendCharts
-                class="mb-6"
-                :ringkasan-kelulusan="ringkasanKelulusan"
-                :tren-kelulusan="trenKelulusan"
-            />
-
-            <AdminQuickLinks
-                :registration-href="route('admin.pendaftaran-ujian.daftar')"
-                :session-report-href="route('admin.laporan.sesi')"
-            />
 
             <div class="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-                <AdminUpcomingExams :jadwal="jadwalMendatang" />
-                <AdminFlaggedSessions :sesi="sesiDitandaiTerbaru" />
+                <AdminTrendCharts class="xl:h-[19rem]" :tren-kelulusan="trenKelulusan" />
+                <AdminFlaggedSessions class="xl:h-[19rem]" :sesi="sesiDitandaiTerbaru" />
             </div>
 
-            <AdminRecentActivity :aktivitas="aktivitasTerbaru" />
+            <AdminUpcomingExams :jadwal="jadwalMendatang" />
         </template>
 
     </TataLetakDasbor>

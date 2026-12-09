@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnforceRoutePermission;
 use App\Http\Middleware\EnsureDesktopDevice;
@@ -10,6 +11,7 @@ use App\Http\Middleware\EnsureUserActive;
 use App\Http\Middleware\EnsureVerified;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -58,6 +60,38 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return redirect()->guest($e->redirectTo($request) ?? route('login'));
+        });
+
+        $exceptions->render(function (PesanPenggunaException $e, Request $request) {
+            if ($request->expectsJson()) {
+                $payload = ['message' => $e->pesanPengguna];
+
+                if ($e->field !== null) {
+                    $payload['errors'] = [$e->field => [$e->pesanPengguna]];
+                }
+
+                return response()->json($payload, 422);
+            }
+
+            $redirect = back()->withInput();
+
+            if ($e->field !== null) {
+                return $redirect->withErrors([$e->field => $e->pesanPengguna]);
+            }
+
+            return $redirect->with('error', $e->pesanPengguna);
+        });
+
+        $exceptions->render(function (QueryException $e, Request $request) {
+            report($e);
+
+            $pesan = 'Terjadi kesalahan pada sistem. Silakan coba lagi.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $pesan], 500);
+            }
+
+            return back()->with('error', $pesan);
         });
 
         $exceptions->render(function (InvalidSignatureException $e, Request $request) {

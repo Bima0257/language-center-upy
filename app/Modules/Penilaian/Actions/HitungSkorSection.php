@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penilaian\Actions;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Jawaban;
 use App\Models\Soal;
 use App\Modules\Penilaian\DTOs\HasilSkorSection;
@@ -30,11 +31,11 @@ class HitungSkorSection
         $jumlahSoal = $soalSection->count();
 
         if ($jumlahSoal === 0) {
-            throw new \RuntimeException("Ujian belum memiliki soal untuk section {$namaSection}.");
+            throw new PesanPenggunaException("Ujian belum memiliki soal untuk section {$namaSection}.");
         }
 
         if ($jumlahSoal > $skorMentahMaksimum) {
-            throw new \RuntimeException(
+            throw new PesanPenggunaException(
                 "Jumlah soal {$namaSection} ({$jumlahSoal}) melebihi skor mentah (Raw) maksimum ({$skorMentahMaksimum}).",
             );
         }

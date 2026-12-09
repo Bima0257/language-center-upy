@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\PerbaruiPartRequest;
 use App\Http\Requests\Ujian\SimpanSusunanRequest;
@@ -23,7 +24,7 @@ class PartUjianController extends Controller
     {
         try {
             $this->layananPart->perbarui($ujian, $partUjian, $request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return $this->tanganiGagalUbah($exception);
         }
 
@@ -34,7 +35,7 @@ class PartUjianController extends Controller
     {
         try {
             $this->layananPart->hapus($ujian, $partUjian);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return $this->tanganiGagalUbah($exception);
         }
 
@@ -50,7 +51,7 @@ class PartUjianController extends Controller
                 $request->validated('urutan_part_soal') ?? [],
                 $request->validated('urutan_soal') ?? [],
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return $this->tanganiGagalUbah($exception);
         }
 
@@ -61,7 +62,7 @@ class PartUjianController extends Controller
     {
         try {
             $this->layananPart->susunUlangSoal($ujian, $partUjian, $request->validated('urutan'));
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return $this->tanganiGagalUbah($exception);
         }
 
@@ -72,7 +73,7 @@ class PartUjianController extends Controller
     {
         try {
             $this->layananPart->susunUlangPartSoal($ujian, $partUjian, $request->validated('urutan'));
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return $this->tanganiGagalUbah($exception);
         }
 

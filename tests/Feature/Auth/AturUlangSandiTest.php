@@ -46,7 +46,7 @@ class AturUlangSandiTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('status', 'Tautan reset password telah dikirim ke email Anda.');
+            ->assertSessionHas('status', __('passwords.sent'));
         Notification::assertNothingSent();
     }
 
@@ -131,7 +131,7 @@ class AturUlangSandiTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors([
-            'email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.',
+            'email' => __('passwords.token'),
         ]);
     }
 

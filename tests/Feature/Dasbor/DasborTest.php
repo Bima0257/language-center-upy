@@ -70,9 +70,29 @@ class DasborTest extends TestCase
         $this->assertArrayHasKey('aktivitasTerbaru', $page['props']);
         $this->assertArrayHasKey('ringkasanKelulusan', $page['props']);
         $this->assertArrayHasKey('trenKelulusan', $page['props']);
-        $this->assertCount(6, $page['props']['trenKelulusan']['labels']);
-        $this->assertCount(6, $page['props']['trenKelulusan']['lulus']);
-        $this->assertCount(6, $page['props']['trenKelulusan']['persentase']);
+        $this->assertArrayNotHasKey('statistikSistem', $page['props']);
+
+        $tren = $page['props']['trenKelulusan'];
+
+        $this->assertCount(count($tren['labels']), $tren['lulus']);
+        $this->assertCount(count($tren['labels']), $tren['persentase']);
+        $this->assertLessThanOrEqual(6, count($tren['labels']));
+    }
+
+    public function test_superadmin_dasbor_memuat_statistik_sistem(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $page = $this->get('/dasbor')->assertOk()->inertiaPage();
+
+        $this->assertArrayHasKey('statistikSistem', $page['props']);
+
+        $statistik = $page['props']['statistikSistem'];
+
+        $this->assertSame(Pengguna::count(), $statistik['totalPengguna']);
+        $this->assertSame(Pengguna::where('aktif', true)->count(), $statistik['penggunaAktif']);
+        $this->assertGreaterThanOrEqual(1, $statistik['totalRole']);
+        $this->assertGreaterThanOrEqual(0, $statistik['aktivitasMingguIni']);
     }
 
     public function test_admin_dasbor_menghitung_kelulusan_ujian_resmi(): void
@@ -112,6 +132,86 @@ class DasborTest extends TestCase
             (int) round(($ringkasanAkhir['lulus'] / $ringkasanAkhir['total']) * 100),
             $ringkasanAkhir['persentase'],
         );
+    }
+
+    public function test_admin_dasbor_menampilkan_tren_kelulusan_per_periode_ujian(): void
+    {
+        $this->masukSebagai('admin');
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $ujian = Ujian::firstOrFail();
+
+        $periodeA = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Tren A',
+            'tanggal_mulai' => now()->addYears(2)->toDateString(),
+            'tanggal_selesai' => now()->addYears(2)->addDay()->toDateString(),
+            'aktif' => true,
+        ]);
+        $slotA = SlotUjian::create([
+            'periode_ujian_id' => $periodeA->id,
+            'tanggal' => $periodeA->tanggal_mulai->toDateString(),
+            'waktu_mulai' => '08:00:00',
+            'waktu_selesai' => '10:00:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+        SesiUjian::create([
+            'slot_ujian_id' => $slotA->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::SUBMITTED,
+            'dimulai_pada' => now()->subMinutes(30),
+            'diserahkan_pada' => now(),
+            'lulus' => true,
+        ]);
+
+        $periodeB = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Tren B',
+            'tanggal_mulai' => now()->addYears(2)->addMonth()->toDateString(),
+            'tanggal_selesai' => now()->addYears(2)->addMonth()->addDay()->toDateString(),
+            'aktif' => true,
+        ]);
+        $slotB = SlotUjian::create([
+            'periode_ujian_id' => $periodeB->id,
+            'tanggal' => $periodeB->tanggal_mulai->toDateString(),
+            'waktu_mulai' => '08:00:00',
+            'waktu_selesai' => '10:00:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+        SesiUjian::create([
+            'slot_ujian_id' => $slotB->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::SUBMITTED,
+            'dimulai_pada' => now()->subMinutes(30),
+            'diserahkan_pada' => now(),
+            'lulus' => true,
+        ]);
+        SesiUjian::create([
+            'slot_ujian_id' => $slotB->id,
+            'pengguna_id' => $dosen->id,
+            'status' => StatusSesi::SUBMITTED,
+            'dimulai_pada' => now()->subMinutes(30),
+            'diserahkan_pada' => now(),
+            'lulus' => false,
+        ]);
+
+        $page = $this->get('/dasbor')->assertOk()->inertiaPage();
+        $tren = $page['props']['trenKelulusan'];
+        $labels = $tren['labels'];
+
+        $indexA = array_search($periodeA->judul, $labels, true);
+        $indexB = array_search($periodeB->judul, $labels, true);
+
+        $this->assertNotFalse($indexA);
+        $this->assertNotFalse($indexB);
+        $this->assertSame(1, $tren['lulus'][$indexA]);
+        $this->assertSame(100, $tren['persentase'][$indexA]);
+        $this->assertSame(1, $tren['lulus'][$indexB]);
+        $this->assertSame(50, $tren['persentase'][$indexB]);
     }
 
     public function test_admin_dasbor_menghitung_pendaftaran_pending(): void

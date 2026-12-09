@@ -274,7 +274,10 @@ function statusReviewVariant(item) {
 
                     <div v-else-if="skor.lulus === true && ujian.mode === 'official'" class="flex items-start gap-2">
                         <IconAlertTriangle :size="18" class="mt-0.5 shrink-0 text-warning" />
-                        <p class="text-label-md text-text-muted">
+                        <p v-if="sesi.ditandai && !sesi.status_tinjauan" class="text-label-md text-text-muted">
+                            Menunggu tinjauan pengawas. Sertifikat akan diterbitkan setelah keputusan tinjauan.
+                        </p>
+                        <p v-else class="text-label-md text-text-muted">
                             Hasil dinyatakan lulus, tetapi sertifikat belum berhasil diterbitkan. Hubungi admin.
                         </p>
                     </div>

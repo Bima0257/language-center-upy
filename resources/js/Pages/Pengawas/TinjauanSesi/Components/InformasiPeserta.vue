@@ -35,9 +35,12 @@ const judulUjian = computed(() => (
     || '-'
 ));
 const jumlahPelanggaran = computed(() => Number(props.sesiUjian.jumlah_pelanggaran || 0));
-const batasPelanggaran = computed(() => Number(props.sesiUjian.batas_pelanggaran || 3));
+const batasPelanggaran = computed(() => Number(props.sesiUjian.batas_pelanggaran ?? 3));
 const kelasPelanggaran = computed(() => {
-    if (jumlahPelanggaran.value >= batasPelanggaran.value) return 'text-error-red';
+    if (jumlahPelanggaran.value > batasPelanggaran.value) return 'text-error-red';
+    if (batasPelanggaran.value > 0 && jumlahPelanggaran.value === batasPelanggaran.value) {
+        return 'text-warning';
+    }
     if (jumlahPelanggaran.value === 0) return 'text-text-heading';
 
     return 'text-warning';

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\PerbaruiMateriSoalRequest;
 use App\Http\Requests\Ujian\SimpanMateriSoalRequest;
@@ -19,7 +20,7 @@ class MateriSoalController extends Controller
     {
         try {
             $this->layananMateri->simpan($request->validated(), $request);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -30,7 +31,7 @@ class MateriSoalController extends Controller
     {
         try {
             $this->layananMateri->perbarui($materiSoal, $request->validated(), $request);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -41,7 +42,7 @@ class MateriSoalController extends Controller
     {
         try {
             $this->layananMateri->hapusMedia($materiSoal, $jenisMedia);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -52,7 +53,7 @@ class MateriSoalController extends Controller
     {
         try {
             $this->layananMateri->hapus($materiSoal);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 

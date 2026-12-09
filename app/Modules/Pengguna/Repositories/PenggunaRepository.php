@@ -98,6 +98,11 @@ class PenggunaRepository implements PenggunaRepositoryInterface
         return Pengguna::count();
     }
 
+    public function countAktif(): int
+    {
+        return Pengguna::query()->where('aktif', true)->count();
+    }
+
     public function findOrFail(string $id): Pengguna
     {
         return Pengguna::with('profilPeserta')->findOrFail($id);

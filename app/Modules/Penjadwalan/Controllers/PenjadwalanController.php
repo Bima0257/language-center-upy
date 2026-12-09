@@ -3,6 +3,7 @@
 namespace App\Modules\Penjadwalan\Controllers;
 
 use App\Enums\ModeUjian;
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjadwalan\FilterPeriodeUjianRequest;
 use App\Http\Requests\Penjadwalan\PerbaruiPeriodeUjianRequest;
@@ -49,7 +50,7 @@ class PenjadwalanController extends Controller
     {
         try {
             $this->layananPenjadwalan->buat(array_merge($request->validated(), ['ujian_id' => $ujian->id]));
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -76,7 +77,7 @@ class PenjadwalanController extends Controller
     {
         try {
             $this->layananPenjadwalan->perbarui($periodeUjian, $request->validated());
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -87,7 +88,7 @@ class PenjadwalanController extends Controller
     {
         try {
             $this->layananPenjadwalan->hapus($periodeUjian);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -98,7 +99,7 @@ class PenjadwalanController extends Controller
     {
         try {
             $this->layananPenjadwalan->buatSlot($periodeUjian, $request->validated());
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -109,7 +110,7 @@ class PenjadwalanController extends Controller
     {
         try {
             $this->layananPenjadwalan->perbaruiSlot($slotUjian, $request->validated());
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -120,7 +121,7 @@ class PenjadwalanController extends Controller
     {
         try {
             $this->layananPenjadwalan->hapusSlot($slotUjian);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 

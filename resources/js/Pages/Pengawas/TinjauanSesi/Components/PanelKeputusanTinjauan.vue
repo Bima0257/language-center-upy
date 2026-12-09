@@ -4,15 +4,18 @@ import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
+import FormPenghentianSesi from '@/Pages/Pengawas/TinjauanSesi/Components/FormPenghentianSesi.vue';
 
 const props = defineProps({
     sesiUjian: { type: Object, required: true },
     form: { type: Object, required: true },
     canReview: { type: Boolean, default: false },
     canCorrect: { type: Boolean, default: false },
+    canTerminate: { type: Boolean, default: false },
+    terminateForm: { type: Object, default: null },
 });
 
-const emit = defineEmits(['submit', 'open-koreksi']);
+const emit = defineEmits(['submit', 'open-koreksi', 'terminate']);
 
 const reviewOptions = [
     { id: 'sah', name: 'Sah' },
@@ -95,7 +98,10 @@ function formatDateTime(value) {
             v-else-if="!sudahDitinjau"
             class="rounded-xl bg-warning-container/40 px-3 py-2.5 text-label-md text-on-warning-container"
         >
-            <template v-if="!bisaDitinjau">
+            <template v-if="sesiUjian.status === 'in_progress' && sesiUjian.ditandai">
+                Sesi ini telah melewati batas pelanggaran dan ditandai. Tinjau pelanggaran, lalu putuskan apakah sesi dihentikan.
+            </template>
+            <template v-else-if="!bisaDitinjau">
                 Sesi ini hanya dapat ditinjau setelah selesai atau dihentikan dan ditandai untuk tinjauan.
             </template>
             <template v-else>
@@ -127,6 +133,17 @@ function formatDateTime(value) {
             >
                 Koreksi Keputusan
             </BaseButton>
+        </div>
+
+        <div
+            v-if="canTerminate && terminateForm && sesiUjian.status === 'in_progress'"
+            class="mt-4 border-t border-outline-variant/30 pt-4"
+        >
+            <FormPenghentianSesi
+                :form="terminateForm"
+                embedded
+                @submit="emit('terminate')"
+            />
         </div>
     </BaseCard>
 </template>

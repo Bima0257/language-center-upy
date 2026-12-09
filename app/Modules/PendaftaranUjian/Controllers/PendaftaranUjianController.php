@@ -2,6 +2,7 @@
 
 namespace App\Modules\PendaftaranUjian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PendaftaranUjian\AjukanPendaftaranUjianRequest;
 use App\Http\Requests\PendaftaranUjian\FilterPendaftaranUjianRequest;
@@ -39,7 +40,7 @@ class PendaftaranUjianController extends Controller
     {
         try {
             $this->layananPeriodePendaftaran->buat($request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -56,7 +57,7 @@ class PendaftaranUjianController extends Controller
                 $periodePendaftaranUjian,
                 $request->validated(),
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -67,7 +68,7 @@ class PendaftaranUjianController extends Controller
     {
         try {
             $this->layananPeriodePendaftaran->hapus($periodePendaftaranUjian);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -141,7 +142,7 @@ class PendaftaranUjianController extends Controller
                 ],
                 $buktiPembayaran,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -155,7 +156,7 @@ class PendaftaranUjianController extends Controller
                 $pendaftaranUjian->id,
                 auth()->id(),
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -169,7 +170,7 @@ class PendaftaranUjianController extends Controller
                 $pendaftaranUjian->id,
                 auth()->id(),
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -184,7 +185,7 @@ class PendaftaranUjianController extends Controller
                 auth()->id(),
                 $request->validated()['catatan_admin'] ?? null,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -198,7 +199,7 @@ class PendaftaranUjianController extends Controller
                 $request->validated()['ujian_id'],
                 auth()->id(),
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -215,7 +216,7 @@ class PendaftaranUjianController extends Controller
                 auth()->id(),
                 $tervalidasi['catatan_admin'],
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -230,7 +231,7 @@ class PendaftaranUjianController extends Controller
                 auth()->id(),
                 $request->validated()['catatan_admin'] ?? null,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -245,7 +246,7 @@ class PendaftaranUjianController extends Controller
                 auth()->id(),
                 $request->validated()['catatan_admin'] ?? null,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Modules\DataInduk\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Fakultas;
 use App\Models\InterpretasiSkor;
 use App\Models\PartSoal;
@@ -86,7 +87,7 @@ class LayananDataInduk
             $programTes = $this->programTesRepo->find($data['program_tes_id']);
 
             if ($programTes === null || ! $programTes->aktif) {
-                throw new \RuntimeException('Program tes tidak aktif atau tidak ditemukan.');
+                throw new PesanPenggunaException('Program tes tidak aktif atau tidak ditemukan.');
             }
 
             $this->pastikanBankSoalKonteks($bankSoalKonteksId, null, $programTes->id);
@@ -174,7 +175,7 @@ class LayananDataInduk
                 || $section->soal()->exists()
                 || $section->partUjian()->exists()
                 || $memilikiAturanPenilaian) {
-                throw new \RuntimeException('Section tidak bisa dihapus karena masih digunakan di part soal, soal, atau section ujian.');
+                throw new PesanPenggunaException('Section tidak bisa dihapus karena masih digunakan di part soal, soal, atau section ujian.');
             }
 
             $this->kebijakanMateri->hapusUntukSection($section->id);
@@ -300,7 +301,7 @@ class LayananDataInduk
             || $programTes->ujian()->exists()
             || $programTes->aturanPenilaian()->exists()
             || $programTes->interpretasiSkor()->exists()) {
-            throw new \RuntimeException('Program tes tidak bisa dihapus karena masih digunakan konfigurasi ujian.');
+            throw new PesanPenggunaException('Program tes tidak bisa dihapus karena masih digunakan konfigurasi ujian.');
         }
 
         DB::transaction(function () use ($programTes): void {
@@ -484,11 +485,11 @@ class LayananDataInduk
             $this->pastikanBankSoalKonteks($bankSoalKonteksId, $partSoalSaatIni->bank_soal_id);
 
             if ($this->layananUjian->idPartSoalDalamUjianAktif([$partSoalSaatIni->id]) !== []) {
-                throw new \RuntimeException('Part soal tidak bisa dihapus karena sedang dipakai ujian aktif.');
+                throw new PesanPenggunaException('Part soal tidak bisa dihapus karena sedang dipakai ujian aktif.');
             }
 
             if ($partSoalSaatIni->soal()->exists()) {
-                throw new \RuntimeException('Part soal tidak bisa dihapus karena masih memiliki soal.');
+                throw new PesanPenggunaException('Part soal tidak bisa dihapus karena masih memiliki soal.');
             }
 
             $this->layananUjian->hapusPartSoalDariUjianNonaktif([$partSoalSaatIni->id]);
@@ -543,7 +544,7 @@ class LayananDataInduk
     public function hapusFakultas(Fakultas $fakultas): void
     {
         if ($fakultas->programStudi()->exists()) {
-            throw new \RuntimeException('Fakultas tidak dapat dihapus karena masih memiliki program studi.');
+            throw new PesanPenggunaException('Fakultas tidak dapat dihapus karena masih memiliki program studi.');
         }
 
         $this->fakultasRepo->delete($fakultas);
@@ -666,15 +667,15 @@ class LayananDataInduk
     public function hapusProgramStudi(ProgramStudi $programStudi): void
     {
         if ($this->ujianRepo->memilikiProgramStudi($programStudi->id)) {
-            throw new \RuntimeException('Program studi tidak dapat dihapus karena digunakan pada lingkup ujian.');
+            throw new PesanPenggunaException('Program studi tidak dapat dihapus karena digunakan pada lingkup ujian.');
         }
 
         if ($this->penggunaRepo->memilikiProfilDenganProgramStudi($programStudi->id)) {
-            throw new \RuntimeException('Program studi tidak dapat dihapus karena masih digunakan profil peserta.');
+            throw new PesanPenggunaException('Program studi tidak dapat dihapus karena masih digunakan profil peserta.');
         }
 
         if ($this->penggunaRepo->memilikiPenggunaDenganProgramStudi($programStudi->id)) {
-            throw new \RuntimeException('Program studi tidak dapat dihapus karena masih digunakan pada pengguna.');
+            throw new PesanPenggunaException('Program studi tidak dapat dihapus karena masih digunakan pada pengguna.');
         }
 
         $this->programStudiRepo->delete($programStudi);
@@ -908,7 +909,7 @@ class LayananDataInduk
     private function pastikanProgramTesTidakDipakaiUjianAktif(string $programTesId, string $pesan): void
     {
         if ($this->layananUjian->adaUjianAktifUntukProgramTes($programTesId)) {
-            throw new \RuntimeException($pesan);
+            throw new PesanPenggunaException($pesan);
         }
     }
 

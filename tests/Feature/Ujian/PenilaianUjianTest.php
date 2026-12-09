@@ -467,6 +467,42 @@ class PenilaianUjianTest extends TestCase
                 ->missing('review.0.kunci_jawaban'));
     }
 
+    public function test_halaman_hasil_menampilkan_sertifikat_menunggu_tinjauan_untuk_sesi_ditandai(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        $dataUjian['sesi']->update([
+            'ditandai' => true,
+            'alasan_penandaan' => 'Pelanggaran melebihi batas 3 strike.',
+            'jumlah_pelanggaran' => 4,
+        ]);
+
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
+
+        $this->assertDatabaseMissing('sertifikat', [
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Ujian/Hasil/index')
+                ->where('sesi.ditandai', true)
+                ->where('sesi.status_tinjauan', null)
+                ->where('sesi.sertifikat_gagal_pada', null)
+                ->where('sertifikat', null)
+                ->where('skor.lulus', true));
+    }
+
     public function test_halaman_hasil_tryout_menampilkan_kunci_jawaban(): void
     {
         $dataUjian = $this->buatSesi(mode: ModeUjian::TRYOUT);

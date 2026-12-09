@@ -22,13 +22,21 @@ function formatDateTime(value) {
 </script>
 
 <template>
-    <BaseCard>
-        <div class="mb-4 flex items-center gap-2">
-            <IconAlertTriangle :size="20" class="text-error-red" />
-            <h2 class="text-title-lg font-semibold text-text-heading">Sesi Perlu Tinjauan</h2>
+    <BaseCard class="flex h-full flex-col">
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <IconAlertTriangle :size="20" class="text-error-red" />
+                <h2 class="text-title-lg font-semibold text-text-heading">Sesi Perlu Tinjauan</h2>
+            </div>
+            <Link
+                :href="route('pengawas.ditandai')"
+                class="shrink-0 text-label-md font-semibold text-secondary hover:underline"
+            >
+                Lihat semua
+            </Link>
         </div>
 
-        <div v-if="sesi.length" class="space-y-3">
+        <div v-if="sesi.length" class="app-scrollbar max-h-80 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain pr-1">
             <Link
                 v-for="item in sesi"
                 :key="item.id"
@@ -44,7 +52,7 @@ function formatDateTime(value) {
             </Link>
         </div>
 
-        <p v-else class="py-6 text-center text-body-md text-text-muted">
+        <p v-else class="flex flex-1 items-center justify-center py-6 text-center text-body-md text-text-muted">
             Tidak ada sesi yang perlu ditinjau.
         </p>
     </BaseCard>

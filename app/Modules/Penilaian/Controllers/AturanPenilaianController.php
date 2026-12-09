@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penilaian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penilaian\SimpanAturanPenilaianRequest;
 use App\Models\ProgramTes;
@@ -53,7 +54,7 @@ class AturanPenilaianController extends Controller
             $this->layananAturan->simpanAturan($skema, $section, $request->validated());
         } catch (ModelNotFoundException) {
             abort(404);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -70,7 +71,7 @@ class AturanPenilaianController extends Controller
 
         try {
             $hasil = $this->layananAturan->simulasi($skema, $tervalidasi['jumlah_benar']);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 

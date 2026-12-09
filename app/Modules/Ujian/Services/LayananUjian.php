@@ -4,6 +4,7 @@ namespace App\Modules\Ujian\Services;
 
 use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\BankSoal;
 use App\Models\PartSoal;
 use App\Models\PartUjian;
@@ -167,7 +168,7 @@ class LayananUjian
         }
 
         if ($this->ujianRepo->memilikiPeriodeUjian($ujian) || $this->ujianRepo->memilikiSesi($ujian)) {
-            throw new \RuntimeException('Part ujian tidak dapat disinkronkan karena ujian sudah memiliki jadwal atau sesi.');
+            throw new PesanPenggunaException('Part ujian tidak dapat disinkronkan karena ujian sudah memiliki jadwal atau sesi.');
         }
 
         $partSaatIni = $this->partRepo->semuaUntukUjian($ujian);
@@ -360,11 +361,11 @@ class LayananUjian
     public function hapus(Ujian $ujian): void
     {
         if ($this->ujianRepo->memilikiPeriodeUjian($ujian)) {
-            throw new \RuntimeException('Ujian tidak bisa dihapus karena sudah memiliki jadwal.');
+            throw new PesanPenggunaException('Ujian tidak bisa dihapus karena sudah memiliki jadwal.');
         }
 
         if ($this->ujianRepo->memilikiSesi($ujian)) {
-            throw new \RuntimeException('Ujian tidak bisa dihapus karena sudah memiliki sesi.');
+            throw new PesanPenggunaException('Ujian tidak bisa dihapus karena sudah memiliki sesi.');
         }
 
         $this->ujianRepo->delete($ujian);

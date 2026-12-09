@@ -9,10 +9,10 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import FloatingVue from 'floating-vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
-import { toast } from 'vue-sonner';
 import ToastProvider from './Components/ToastProvider.vue';
 import GlobalLoadingScreen from './Components/Shared/GlobalLoadingScreen.vue';
 import { setupGlobalLoadingRouter } from './Composables/useGlobalLoadingRouter';
+import { queueNotification } from './Composables/useDeferredNotifications';
 
 if (typeof window !== 'undefined' && typeof route !== 'undefined') {
     window.route = window.route || route;
@@ -69,13 +69,13 @@ router.on('success', (event) => {
     const page = event?.detail?.page || event?.page;
     if (!page?.props) return;
     if (page.props.flash?.success) {
-        toast.success(page.props.flash.success);
+        queueNotification('success', page.props.flash.success);
     }
     if (page.props.flash?.error) {
-        toast.error(page.props.flash.error);
+        queueNotification('error', page.props.flash.error);
     }
     if (page.props.status) {
-        toast(page.props.status);
+        queueNotification('info', page.props.status);
     }
 });
 
@@ -84,6 +84,6 @@ router.on('error', (event) => {
     if (!errors) return;
     const messages = Object.values(errors).flat().filter(Boolean);
     if (messages.length > 0) {
-        toast.error(messages[0]);
+        queueNotification('error', messages[0]);
     }
 });

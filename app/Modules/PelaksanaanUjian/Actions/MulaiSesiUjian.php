@@ -3,6 +3,7 @@
 namespace App\Modules\PelaksanaanUjian\Actions;
 
 use App\Enums\StatusSesi;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengguna;
 use App\Models\Ujian;
 use App\Modules\Keamanan\Services\LayananKeamanan;
@@ -60,22 +61,22 @@ class MulaiSesiUjian
                 $slot = $this->slotRepo->temukanUntukUpdate($slotUjianId);
 
                 if (! $slot->aktif) {
-                    throw new \RuntimeException('Sesi ujian tidak aktif.');
+                    throw new PesanPenggunaException('Sesi ujian tidak aktif.');
                 }
 
                 if (! $slot->periodeUjian->sedangAktif()) {
-                    throw new \RuntimeException('Jadwal ujian ini sudah tidak berlaku.');
+                    throw new PesanPenggunaException('Jadwal ujian ini sudah tidak berlaku.');
                 }
 
                 if (now()->toDateString() !== $slot->tanggal->toDateString()) {
-                    throw new \RuntimeException('Sesi ujian tidak tersedia pada hari ini. Jadwal: '.$slot->tanggal->locale('id')->isoFormat('dddd, D MMMM Y').'.');
+                    throw new PesanPenggunaException('Sesi ujian tidak tersedia pada hari ini. Jadwal: '.$slot->tanggal->locale('id')->isoFormat('dddd, D MMMM Y').'.');
                 }
 
                 $activeSession = $this->sesiRepo->temukanSesiAktif($penggunaId);
                 if ($activeSession !== null) {
                     if ($activeSession->slot_ujian_id !== $slot->id
                         || $activeSession->ujian_id !== $slot->periodeUjian->ujian_id) {
-                        throw new \RuntimeException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
+                        throw new PesanPenggunaException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
                     }
 
                     return new HasilSesiDimulai(
@@ -91,11 +92,11 @@ class MulaiSesiUjian
                     ->format('H:i');
 
                 if ($now < $start) {
-                    throw new \RuntimeException('Sesi ujian belum dibuka. Mulai pukul '.$start.' WIB.');
+                    throw new PesanPenggunaException('Sesi ujian belum dibuka. Mulai pukul '.$start.' WIB.');
                 }
 
                 if ($now > $lateDeadline) {
-                    throw new \RuntimeException('Waktu masuk ujian telah berakhir. Batas keterlambatan pukul '.$lateDeadline.' WIB.');
+                    throw new PesanPenggunaException('Waktu masuk ujian telah berakhir. Batas keterlambatan pukul '.$lateDeadline.' WIB.');
                 }
 
                 $this->layananPendaftaran->pastikanBolehMulai(
@@ -104,14 +105,14 @@ class MulaiSesiUjian
                 );
 
                 if ($this->sesiRepo->memilikiSesiUntukPeriode($penggunaId, $slot->periode_ujian_id)) {
-                    throw new \RuntimeException('Anda sudah mengikuti ujian pada periode ini. Satu percobaan per periode.');
+                    throw new PesanPenggunaException('Anda sudah mengikuti ujian pada periode ini. Satu percobaan per periode.');
                 }
 
                 $ujian = $slot->periodeUjian->ujian;
                 $ujian->loadMissing('programTes');
 
                 if (! $ujian->aktif || ! $ujian->programTes->aktif) {
-                    throw new \RuntimeException('Ujian resmi ini sedang tidak aktif.');
+                    throw new PesanPenggunaException('Ujian resmi ini sedang tidak aktif.');
                 }
 
                 $ujian->loadMissing('partUjian.section');
@@ -124,7 +125,7 @@ class MulaiSesiUjian
                 $partPertama = $ujian->partUjian->sortBy('urutan')->first();
 
                 if ($partPertama === null) {
-                    throw new \RuntimeException('Ujian belum memiliki part soal.');
+                    throw new PesanPenggunaException('Ujian belum memiliki part soal.');
                 }
 
                 if ($swafoto !== null) {
@@ -183,7 +184,7 @@ class MulaiSesiUjian
             $ujian = $this->ujianRepo->temukanTryout($ujianId);
 
             if ($ujian === null) {
-                throw new \RuntimeException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
+                throw new PesanPenggunaException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
             }
 
             $activeSession = $this->sesiRepo->temukanSesiAktif($penggunaId);
@@ -196,19 +197,19 @@ class MulaiSesiUjian
                     );
                 }
 
-                throw new \RuntimeException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
+                throw new PesanPenggunaException('Selesaikan sesi ujian yang sedang berjalan terlebih dahulu.');
             }
 
             if (! $ujian->aktif || ! $ujian->programTes->aktif) {
-                throw new \RuntimeException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
+                throw new PesanPenggunaException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
             }
 
             if (! $pengguna->adalahPesertaUjian()) {
-                throw new \RuntimeException('Hanya peserta ujian yang dapat mengikuti tryout.');
+                throw new PesanPenggunaException('Hanya peserta ujian yang dapat mengikuti tryout.');
             }
 
             if (! $ujian->terbukaUntuk($pengguna)) {
-                throw new \RuntimeException('Ujian ini tidak tersedia untuk program studi Anda.');
+                throw new PesanPenggunaException('Ujian ini tidak tersedia untuk program studi Anda.');
             }
 
             $snapshotPenilaian = $this->layananAturan->snapshotProgram($ujian->program_tes_id);
@@ -219,7 +220,7 @@ class MulaiSesiUjian
             $partPertama = $ujian->partUjian->sortBy('urutan')->first();
 
             if ($partPertama === null) {
-                throw new \RuntimeException('Ujian belum memiliki part soal.');
+                throw new PesanPenggunaException('Ujian belum memiliki part soal.');
             }
 
             $mulaiPada = now();
@@ -282,7 +283,7 @@ class MulaiSesiUjian
         $parts = $ujian->partUjian;
 
         if ($parts->isEmpty()) {
-            throw new \RuntimeException('Ujian belum memiliki part soal.');
+            throw new PesanPenggunaException('Ujian belum memiliki part soal.');
         }
 
         $totalDurasiSection = 0;
@@ -292,7 +293,7 @@ class MulaiSesiUjian
         }
 
         if ($totalDurasiSection > (int) $ujian->durasi_menit) {
-            throw new \RuntimeException(
+            throw new PesanPenggunaException(
                 "Total durasi section ({$totalDurasiSection} menit) melebihi durasi total ujian ({$ujian->durasi_menit} menit).",
             );
         }
@@ -312,7 +313,7 @@ class MulaiSesiUjian
         $tanpaAturan = $idSectionSoal->diff($idSectionAturan);
 
         if ($tanpaAturan->isNotEmpty()) {
-            throw new \RuntimeException(
+            throw new PesanPenggunaException(
                 'Terdapat section pada ujian yang belum memiliki aturan penilaian: '.
                 $tanpaAturan->implode(', ').'.',
             );
@@ -325,13 +326,13 @@ class MulaiSesiUjian
             $skorMentahMaksimum = (int) ($rule['skor_mentah_maksimum'] ?? 0);
 
             if ($jumlahSoal === 0) {
-                throw new \RuntimeException(
+                throw new PesanPenggunaException(
                     "Ujian belum memiliki soal untuk section {$namaSection}.",
                 );
             }
 
             if ($jumlahSoal > $skorMentahMaksimum) {
-                throw new \RuntimeException(
+                throw new PesanPenggunaException(
                     "Jumlah soal {$namaSection} ({$jumlahSoal}) melebihi skor mentah (Raw) maksimum ({$skorMentahMaksimum}).",
                 );
             }

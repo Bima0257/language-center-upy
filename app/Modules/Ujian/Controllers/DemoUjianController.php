@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\SimpanJawabanDemoRequest;
 use App\Models\Pengguna;
@@ -72,7 +73,7 @@ class DemoUjianController extends Controller
     ): JsonResponse {
         try {
             $hasil = $hitungPenilaianDemo->execute($ujian, (array) $request->validated('jawaban'));
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 

@@ -11,6 +11,7 @@ use App\Models\Pengaturan;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
+use App\Models\Role;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Models\SlotUjian;
@@ -150,6 +151,35 @@ class PengawasanTest extends TestCase
         );
     }
 
+    public function test_halaman_ditandai_hanya_menampilkan_tab_tinjauan(): void
+    {
+        $this->masukSebagai('admin');
+
+        $page = $this->get(route('pengawas.ditandai'))->assertOk()->inertiaPage();
+
+        $this->assertTrue($page['props']['halamanDitandai']);
+        $this->assertTrue($page['props']['canViewFlagged']);
+        $this->assertTrue($page['props']['canViewDetail']);
+        $this->assertCount(0, $page['props']['sesiAktif']);
+    }
+
+    public function test_dashboard_tidak_mengirim_data_tinjauan_tanpa_permission(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+        $role = Role::create(['name' => 'pengawas-terbatas', 'guard_name' => 'web']);
+        $role->syncPermissions(['pengawas.dasbor']);
+        $pengguna->assignRole($role);
+
+        $page = $this->actingAs($pengguna)
+            ->get(route('pengawas.dasbor'))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertFalse($page['props']['canViewFlagged']);
+        $this->assertFalse($page['props']['canViewDetail']);
+        $this->assertCount(0, $page['props']['sesiDitandai']);
+    }
+
     public function test_batas_pelanggaran_sesi_memakai_snapshot(): void
     {
         $this->masukSebagai('admin');
@@ -212,6 +242,28 @@ class PengawasanTest extends TestCase
         ])->assertSessionHas('error');
 
         $this->assertSame(StatusSesi::SUBMITTED, $sesiSubmitted->fresh()->status);
+    }
+
+    public function test_alasan_penghentian_sesi_disaring_dari_html(): void
+    {
+        $this->masukSebagai('admin');
+
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $sesiBerjalan = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
+            'status' => StatusSesi::IN_PROGRESS,
+            'diserahkan_pada' => null,
+        ]);
+
+        $this->post(route('pengawas.sesi.hentikan', $sesiBerjalan->id), [
+            'alasan' => '<script>alert("x")</script> Pelanggaran <b>berat</b>',
+        ])->assertRedirect();
+
+        $alasan = (string) $sesiBerjalan->fresh()->alasan_penghentian;
+
+        $this->assertStringNotContainsString('<script>', $alasan);
+        $this->assertStringNotContainsString('<b>', $alasan);
+        $this->assertStringContainsString('Pelanggaran', $alasan);
     }
 
     public function test_review_sah_menerbitkan_sertifikat_dan_mengunci_keputusan(): void

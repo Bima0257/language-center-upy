@@ -2,6 +2,7 @@
 
 namespace App\Modules\Cms\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cms\PerbaruiTentangRequest;
 use App\Modules\Cms\Services\LayananTentang;
@@ -34,7 +35,7 @@ class TentangController extends Controller
                 $gambar,
                 $request->boolean('hapus_gambar'),
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->withErrors(['gambar' => $exception->getMessage()]);
         }
 

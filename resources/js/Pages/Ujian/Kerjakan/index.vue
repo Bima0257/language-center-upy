@@ -298,7 +298,7 @@ const {
 } = useKeamananUjian({
     sesiUjianId: props.sesiUjian.id,
     heartbeatInterval: 30000,
-    batasPelanggaran: Number(props.sesiUjian.batas_pelanggaran || 3),
+    batasPelanggaran: Number(props.sesiUjian.batas_pelanggaran ?? 3),
     jumlahPelanggaran: Number(props.sesiUjian.jumlah_pelanggaran || 0),
     onHeartbeat: (data) => tanganiHasilWaktu(data),
 });
@@ -571,8 +571,8 @@ watch(
 );
 
 watch(strikeCount, (val) => {
-    if (val >= batasPelanggaran) {
-        showViolationModal.value = false;
+    if (val > batasPelanggaran) {
+        showViolationModal.value = true;
     }
 });
 
@@ -614,7 +614,14 @@ onUnmounted(() => {
         :theme-mode="isDark ? 'dark' : 'light'"
         @toggle-theme="toggleTheme"
     >
-        <div class="flex h-full min-h-0 flex-col bg-canvas">
+        <div
+            class="flex h-full min-h-0 select-none flex-col bg-canvas"
+            @copy.prevent
+            @cut.prevent
+            @paste.prevent
+            @selectstart.prevent
+            @dragstart.prevent
+        >
             <ExamNavigationCard
                 v-if="partUjianAktif"
                 :section-name="currentSectionName"
@@ -666,7 +673,7 @@ onUnmounted(() => {
                             <span
                                 v-if="strikeCount > 0"
                                 :class="
-                                    strikeCount >= batasPelanggaran
+                                    strikeCount > batasPelanggaran
                                         ? 'text-error-red font-bold'
                                         : 'text-warning'
                                 "
@@ -779,6 +786,7 @@ onUnmounted(() => {
         :message="currentViolation?.type?.replace(/_/g, ' ') || ''"
         :strike="strikeCount"
         :batas="batasPelanggaran"
+        :sesi-resmi="Boolean(sesiUjian.slot_ujian_id)"
         @back="backToExam"
         @close="backToExam"
     />

@@ -5,11 +5,13 @@ namespace App\Modules\Keamanan\Actions;
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\StatusSesi;
 use App\Enums\TipeNotifikasi;
+use App\Exceptions\PesanPenggunaException;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
 use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class HentikanSesi
 {
@@ -25,13 +27,13 @@ class HentikanSesi
             $sesi = $this->sesiRepo->temukanUntukUpdate($sesiId);
 
             if ($sesi->status !== StatusSesi::IN_PROGRESS) {
-                throw new \RuntimeException('Hanya sesi ujian yang sedang berjalan yang dapat dihentikan.');
+                throw new PesanPenggunaException('Hanya sesi ujian yang sedang berjalan yang dapat dihentikan.');
             }
 
-            $alasan = trim($alasan);
+            $alasan = Str::limit(strip_tags(trim($alasan)), 255);
 
             if ($alasan === '') {
-                throw new \RuntimeException('Alasan penghentian wajib diisi.');
+                throw new PesanPenggunaException('Alasan penghentian wajib diisi.');
             }
 
             $this->sesiPartRepo->selesaikanSemuaTerbuka(

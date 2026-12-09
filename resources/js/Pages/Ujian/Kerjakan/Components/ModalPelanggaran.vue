@@ -6,6 +6,7 @@ defineProps({
     message: { type: String, default: '' },
     strike: { type: Number, default: 0 },
     batas: { type: Number, default: 3 },
+    sesiResmi: { type: Boolean, default: true },
 });
 
 defineEmits(['close', 'back']);
@@ -27,9 +28,29 @@ defineEmits(['close', 'back']);
                             <IconAlertTriangle :size="24" />
                         </BaseIconBadge>
                         <div class="flex-1">
-                            <h3 id="violation-modal-title" class="text-title-lg font-semibold text-text-heading mb-1">Peringatan Ke-{{ strike }}</h3>
+                            <h3 id="violation-modal-title" class="text-title-lg font-semibold text-text-heading mb-1">
+                                {{ strike > batas ? 'Batas Pelanggaran Terlampaui' : 'Peringatan Pelanggaran' }}
+                            </h3>
                             <p class="text-text-body text-body-md">{{ message || 'Aktivitas mencurigakan terdeteksi.' }}</p>
-                            <p class="text-error-red text-label-md mt-2 font-medium">{{ batas }} pelanggaran = sesi dihentikan.</p>
+                            <p class="text-error-red text-label-md mt-2 font-medium">
+                                <template v-if="strike > batas">
+                                    <template v-if="sesiResmi">
+                                        Sesi Anda ditandai dan menunggu keputusan pengawas. Anda masih dapat melanjutkan ujian.
+                                    </template>
+                                    <template v-else>
+                                        Batas maksimum terlampaui. Pelanggaran tetap dicatat.
+                                    </template>
+                                </template>
+                                <template v-else>
+                                    Batas maksimum {{ batas }} pelanggaran.
+                                    <template v-if="sesiResmi">
+                                        Melebihi batas akan menandai sesi untuk tinjauan pengawas.
+                                    </template>
+                                    <template v-else>
+                                        Pelanggaran akan tetap dicatat.
+                                    </template>
+                                </template>
+                            </p>
                             <button
                                 type="button"
                                 @click="$emit('back')"

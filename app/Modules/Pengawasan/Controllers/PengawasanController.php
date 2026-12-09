@@ -2,10 +2,13 @@
 
 namespace App\Modules\Pengawasan\Controllers;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pengawasan\HentikanSesiRequest;
 use App\Http\Requests\Pengawasan\KoreksiTinjauanRequest;
+use App\Models\Pengguna;
 use App\Models\SesiUjian;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\Keamanan\Actions\HentikanSesi;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\Pengawasan\Actions\TinjauSesi;
@@ -23,13 +26,25 @@ class PengawasanController extends Controller
         private TinjauSesi $tinjauSesi,
         private HentikanSesi $hentikanSesi,
         private SesiUjianRepositoryInterface $sesiRepo,
+        private IdentityContract $identity,
     ) {}
 
     public function dasbor(): Response
     {
+        $pengguna = auth()->user();
+        $canViewFlagged = $pengguna instanceof Pengguna
+            && $this->punyaIzin($pengguna, 'pengawas.ditandai');
+        $canViewDetail = $pengguna instanceof Pengguna
+            && $this->punyaIzin($pengguna, 'pengawas.sesi.detail');
+
         return Inertia::render('Pengawas/Dasbor/index', [
             'sesiAktif' => $this->layananPengawasan->ambilSesiAktif(),
-            'sesiDitandai' => $this->layananPengawasan->ambilSesiDitandai(),
+            'sesiDitandai' => $canViewFlagged
+                ? $this->layananPengawasan->ambilSesiDitandai()
+                : collect(),
+            'canViewFlagged' => $canViewFlagged,
+            'canViewDetail' => $canViewDetail,
+            'halamanDitandai' => false,
         ]);
     }
 
@@ -56,7 +71,7 @@ class PengawasanController extends Controller
     {
         try {
             $this->hentikanSesi->execute($sesiUjian->id, $request->validated('alasan'));
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -94,9 +109,22 @@ class PengawasanController extends Controller
 
     public function sesiDitandai(): Response
     {
+        $pengguna = auth()->user();
+        $canViewDetail = $pengguna instanceof Pengguna
+            && $this->punyaIzin($pengguna, 'pengawas.sesi.detail');
+
         return Inertia::render('Pengawas/Dasbor/index', [
             'sesiAktif' => collect(),
             'sesiDitandai' => $this->layananPengawasan->ambilSesiDitandai(),
+            'canViewFlagged' => true,
+            'canViewDetail' => $canViewDetail,
+            'halamanDitandai' => true,
         ]);
+    }
+
+    private function punyaIzin(Pengguna $pengguna, string $permission): bool
+    {
+        return $this->identity->userHasRole($pengguna, 'superadmin')
+            || $this->identity->userHasPermission($pengguna, $permission);
     }
 }

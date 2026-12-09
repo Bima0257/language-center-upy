@@ -3,6 +3,7 @@
 namespace App\Modules\Pengguna\Services;
 
 use App\Enums\JenisPeserta;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengguna;
 use App\Modules\DataInduk\Repositories\Contracts\FakultasRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
@@ -138,7 +139,7 @@ class LayananOrientasi
             : $profil->fakultas_id;
 
         if ($prodiBaru !== $profil->program_studi_id || $fakultasBaru !== $profil->fakultas_id) {
-            throw new \RuntimeException('Program studi tidak dapat diubah setelah pendaftaran disetujui atau ujian diikuti. Hubungi admin.');
+            throw new PesanPenggunaException('Program studi tidak dapat diubah setelah pendaftaran disetujui atau ujian diikuti. Hubungi admin.');
         }
     }
 }

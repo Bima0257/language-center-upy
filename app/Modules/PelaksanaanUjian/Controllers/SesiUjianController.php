@@ -5,6 +5,7 @@ namespace App\Modules\PelaksanaanUjian\Controllers;
 use App\Enums\JenisPelanggaran;
 use App\Enums\ModeUjian;
 use App\Enums\StatusSesi;
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjadwalan\FilterJadwalUjianRequest;
 use App\Http\Requests\Ujian\FilterRiwayatUjianRequest;
@@ -162,7 +163,7 @@ class SesiUjianController extends Controller
 
         try {
             $this->layananPendaftaran->pastikanBolehMulai($pengguna, $slotUjian);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return to_route('ujian.jadwal')->with('error', $exception->getMessage());
         }
 
@@ -178,7 +179,7 @@ class SesiUjianController extends Controller
                 penggunaId: auth()->id(),
                 ujianId: $ujian->id,
             );
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -213,7 +214,7 @@ class SesiUjianController extends Controller
                 agenPenggunaPerangkat: (string) ($request->userAgent() ?? ''),
                 swafoto: $request->file('swafoto'),
             );
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -303,7 +304,7 @@ class SesiUjianController extends Controller
 
         try {
             $this->serahkanUjian->execute($sesiUjian->id);
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             $sesiTerkini = $sesiUjian->fresh();
 
             if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
@@ -340,6 +341,8 @@ class SesiUjianController extends Controller
             'jumlah_pelanggaran' => $hasil->jumlahPelanggaran,
             'batas_pelanggaran' => $sesiUjian->batasPelanggaranMaksimum(),
             'sesi_aktif' => $hasil->sesiAktif,
+            'batas_dilewati' => $hasil->batasDilewati,
+            'ditandai' => $hasil->ditandai,
             'peringatan' => $hasil->sesiAktif && ! $hasil->dihentikan,
         ]);
     }

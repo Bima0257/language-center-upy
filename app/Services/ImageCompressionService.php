@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -34,7 +35,7 @@ class ImageCompressionService
 
         if ($dimensions === false) {
             if ($sizeBytes > $maxBytes) {
-                throw new \RuntimeException('Berkas gambar tidak valid atau tidak dapat dikompres.');
+                throw new PesanPenggunaException('Berkas gambar tidak valid atau tidak dapat dikompres.');
             }
 
             return null;
@@ -48,13 +49,13 @@ class ImageCompressionService
         }
 
         if ($pixelSize > $this->absoluteMaxDimension()) {
-            throw new \RuntimeException('Dimensi gambar terlalu besar untuk diproses.');
+            throw new PesanPenggunaException('Dimensi gambar terlalu besar untuk diproses.');
         }
 
         try {
             $image = $this->images->decodePath($fullPath);
         } catch (\Throwable) {
-            throw new \RuntimeException('Berkas gambar tidak valid atau tidak dapat dikompres.');
+            throw new PesanPenggunaException('Berkas gambar tidak valid atau tidak dapat dikompres.');
         }
 
         $encoded = $this->encodeUnderLimit($image);
@@ -82,17 +83,17 @@ class ImageCompressionService
         $dimensions = $realPath === false ? false : @getimagesize($realPath);
 
         if ($dimensions === false) {
-            throw new \RuntimeException('Berkas gambar tidak valid.');
+            throw new PesanPenggunaException('Berkas gambar tidak valid.');
         }
 
         if (max($dimensions[0], $dimensions[1]) > $this->absoluteMaxDimension()) {
-            throw new \RuntimeException('Dimensi gambar terlalu besar untuk diproses.');
+            throw new PesanPenggunaException('Dimensi gambar terlalu besar untuk diproses.');
         }
 
         try {
             $image = $this->images->decodeSplFileInfo($file);
         } catch (\Throwable) {
-            throw new \RuntimeException('Berkas gambar tidak valid.');
+            throw new PesanPenggunaException('Berkas gambar tidak valid.');
         }
 
         $encoded = $this->encodeUnderLimit($image);
@@ -141,7 +142,7 @@ class ImageCompressionService
             }
         }
 
-        throw new \RuntimeException('Gambar tidak dapat dikompres hingga di bawah '.$this->maxMegabytes().'MB.');
+        throw new PesanPenggunaException('Gambar tidak dapat dikompres hingga di bawah '.$this->maxMegabytes().'MB.');
     }
 
     private function maxBytes(): int

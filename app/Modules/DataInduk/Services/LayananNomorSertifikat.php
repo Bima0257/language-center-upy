@@ -2,6 +2,7 @@
 
 namespace App\Modules\DataInduk\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengaturan;
 use App\Models\ProgramTes;
 use App\Modules\DataInduk\Repositories\Contracts\UrutanKodeRepositoryInterface;
@@ -21,7 +22,7 @@ class LayananNomorSertifikat
         $format = (string) Pengaturan::ambil('certificate_number_format', self::FORMAT_BAWAAN);
 
         if (! str_contains($format, '{nomor}') || ! str_contains($format, '{tahun}')) {
-            throw new \RuntimeException('Format nomor sertifikat wajib memakai placeholder {nomor} dan {tahun}.');
+            throw new PesanPenggunaException('Format nomor sertifikat wajib memakai placeholder {nomor} dan {tahun}.');
         }
 
         $nomorUrut = $this->urutanRepo->nilaiBerikutnyaDenganBatas(
@@ -62,11 +63,11 @@ class LayananNomorSertifikat
         );
 
         if (str_contains($nomor, '{') || str_contains($nomor, '}')) {
-            throw new \RuntimeException('Format nomor sertifikat memakai placeholder yang tidak didukung.');
+            throw new PesanPenggunaException('Format nomor sertifikat memakai placeholder yang tidak didukung.');
         }
 
         if (strlen($nomor) > 50) {
-            throw new \RuntimeException('Nomor sertifikat melebihi 50 karakter.');
+            throw new PesanPenggunaException('Nomor sertifikat melebihi 50 karakter.');
         }
 
         return $nomor;

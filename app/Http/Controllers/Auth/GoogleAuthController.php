@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
 use App\Modules\Pengguna\Services\LayananAutentikasiGoogle;
@@ -74,7 +75,7 @@ class GoogleAuthController extends Controller
                 ?? false) === true;
 
             if (blank($googleId)) {
-                throw new \RuntimeException('Identitas Google tidak valid.');
+                throw new PesanPenggunaException('Identitas Google tidak valid.');
             }
 
             if (
@@ -82,11 +83,11 @@ class GoogleAuthController extends Controller
                 || blank($googleEmail)
                 || filter_var($googleEmail, FILTER_VALIDATE_EMAIL) === false
             ) {
-                throw new \RuntimeException('Email Google tidak tersedia.');
+                throw new PesanPenggunaException('Email Google tidak tersedia.');
             }
 
             if (! $emailVerified) {
-                throw new \RuntimeException('Email Google belum terverifikasi.');
+                throw new PesanPenggunaException('Email Google belum terverifikasi.');
             }
 
             $googleEmail = Str::lower(trim($googleEmail));
@@ -100,7 +101,7 @@ class GoogleAuthController extends Controller
                 && $penggunaDenganEmail !== null
                 && $penggunaDenganGoogle->id !== $penggunaDenganEmail->id
             ) {
-                throw new \RuntimeException('Identitas Google terhubung ke akun yang berbeda.');
+                throw new PesanPenggunaException('Identitas Google terhubung ke akun yang berbeda.');
             }
 
             if (
@@ -108,7 +109,7 @@ class GoogleAuthController extends Controller
                 && $penggunaDenganEmail?->google_id !== null
                 && $penggunaDenganEmail->google_id !== $googleId
             ) {
-                throw new \RuntimeException('Email sudah terhubung ke akun Google lain.');
+                throw new PesanPenggunaException('Email sudah terhubung ke akun Google lain.');
             }
 
             $pengguna = $penggunaDenganGoogle ?? $penggunaDenganEmail;

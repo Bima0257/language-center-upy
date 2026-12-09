@@ -3,6 +3,7 @@
 namespace App\Modules\Ujian\Services;
 
 use App\Enums\JenisMedia;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\MateriSoal;
 use App\Models\MediaMateriSoal;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
@@ -50,7 +51,7 @@ class LayananMateriSoal
 
                 $materiAkhir = $this->materiSoalRepo->find($materi->id);
                 if ($materiAkhir === null) {
-                    throw new \RuntimeException('Materi soal tidak ditemukan setelah disimpan.');
+                    throw new PesanPenggunaException('Materi soal tidak ditemukan setelah disimpan.');
                 }
 
                 $this->kebijakanMateri->pastikanIsiMateri($materiAkhir, 'materi_soal');
@@ -86,7 +87,7 @@ class LayananMateriSoal
 
                 $materiAkhir = $this->materiSoalRepo->find($materi->id);
                 if ($materiAkhir === null) {
-                    throw new \RuntimeException('Materi soal tidak ditemukan setelah diperbarui.');
+                    throw new PesanPenggunaException('Materi soal tidak ditemukan setelah diperbarui.');
                 }
 
                 $this->kebijakanMateri->pastikanIsiMateri($materiAkhir, 'materi_soal');
@@ -109,7 +110,7 @@ class LayananMateriSoal
             $this->pastikanBankBelumDikunci($materi->bank_soal_id, 'dihapus');
 
             if ($this->materiSoalRepo->memilikiSoal($materi->id)) {
-                throw new \RuntimeException('Materi soal tidak bisa dihapus karena masih dipakai oleh soal.');
+                throw new PesanPenggunaException('Materi soal tidak bisa dihapus karena masih dipakai oleh soal.');
             }
 
             $this->materiSoalRepo->delete($materi);
@@ -140,7 +141,7 @@ class LayananMateriSoal
 
             $materiAkhir = $this->materiSoalRepo->find($materi->id);
             if ($materiAkhir === null) {
-                throw new \RuntimeException('Materi soal tidak ditemukan setelah media dihapus.');
+                throw new PesanPenggunaException('Materi soal tidak ditemukan setelah media dihapus.');
             }
 
             $this->kebijakanMateri->pastikanIsiMateri($materiAkhir, 'materi_soal');
@@ -224,7 +225,7 @@ class LayananMateriSoal
     private function pastikanBankBelumDikunci(string $bankSoalId, string $aksi): void
     {
         if ($this->bankSoalRepo->digunakanDalamUjian($bankSoalId)) {
-            throw new \RuntimeException("Materi soal tidak bisa {$aksi} karena bank soal sudah digunakan di ujian.");
+            throw new PesanPenggunaException("Materi soal tidak bisa {$aksi} karena bank soal sudah digunakan di ujian.");
         }
     }
 

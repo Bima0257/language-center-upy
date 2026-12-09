@@ -16,6 +16,7 @@ use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianReposito
 use App\Modules\Pengawasan\DTOs\DataKeputusanTinjauan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class TinjauSesi
@@ -92,7 +93,7 @@ class TinjauSesi
             $pesan = "Keputusan tinjauan ujian Anda: {$labelKeputusan}.";
 
             if (filled($keputusan->catatan)) {
-                $pesan .= ' Catatan: '.strip_tags((string) $keputusan->catatan);
+                $pesan .= ' Catatan: '.Str::limit(strip_tags((string) $keputusan->catatan), 500);
             }
 
             $this->kirimNotifikasi->execute(new DataNotifikasiBaru(

@@ -23,7 +23,7 @@ class EnsureUserActive
         $request->session()->regenerateToken();
 
         if ($request->expectsJson()) {
-            abort(401, 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.');
+            abort(403, 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.');
         }
 
         return redirect()->route('login')

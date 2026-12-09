@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ujian\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\BankSoal;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
@@ -80,7 +81,7 @@ class LayananBankSoal
             || $bankSoal->partSoal()->exists()
             || $bankSoal->materiSoal()->exists()
             || $this->bankSoalRepo->digunakanDalamUjian($bankSoal->id)) {
-            throw new \RuntimeException('Bank soal tidak bisa dihapus karena masih memiliki soal, part soal, materi, atau digunakan di ujian.');
+            throw new PesanPenggunaException('Bank soal tidak bisa dihapus karena masih memiliki soal, part soal, materi, atau digunakan di ujian.');
         }
 
         $this->bankSoalRepo->delete($bankSoal);

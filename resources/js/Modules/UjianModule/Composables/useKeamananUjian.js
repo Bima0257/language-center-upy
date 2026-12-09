@@ -10,7 +10,12 @@ export function useKeamananUjian({
 }) {
     const violations = ref([]);
     const isFullscreen = ref(false);
-    const batasPelanggaran = Math.max(1, Number(batasPelanggaranInput) || 3);
+    const batasAwal = Number(batasPelanggaranInput);
+    const batasPelanggaran = batasPelanggaranInput !== null
+        && batasPelanggaranInput !== undefined
+        && Number.isFinite(batasAwal)
+        ? Math.max(0, batasAwal)
+        : 3;
     const strikeCount = ref(Math.max(0, Number(jumlahPelanggaranAwal) || 0));
     let heartbeatTimer = null;
     let abaikanPelanggaranFullscreen = false;
@@ -98,12 +103,19 @@ export function useKeamananUjian({
             (e.ctrlKey && e.shiftKey && ['I', 'C', 'J'].includes(e.key.toUpperCase())) ||
             (e.ctrlKey && e.key.toUpperCase() === 'U')) {
             e.preventDefault();
+            violations.value.push({ type: 'devtools', time: Date.now() });
             logViolation('devtools');
         }
     }
 
     function preventContextMenu(e) {
         e.preventDefault();
+    }
+
+    function cegahClipboard(event) {
+        event.preventDefault();
+        violations.value.push({ type: 'copy_paste', time: Date.now() });
+        logViolation('copy_paste', { aksi: event.type });
     }
 
     function startHeartbeat() {
@@ -123,6 +135,9 @@ export function useKeamananUjian({
         document.addEventListener('fullscreenchange', handleFullscreenChange);
         document.addEventListener('contextmenu', preventContextMenu);
         document.addEventListener('keydown', handleKeydown);
+        document.addEventListener('copy', cegahClipboard);
+        document.addEventListener('cut', cegahClipboard);
+        document.addEventListener('paste', cegahClipboard);
     }
 
     function removeListeners() {
@@ -130,6 +145,9 @@ export function useKeamananUjian({
         document.removeEventListener('fullscreenchange', handleFullscreenChange);
         document.removeEventListener('contextmenu', preventContextMenu);
         document.removeEventListener('keydown', handleKeydown);
+        document.removeEventListener('copy', cegahClipboard);
+        document.removeEventListener('cut', cegahClipboard);
+        document.removeEventListener('paste', cegahClipboard);
     }
 
     onUnmounted(() => deactivate());

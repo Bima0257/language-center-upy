@@ -5,6 +5,7 @@ namespace App\Modules\PelaksanaanUjian\Actions;
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\StatusSesi;
 use App\Enums\TipeNotifikasi;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Actions\TerbitkanSertifikat;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
@@ -40,11 +41,11 @@ class SerahkanUjian
             $sesi = $this->sesiRepo->temukanDenganJawabanUntukUpdate($sesiId);
 
             if (! $sesi || $sesi->status === StatusSesi::SUBMITTED) {
-                throw new \RuntimeException('Ujian sudah disubmit sebelumnya.');
+                throw new PesanPenggunaException('Ujian sudah disubmit sebelumnya.');
             }
 
             if ($sesi->status !== StatusSesi::IN_PROGRESS) {
-                throw new \RuntimeException('Sesi ujian sudah tidak aktif dan tidak dapat dinilai.');
+                throw new PesanPenggunaException('Sesi ujian sudah tidak aktif dan tidak dapat dinilai.');
             }
 
             $this->sesiPartRepo->selesaikanSemuaTerbuka($sesiId, $alasan, now());
@@ -78,11 +79,12 @@ class SerahkanUjian
             ];
 
             $batasPelanggaran = $sesi->batasPelanggaranMaksimum();
-            $ditandai = $sesi->ditandai || $sesi->jumlah_pelanggaran >= $batasPelanggaran;
+            $sesiResmi = $sesi->slot_ujian_id !== null;
+            $ditandai = $sesi->ditandai || ($sesiResmi && $sesi->jumlah_pelanggaran > $batasPelanggaran);
 
             if ($ditandai) {
                 $updates['ditandai'] = true;
-                $updates['alasan_penandaan'] = "Pelanggaran mencapai {$batasPelanggaran} strike.";
+                $updates['alasan_penandaan'] = "Pelanggaran melebihi batas {$batasPelanggaran} strike.";
             }
 
             $this->sesiRepo->update($sesiId, $updates);
@@ -155,7 +157,7 @@ class SerahkanUjian
         $programTesId = $ujian?->program_tes_id;
 
         if ($programTesId === null) {
-            throw new \RuntimeException('Program tes untuk penilaian tidak ditemukan.');
+            throw new PesanPenggunaException('Program tes untuk penilaian tidak ditemukan.');
         }
 
         Log::warning('Sesi ujian tanpa snapshot penilaian, memakai skema aktif saat submit.', [

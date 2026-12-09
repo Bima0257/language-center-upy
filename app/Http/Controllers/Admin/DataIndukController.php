@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DataInduk\HapusPartSoalRequest;
 use App\Http\Requests\DataInduk\HapusSectionRequest;
@@ -52,7 +53,7 @@ class DataIndukController extends Controller
     {
         try {
             $this->layananDataInduk->buatSection($request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -73,7 +74,7 @@ class DataIndukController extends Controller
                 $section,
                 $request->validated()['bank_soal_konteks_id'] ?? null,
             );
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -98,7 +99,7 @@ class DataIndukController extends Controller
     {
         try {
             $this->layananDataInduk->buatProgramTes($request->validated());
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -116,7 +117,7 @@ class DataIndukController extends Controller
     {
         try {
             $this->layananDataInduk->hapusProgramTes($programTes);
-        } catch (\RuntimeException) {
+        } catch (PesanPenggunaException) {
             return back()->with('error', 'Program tes tidak bisa dihapus karena masih digunakan atau terjadi konflik data.');
         }
 
@@ -159,7 +160,7 @@ class DataIndukController extends Controller
                 $partSoal,
                 $request->validated()['bank_soal_konteks_id'] ?? null,
             );
-        } catch (\RuntimeException $e) {
+        } catch (PesanPenggunaException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -189,7 +190,7 @@ class DataIndukController extends Controller
     {
         try {
             $this->layananDataInduk->hapusFakultas($fakultas);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
@@ -239,7 +240,7 @@ class DataIndukController extends Controller
     {
         try {
             $this->layananDataInduk->hapusProgramStudi($programStudi);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 

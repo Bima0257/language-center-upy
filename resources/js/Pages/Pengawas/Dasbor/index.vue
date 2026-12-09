@@ -12,16 +12,25 @@ import { IconEye, IconRefresh } from '@tabler/icons-vue';
 const props = defineProps({
     sesiAktif: { type: Array, default: () => [] },
     sesiDitandai: { type: Array, default: () => [] },
+    canViewFlagged: { type: Boolean, default: false },
+    canViewDetail: { type: Boolean, default: false },
+    halamanDitandai: { type: Boolean, default: false },
 });
 
-const halamanDitandai = typeof window !== 'undefined'
-    && window.location.pathname.replace(/\/+$/, '').endsWith('/pengawas/ditandai');
+const activeTab = ref(props.halamanDitandai ? 'ditandai' : 'aktif');
+const tabs = computed(() => {
+    const items = [];
 
-const activeTab = ref(halamanDitandai ? 'ditandai' : 'aktif');
-const tabs = computed(() => [
-    { value: 'aktif', label: `Sesi Aktif (${props.sesiAktif.length})` },
-    { value: 'ditandai', label: `Perlu Tinjauan (${props.sesiDitandai.length})` },
-]);
+    if (!props.halamanDitandai) {
+        items.push({ value: 'aktif', label: `Sesi Aktif (${props.sesiAktif.length})` });
+    }
+
+    if (props.canViewFlagged) {
+        items.push({ value: 'ditandai', label: `Perlu Tinjauan (${props.sesiDitandai.length})` });
+    }
+
+    return items;
+});
 
 const tableData = computed(() => (
     activeTab.value === 'aktif' ? props.sesiAktif : props.sesiDitandai
@@ -120,9 +129,10 @@ function jumlahTerjawab(sesiUjian) {
 
 function pelanggaranVariant(sesiUjian) {
     const jumlah = Number(sesiUjian.jumlah_pelanggaran || 0);
-    const batas = Number(sesiUjian.batas_pelanggaran || 3);
+    const batas = Number(sesiUjian.batas_pelanggaran ?? 3);
 
-    if (jumlah >= batas) return 'danger';
+    if (jumlah > batas) return 'danger';
+    if (batas > 0 && jumlah === batas) return 'warning';
     if (jumlah > 0) return 'warning';
 
     return 'neutral';
@@ -130,9 +140,31 @@ function pelanggaranVariant(sesiUjian) {
 
 function pelanggaranLabel(sesiUjian) {
     const jumlah = Number(sesiUjian.jumlah_pelanggaran || 0);
-    const batas = sesiUjian.batas_pelanggaran;
+    const batas = Number(sesiUjian.batas_pelanggaran ?? 3);
 
-    return batas ? `${jumlah}/${batas}` : String(jumlah);
+    return `${jumlah}/${batas}`;
+}
+
+const statusSesiLabels = {
+    pending: 'Menunggu',
+    in_progress: 'Berlangsung',
+    submitted: 'Selesai',
+    terminated: 'Dihentikan',
+};
+
+const statusSesiVariants = {
+    pending: 'warning',
+    in_progress: 'pastel-blue',
+    submitted: 'success',
+    terminated: 'danger',
+};
+
+function statusSesi(sesiUjian) {
+    return statusSesiLabels[sesiUjian.status] || sesiUjian.status || '-';
+}
+
+function statusSesiVariant(sesiUjian) {
+    return statusSesiVariants[sesiUjian.status] || 'neutral';
 }
 
 function aksiDetail(sesiUjian, title = 'Lihat detail sesi') {
@@ -180,11 +212,16 @@ const columnsAktif = [
         accessorKey: 'jumlah_pelanggaran',
         header: 'Pelanggaran',
         meta: { align: 'center' },
-        cell: (info) => h(
-            BaseBadge,
-            { variant: pelanggaranVariant(info.row.original) },
-            () => pelanggaranLabel(info.row.original),
-        ),
+        cell: (info) => h('div', { class: 'flex flex-col items-center gap-1' }, [
+            h(
+                BaseBadge,
+                { variant: pelanggaranVariant(info.row.original) },
+                () => pelanggaranLabel(info.row.original),
+            ),
+            ...(info.row.original.ditandai
+                ? [h(BaseBadge, { variant: 'warning' }, () => 'Ditandai')]
+                : []),
+        ]),
     },
     {
         id: 'terjawab',
@@ -216,6 +253,15 @@ const columnsDitandai = [
         header: 'Ujian',
         accessorFn: (sesiUjian) => judulUjian(sesiUjian),
         cell: (info) => h('p', { class: 'max-w-xs truncate text-body-md text-text-body' }, judulUjian(info.row.original)),
+    },
+    {
+        id: 'status',
+        header: 'Status',
+        cell: (info) => h(
+            BaseBadge,
+            { variant: statusSesiVariant(info.row.original) },
+            () => statusSesi(info.row.original),
+        ),
     },
     {
         accessorKey: 'alasan_penandaan',
@@ -257,9 +303,13 @@ const columnsDitandai = [
     },
 ];
 
-const tableColumns = computed(() => (
-    activeTab.value === 'aktif' ? columnsAktif : columnsDitandai
-));
+const tableColumns = computed(() => {
+    const columns = activeTab.value === 'aktif' ? columnsAktif : columnsDitandai;
+
+    return props.canViewDetail
+        ? columns
+        : columns.filter((column) => column.id !== 'actions');
+});
 
 let refreshInterval = null;
 

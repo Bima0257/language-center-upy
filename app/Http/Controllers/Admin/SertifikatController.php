@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DataInduk\CabutSertifikatRequest;
 use App\Http\Requests\DataInduk\FilterSertifikatRequest;
@@ -67,7 +68,7 @@ class SertifikatController extends Controller
         try {
             $sesi = $this->sesiRepo->findOrFail($request->validated()['sesi_ujian_id']);
             $this->terbitkanSertifikat->executeManual($sesi);
-        } catch (\RuntimeException $exception) {
+        } catch (PesanPenggunaException $exception) {
             return back()->withErrors(['sesi_ujian_id' => $exception->getMessage()]);
         }
 

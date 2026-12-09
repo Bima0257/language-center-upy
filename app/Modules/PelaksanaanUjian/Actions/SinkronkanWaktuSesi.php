@@ -5,6 +5,7 @@ namespace App\Modules\PelaksanaanUjian\Actions;
 use App\Enums\AlasanSelesaiPart;
 use App\Enums\StatusSesi;
 use App\Enums\StatusWaktuSesi;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\PartUjian;
 use App\Models\SesiUjian;
 use App\Models\Ujian;
@@ -37,7 +38,7 @@ class SinkronkanWaktuSesi
             $parts = $this->partRepo->semuaUntukUjian($ujian);
 
             if ($parts->isEmpty()) {
-                throw new \RuntimeException('Ujian belum memiliki part soal.');
+                throw new PesanPenggunaException('Ujian belum memiliki part soal.');
             }
 
             $now = now();

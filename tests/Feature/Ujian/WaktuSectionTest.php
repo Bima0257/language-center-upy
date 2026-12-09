@@ -2,16 +2,22 @@
 
 namespace Tests\Feature\Ujian;
 
+use App\Enums\ModeUjian;
 use App\Enums\StatusSesi;
+use App\Enums\TipeNotifikasi;
 use App\Models\BankSoal;
+use App\Models\Notifikasi;
 use App\Models\PartUjian;
 use App\Models\Pengguna;
+use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\SesiPartUjian;
 use App\Models\SesiUjian;
+use App\Models\SlotUjian;
 use App\Models\Soal;
 use App\Models\Ujian;
+use App\Modules\Keamanan\Actions\CatatPelanggaran;
 use App\Modules\PelaksanaanUjian\Actions\SerahkanUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -133,21 +139,129 @@ class WaktuSectionTest extends TestCase
             ->assertJsonPath('jumlah_pelanggaran', 2);
     }
 
-    public function test_catat_pelanggaran_menghentikan_sesi_saat_batas_tercapai(): void
+    public function test_catat_pelanggaran_menandai_sesi_saat_batas_terlampaui(): void
     {
-        [$sesi] = $this->mulaiSesi();
+        $sesi = $this->buatSesiResmi(1);
+        $aksi = app(CatatPelanggaran::class);
 
-        $sesi->update(['batas_pelanggaran' => 1]);
+        $hasilPertama = $aksi->execute($sesi->id, 'tab_switch');
+        $this->assertSame(1, $hasilPertama->jumlahPelanggaran);
+        $this->assertTrue($hasilPertama->sesiAktif);
+        $this->assertFalse($hasilPertama->batasDilewati);
+        $this->assertFalse($hasilPertama->ditandai);
 
-        $this->postJson('/ujian/sesi/'.$sesi->id.'/catat-pelanggaran', [
-            'jenis' => 'tab_switch',
-        ])
-            ->assertOk()
-            ->assertJsonPath('jumlah_pelanggaran', 1)
-            ->assertJsonPath('batas_pelanggaran', 1)
-            ->assertJsonPath('sesi_aktif', false);
+        Carbon::setTestNow(now()->addSeconds(6));
 
-        $this->assertSame(StatusSesi::TERMINATED, $sesi->fresh()->status);
+        $hasilKedua = $aksi->execute($sesi->id, 'tab_switch');
+        $this->assertSame(2, $hasilKedua->jumlahPelanggaran);
+        $this->assertTrue($hasilKedua->sesiAktif);
+        $this->assertTrue($hasilKedua->batasDilewati);
+        $this->assertTrue($hasilKedua->ditandai);
+
+        $sesi->refresh();
+
+        $this->assertSame(StatusSesi::IN_PROGRESS, $sesi->status);
+        $this->assertTrue($sesi->ditandai);
+        $this->assertSame('Pelanggaran melebihi batas 1 strike.', $sesi->alasan_penandaan);
+    }
+
+    public function test_pelanggaran_melebihi_batas_mengirim_notifikasi_ke_pengawas(): void
+    {
+        $sesi = $this->buatSesiResmi(1);
+
+        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+
+        $aksi = app(CatatPelanggaran::class);
+        $aksi->execute($sesi->id, 'tab_switch');
+
+        Carbon::setTestNow(now()->addSeconds(6));
+
+        $aksi->execute($sesi->id, 'tab_switch');
+
+        $kunci = 'pelanggaran-melebihi-batas:'.$sesi->id;
+
+        $this->assertDatabaseHas('notifikasi', [
+            'pengguna_id' => $admin->id,
+            'tipe' => TipeNotifikasi::PELANGGARAN_MELEBIHI_BATAS->value,
+            'kunci' => $kunci,
+        ]);
+        $this->assertDatabaseHas('notifikasi', [
+            'pengguna_id' => $superadmin->id,
+            'tipe' => TipeNotifikasi::PELANGGARAN_MELEBIHI_BATAS->value,
+            'kunci' => $kunci,
+        ]);
+        $this->assertDatabaseMissing('notifikasi', [
+            'pengguna_id' => $peserta->id,
+            'tipe' => TipeNotifikasi::PELANGGARAN_MELEBIHI_BATAS->value,
+        ]);
+
+        Carbon::setTestNow(now()->addSeconds(6));
+
+        $aksi->execute($sesi->id, 'tab_switch');
+
+        $this->assertSame(
+            1,
+            Notifikasi::query()
+                ->where('pengguna_id', $admin->id)
+                ->where('kunci', $kunci)
+                ->count(),
+        );
+    }
+
+    public function test_pelanggaran_tryout_tidak_menandai_atau_mengirim_notifikasi_pengawas(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $ujianTryout = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
+
+        $sesi = SesiUjian::create([
+            'slot_ujian_id' => null,
+            'ujian_id' => $ujianTryout->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::IN_PROGRESS,
+            'dimulai_pada' => now(),
+            'batas_pelanggaran' => 1,
+            'jumlah_pelanggaran' => 0,
+            'ditandai' => false,
+        ]);
+
+        $aksi = app(CatatPelanggaran::class);
+
+        $hasilPertama = $aksi->execute($sesi->id, 'tab_switch');
+        $hasilKedua = $aksi->execute($sesi->id, 'fullscreen_exit');
+
+        $this->assertFalse($hasilPertama->batasDilewati);
+        $this->assertTrue($hasilKedua->batasDilewati);
+        $this->assertFalse($hasilKedua->ditandai);
+
+        $sesi->refresh();
+
+        $this->assertSame(StatusSesi::IN_PROGRESS, $sesi->status);
+        $this->assertFalse($sesi->ditandai);
+        $this->assertSame(2, $sesi->catatanPelanggaran()->count());
+        $this->assertSame(
+            0,
+            Notifikasi::query()
+                ->where('tipe', TipeNotifikasi::PELANGGARAN_MELEBIHI_BATAS->value)
+                ->count(),
+        );
+    }
+
+    public function test_pelanggaran_copy_paste_menambah_dua_strike(): void
+    {
+        $sesi = $this->buatSesiResmi(3);
+
+        $hasil = app(CatatPelanggaran::class)->execute($sesi->id, 'copy_paste');
+
+        $this->assertSame(2, $hasil->jumlahPelanggaran);
+        $this->assertFalse($hasil->batasDilewati);
+        $this->assertFalse($hasil->ditandai);
+
+        $sesi->refresh();
+
+        $this->assertSame(2, $sesi->jumlah_pelanggaran);
+        $this->assertFalse($sesi->ditandai);
     }
 
     public function test_serahkan_menolak_sesi_yang_sudah_dihentikan(): void
@@ -446,6 +560,49 @@ class WaktuSectionTest extends TestCase
     /**
      * @return array{0: SesiUjian, 1: array{ujian: Ujian, part1: PartUjian, part2: PartUjian, soal1: Soal, soal2: Soal}}
      */
+    private function buatSesiResmi(int $batasPelanggaran = 1): SesiUjian
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $programTes = ProgramTes::firstOrFail();
+
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Resmi Pelanggaran '.uniqid(),
+            'mode' => ModeUjian::OFFICIAL->value,
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+
+        $periode = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Pelanggaran '.uniqid(),
+            'tanggal_mulai' => now()->subDay()->toDateString(),
+            'tanggal_selesai' => now()->addDay()->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $slot = SlotUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'tanggal' => now()->toDateString(),
+            'waktu_mulai' => '08:00',
+            'waktu_selesai' => '12:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+
+        return SesiUjian::create([
+            'slot_ujian_id' => $slot->id,
+            'ujian_id' => $ujian->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::IN_PROGRESS,
+            'dimulai_pada' => now(),
+            'batas_pelanggaran' => $batasPelanggaran,
+            'jumlah_pelanggaran' => 0,
+            'ditandai' => false,
+        ]);
+    }
+
     private function mulaiSesi(): array
     {
         $pengguna = $this->masukSebagaiPeserta();

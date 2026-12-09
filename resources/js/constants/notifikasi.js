@@ -19,6 +19,7 @@ const ikonPerTipe = {
     pendaftaran_dibatalkan: IconCalendarEvent,
     pendaftaran_hangus: IconAlertTriangle,
     sesi_dihentikan: IconAlertTriangle,
+    pelanggaran_melebihi_batas: IconAlertTriangle,
     hasil_ujian_tersedia: IconReport,
     tinjauan_ujian_diperbarui: IconEyeCheck,
     sertifikat_terbit: IconCertificate,
@@ -32,13 +33,18 @@ export function ikonNotifikasi(tipe) {
 }
 
 export function varianIconNotifikasi(tipe) {
-    return ['sesi_dihentikan', 'pendaftaran_hangus', 'pengingat_ujian'].includes(tipe)
+    return [
+        'sesi_dihentikan',
+        'pelanggaran_melebihi_batas',
+        'pendaftaran_hangus',
+        'pengingat_ujian',
+    ].includes(tipe)
         ? 'warning'
         : 'pastel';
 }
 
 export function varianBadgeNotifikasi(tipe) {
-    if (['sesi_dihentikan', 'pendaftaran_hangus'].includes(tipe)) return 'danger';
+    if (['sesi_dihentikan', 'pelanggaran_melebihi_batas', 'pendaftaran_hangus'].includes(tipe)) return 'danger';
     if (tipe === 'pengingat_ujian') return 'warning';
     if (tipe.startsWith('pendaftaran_')) return 'pastel-blue';
     if (tipe.startsWith('sertifikat_')) return 'success';

@@ -387,28 +387,41 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         ];
     }
 
-    public function hitungKelulusanPerBulan(int $bulan = 6): array
+    public function hitungKelulusanPerPeriode(int $periode = 6): array
     {
-        $hasil = [];
+        $batas = max(1, $periode);
 
-        foreach ($this->queryKelulusanResmi($bulan)
-            ->get(['lulus', 'diserahkan_pada', 'dihentikan_pada', 'created_at']) as $sesi) {
-            $tanggal = $sesi->diserahkan_pada ?? $sesi->dihentikan_pada ?? $sesi->created_at;
+        return SesiUjian::query()
+            ->join('slot_ujian', 'slot_ujian.id', '=', 'sesi_ujian.slot_ujian_id')
+            ->join('periode_ujian', 'periode_ujian.id', '=', 'slot_ujian.periode_ujian_id')
+            ->whereIn('sesi_ujian.status', [StatusSesi::SUBMITTED->value, StatusSesi::TERMINATED->value])
+            ->whereNotNull('sesi_ujian.lulus')
+            ->select([
+                'periode_ujian.id as periode_id',
+                'periode_ujian.judul as periode_judul',
+                'periode_ujian.tanggal_mulai as periode_tanggal_mulai',
+            ])
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(CASE WHEN sesi_ujian.lulus = 1 THEN 1 ELSE 0 END) as jumlah_lulus')
+            ->groupBy('periode_ujian.id', 'periode_ujian.judul', 'periode_ujian.tanggal_mulai')
+            ->orderByDesc('periode_ujian.tanggal_mulai')
+            ->orderByDesc('periode_ujian.id')
+            ->limit($batas)
+            ->get()
+            ->reverse()
+            ->values()
+            ->map(function ($baris): array {
+                $tanggalMulai = data_get($baris, 'periode_tanggal_mulai');
 
-            if ($tanggal === null) {
-                continue;
-            }
-
-            $key = $tanggal->format('Y-m');
-            $hasil[$key] ??= ['total' => 0, 'lulus' => 0];
-            $hasil[$key]['total']++;
-
-            if ($sesi->lulus === true) {
-                $hasil[$key]['lulus']++;
-            }
-        }
-
-        return $hasil;
+                return [
+                    'id' => (string) data_get($baris, 'periode_id'),
+                    'judul' => (string) data_get($baris, 'periode_judul'),
+                    'tanggal_mulai' => $tanggalMulai !== null ? (string) $tanggalMulai : null,
+                    'total' => (int) data_get($baris, 'total'),
+                    'lulus' => (int) data_get($baris, 'jumlah_lulus'),
+                ];
+            })
+            ->all();
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penilaian\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Ujian;
 use App\Modules\Penilaian\Repositories\Contracts\AturanPenilaianRepositoryInterface;
 use App\Modules\Penilaian\Repositories\Contracts\SkemaPenilaianRepositoryInterface;
@@ -100,7 +101,7 @@ class LayananKesiapanPenilaian
         try {
             $this->pastikanSiap($ujian);
         } catch (ValidationException $exception) {
-            throw new \RuntimeException($exception->validator->errors()->first());
+            throw new PesanPenggunaException($exception->validator->errors()->first());
         }
     }
 }
