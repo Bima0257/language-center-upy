@@ -3,10 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\AturanPenilaian;
-use App\Models\BankSoal;
 use App\Models\Fakultas;
 use App\Models\InterpretasiSkor;
-use App\Models\PartSoal;
 use App\Models\ProgramStudi;
 use App\Models\ProgramTes;
 use App\Models\Section;
@@ -30,33 +28,6 @@ class DataIndukSeeder extends Seeder
             ]);
         }
 
-        $bankResmi = BankSoal::firstOrCreate(
-            ['nama' => 'Bank Soal Ujian Resmi'],
-            [
-                'program_tes_id' => $ept->id,
-                'deskripsi' => 'Kumpulan soal EPT untuk pelaksanaan ujian resmi',
-                'aktif' => true,
-            ],
-        );
-
-        $bankTryout = BankSoal::firstOrCreate(
-            ['nama' => 'Bank Soal Ujian Tryout'],
-            [
-                'program_tes_id' => $ept->id,
-                'deskripsi' => 'Kumpulan soal EPT untuk pelaksanaan try out',
-                'aktif' => true,
-            ],
-        );
-
-        $bankLatihan = BankSoal::firstOrCreate(
-            ['nama' => 'Bank Soal Latihan'],
-            [
-                'program_tes_id' => $ept->id,
-                'deskripsi' => 'Bank soal latihan untuk pengelolaan admin',
-                'aktif' => true,
-            ],
-        );
-
         $sectionMenyimak = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->first();
         if ($sectionMenyimak === null) {
             $sectionMenyimak = $layananDataInduk->buatSection([
@@ -79,47 +50,7 @@ class DataIndukSeeder extends Seeder
             ]);
         }
 
-        $definisiPart = [
-            [
-                $sectionMenyimak->id,
-                'Listening Part 1',
-                1,
-                'Listen to each short conversation and choose the best answer.',
-            ],
-            [
-                $sectionMenyimak->id,
-                'Listening Part 2',
-                2,
-                'Listen to each longer conversation and answer the questions.',
-            ],
-            [
-                $sectionMenyimak->id,
-                'Listening Part 3',
-                3,
-                'Listen to each talk and answer the questions.',
-            ],
-            [
-                $sectionMembaca->id,
-                'Reading Part 1',
-                1,
-                'Read each passage carefully and answer the questions.',
-            ],
-            [
-                $sectionMembaca->id,
-                'Reading Part 2',
-                2,
-                'Choose the best answer to complete each sentence.',
-            ],
-        ];
-
-        foreach ([$bankResmi, $bankTryout, $bankLatihan] as $bankSoal) {
-            foreach ($definisiPart as [$sectionId, $nama, $urutan, $petunjuk]) {
-                PartSoal::firstOrCreate(
-                    ['bank_soal_id' => $bankSoal->id, 'section_id' => $sectionId, 'nama' => $nama],
-                    ['urutan' => $urutan, 'petunjuk' => $petunjuk, 'aktif' => true],
-                );
-            }
-        }
+        $this->call(BankSoalSeeder::class);
 
         $fkip = Fakultas::firstOrCreate(['kode' => 'FKIP'], ['nama' => 'Fakultas Keguruan dan Ilmu Pendidikan', 'aktif' => true]);
         $ft = Fakultas::firstOrCreate(['kode' => 'FT'], ['nama' => 'Fakultas Teknik', 'aktif' => true]);
