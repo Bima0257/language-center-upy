@@ -100,7 +100,7 @@ const sectionGroups = computed(() => {
 <template>
     <BaseModal
         :show="show"
-        max-width="2xl"
+        max-width="3xl"
         :closeable="false"
         aria-labelledby="soal-grid-modal-title"
     >

@@ -260,7 +260,7 @@ function turunkanPoin(index) {
                             preview-in-dropzone
                             preview-height-class="max-h-48"
                             placeholder="Pilih gambar tentang"
-                            :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
+                            :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                             :preview-url="previewGambar"
                             :error="form.errors.gambar"
                         />

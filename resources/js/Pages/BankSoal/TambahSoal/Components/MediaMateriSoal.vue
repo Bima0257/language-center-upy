@@ -57,7 +57,7 @@ const imageRequired = computed(() => ruleFor('image') === 'required');
             <FileUpload
                 v-model="form.materi_baru_berkas_gambar"
                 :label="`Gambar Pendukung${imageRequired ? ' — Wajib' : ' — Opsional'}`"
-                :hint="`JPG, PNG, atau WebP • Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
+                :hint="`JPG, PNG, atau WebP • Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                 placeholder="Pilih gambar pendukung"
                 accept="image/jpeg,image/png,image/webp"
                 media-type="image"

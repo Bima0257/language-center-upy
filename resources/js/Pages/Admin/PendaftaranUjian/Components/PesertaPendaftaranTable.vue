@@ -419,7 +419,7 @@ const columns = computed(() => [
 
     <BaseModal
         :show="showReviewModal"
-        max-width="2xl"
+        max-width="3xl"
         aria-labelledby="registration-review-title"
         aria-describedby="registration-review-description"
         @close="closeReview"

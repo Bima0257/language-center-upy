@@ -277,6 +277,29 @@ class DasborTest extends TestCase
         );
     }
 
+    public function test_dasbor_peserta_memuat_jadwal_ujian_resmi(): void
+    {
+        $this->masukSebagai('peserta');
+
+        $page = $this->get('/dasbor')->assertOk()->inertiaPage();
+
+        $this->assertArrayHasKey('jadwalUjianResmi', $page['props']);
+        $this->assertNotEmpty($page['props']['jadwalUjianResmi']);
+
+        $slot = $page['props']['jadwalUjianResmi'][0];
+
+        $this->assertArrayHasKey('id', $slot);
+        $this->assertArrayHasKey('ujian_id', $slot);
+        $this->assertArrayHasKey('tanggal', $slot);
+        $this->assertArrayHasKey('waktu_mulai', $slot);
+        $this->assertArrayHasKey('waktu_selesai', $slot);
+        $this->assertArrayHasKey('kapasitas_peserta', $slot);
+        $this->assertArrayHasKey('pendaftaran_disetujui_count', $slot);
+        $this->assertArrayHasKey('pendaftaran_pending_count', $slot);
+        $this->assertArrayHasKey('pendaftaran_terbuka', $slot);
+        $this->assertArrayHasKey('pendaftaran_status', $slot);
+    }
+
     public function test_dasbor_peserta_memuat_statistik_dan_jadwal_mendatang(): void
     {
         $peserta = $this->masukSebagai('peserta');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Cms;
 
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SimpanSlideHeroRequest extends FormRequest
@@ -23,8 +24,8 @@ class SimpanSlideHeroRequest extends FormRequest
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.upload_max_kb', 10240),
-                'dimensions:max_width=6000,max_height=6000',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
             ],
             'teks_alternatif' => ['nullable', 'string', 'max:150'],
             'label_cta' => ['nullable', 'string', 'max:40', 'required_with:url_cta'],
@@ -50,7 +51,8 @@ class SimpanSlideHeroRequest extends FormRequest
             'subjudul.max' => 'Subjudul maksimal 300 karakter.',
             'gambar.image' => 'File harus berupa gambar.',
             'gambar.mimes' => 'Gambar harus berformat JPG, PNG, atau WebP.',
-            'gambar.max' => 'Ukuran gambar maksimal '.round(config('image.upload_max_kb', 10240) / 1024, 1).'MB.',
+            'gambar.max' => 'Ukuran gambar maksimal '.round(BatasUnggahan::maksKb() / 1024, 1).'MB.',
+            'gambar.dimensions' => BatasUnggahan::pesanDimensi(),
             'teks_alternatif.max' => 'Teks alternatif maksimal 150 karakter.',
             'label_cta.max' => 'Label CTA maksimal 40 karakter.',
             'label_cta.required_with' => 'Label CTA wajib diisi jika URL CTA diisi.',

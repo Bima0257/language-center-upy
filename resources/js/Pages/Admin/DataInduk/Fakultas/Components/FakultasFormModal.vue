@@ -14,7 +14,7 @@ const emit = defineEmits(['close', 'submit']);
     <BaseModal
         :show="props.show"
         @close="emit('close')"
-        max-width="lg"
+        max-width="xl"
         aria-labelledby="fakultas-modal-title"
     >
         <template #header>

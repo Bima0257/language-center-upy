@@ -15,7 +15,7 @@ const emit = defineEmits(['close', 'submit']);
 <template>
     <BaseModal
         :show="show"
-        max-width="4xl"
+        max-width="5xl"
         aria-labelledby="add-question-modal-title"
         @close="emit('close')"
     >

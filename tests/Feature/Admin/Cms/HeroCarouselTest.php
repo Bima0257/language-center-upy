@@ -307,7 +307,7 @@ class HeroCarouselTest extends TestCase
 
         $this->post(route('admin.cms.hero-carousel.simpan'), [
             ...$this->dataSlide(),
-            'gambar' => UploadedFile::fake()->image('hero.jpg')->size(11 * 1024),
+            'gambar' => UploadedFile::fake()->image('hero.jpg')->size(6 * 1024),
         ])->assertSessionHasErrors('gambar');
     }
 

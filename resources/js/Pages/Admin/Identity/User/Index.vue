@@ -427,7 +427,7 @@ const visibleColumns = computed(() =>
             </AppDataTable>
         </div>
 
-        <BaseModal :show="showForm" max-width="2xl" @close="closeForm">
+        <BaseModal :show="showForm" max-width="3xl" @close="closeForm">
             <BaseModalHeader>
                 <div class="flex items-center justify-between gap-3 px-6 py-4">
                     <h2 class="text-title-lg font-semibold text-text-heading">Ubah Pengguna</h2>
@@ -526,6 +526,7 @@ const visibleColumns = computed(() =>
 
         <DetailModalShell
             :show="showDetail"
+            max-width="4xl"
             title="Detail Pengguna"
             :subtitle="detailUser
                 ? `${detailUser.name}${detailUser.email ? ` · ${detailUser.email}` : ''}`

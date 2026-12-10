@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Cms;
 
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 use Mews\Purifier\Facades\Purifier;
 
@@ -27,8 +28,8 @@ class PerbaruiTentangRequest extends FormRequest
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.upload_max_kb', 10240),
-                'dimensions:max_width=6000,max_height=6000',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
             ],
             'teks_alternatif' => ['nullable', 'string', 'max:150'],
             'aktif' => ['boolean'],
@@ -62,7 +63,8 @@ class PerbaruiTentangRequest extends FormRequest
             'poin.*.deskripsi.max' => 'Deskripsi poin maksimal 500 karakter.',
             'gambar.image' => 'File harus berupa gambar.',
             'gambar.mimes' => 'Gambar harus berformat JPG, PNG, atau WebP.',
-            'gambar.max' => 'Ukuran gambar maksimal '.round(config('image.upload_max_kb', 10240) / 1024, 1).'MB.',
+            'gambar.max' => 'Ukuran gambar maksimal '.round(BatasUnggahan::maksKb() / 1024, 1).'MB.',
+            'gambar.dimensions' => BatasUnggahan::pesanDimensi(),
             'teks_alternatif.max' => 'Teks alternatif maksimal 150 karakter.',
             'aktif.boolean' => 'Status aktif tidak valid.',
             'hapus_gambar.boolean' => 'Pilihan hapus gambar tidak valid.',

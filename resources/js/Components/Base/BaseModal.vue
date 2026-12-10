@@ -32,7 +32,7 @@ const props = defineProps({
     },
     maxWidth: {
         type: String,
-        default: '2xl',
+        default: '3xl',
     },
     fitContent: {
         type: Boolean,
@@ -202,6 +202,10 @@ const maxWidthClass = computed(() => {
         '2xl': 'sm:max-w-2xl',
         '3xl': 'sm:max-w-3xl',
         '4xl': 'sm:max-w-4xl',
+        '5xl': 'sm:max-w-5xl',
+        '6xl': 'sm:max-w-6xl',
+        '7xl': 'sm:max-w-7xl',
+        full: 'sm:max-w-[calc(100vw-2rem)]',
     }[props.maxWidth];
 });
 
@@ -222,7 +226,7 @@ const modalWidthClass = computed(() => [
         @cancel="handleCancel"
     >
         <div
-            class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden px-4 py-6 sm:px-0"
+            class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden px-4 py-6"
             scroll-region
         >
             <Transition

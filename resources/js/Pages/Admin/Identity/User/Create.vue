@@ -262,7 +262,7 @@ function submit() {
             {{ bulkForm.errors.users }}
         </div>
 
-        <BaseModal :show="showModal" max-width="2xl" @close="closeModal">
+        <BaseModal :show="showModal" max-width="3xl" @close="closeModal">
             <BaseModalHeader>
                 <div class="px-6 py-4 text-title-lg font-semibold text-text-heading">
                     {{ editingIndex === null ? "Tambah Pengguna" : "Ubah Pengguna" }}

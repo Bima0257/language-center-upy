@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
+use App\Models\PeriodeUjian;
 use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
@@ -11,6 +12,7 @@ use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
+use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use App\Modules\Penjadwalan\Repositories\Contracts\PenjadwalanRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
@@ -26,6 +28,7 @@ class LayananDasbor
         private PenjadwalanRepositoryInterface $penjadwalanRepo,
         private PenggunaRepositoryInterface $penggunaRepo,
         private IdentityContract $identity,
+        private LayananPendaftaranUjian $layananPendaftaranUjian,
     ) {}
 
     public function dataUntuk(Pengguna $pengguna): array
@@ -65,6 +68,7 @@ class LayananDasbor
                 ])
                 ->values()
                 ->all();
+            $data['jadwalUjianResmi'] = $this->ringkasanJadwalUjianResmi($pengguna);
         }
 
         if ($pengguna->hasAnyRole(['admin', 'superadmin'])) {
@@ -133,6 +137,34 @@ class LayananDasbor
         }
 
         return $data;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function ringkasanJadwalUjianResmi(Pengguna $pengguna): array
+    {
+        $periodeUjian = $this->layananPendaftaranUjian->dataUjianResmi($pengguna)['periodeUjian'];
+
+        return $periodeUjian
+            ->flatMap(fn (PeriodeUjian $periode) => $periode->slotUjian->map(fn (SlotUjian $slot): array => [
+                'id' => $slot->id,
+                'ujian_id' => $periode->ujian->id,
+                'ujian' => $periode->ujian->judul,
+                'program_tes' => $periode->ujian->programTes->nama,
+                'periode' => $periode->judul,
+                'tanggal' => $slot->tanggal->toDateString(),
+                'waktu_mulai' => $slot->waktu_mulai,
+                'waktu_selesai' => $slot->waktu_selesai,
+                'kapasitas_peserta' => (int) $slot->kapasitas_peserta,
+                'pendaftaran_disetujui_count' => (int) ($slot->getAttribute('pendaftaran_disetujui_count') ?? 0),
+                'pendaftaran_pending_count' => (int) ($slot->getAttribute('pendaftaran_pending_count') ?? 0),
+                'pendaftaran_terbuka' => (bool) ($slot->getAttribute('pendaftaran_terbuka') ?? false),
+                'pendaftaran_status' => $slot->getAttribute('pendaftaran_status'),
+                'sesi_aktif_id' => $slot->getAttribute('sesi_aktif_id'),
+            ]))
+            ->values()
+            ->all();
     }
 
     /**

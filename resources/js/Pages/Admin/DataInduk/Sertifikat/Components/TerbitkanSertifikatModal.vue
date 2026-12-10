@@ -77,7 +77,7 @@ function submit() {
 <template>
     <BaseModal
         :show="props.show"
-        max-width="2xl"
+        max-width="3xl"
         aria-labelledby="terbitkan-sertifikat-title"
         @close="emit('close')"
     >

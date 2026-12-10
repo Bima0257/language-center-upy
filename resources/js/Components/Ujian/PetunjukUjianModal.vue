@@ -16,7 +16,7 @@ defineEmits(['close']);
 <template>
     <BaseModal
         :show="props.show"
-        max-width="2xl"
+        max-width="3xl"
         aria-labelledby="petunjuk-pengerjaan-title"
         @close="$emit('close')"
     >

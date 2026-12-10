@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Ujian;
 
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SimpanMateriSoalRequest extends FormRequest
@@ -24,15 +25,25 @@ class SimpanMateriSoalRequest extends FormRequest
                 'nullable',
                 'file',
                 'mimes:mp3',
-                'max:'.config('audio.max_kb', 51200),
+                'max:'.BatasUnggahan::maksKb('audio'),
             ],
             'berkas_gambar' => [
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.upload_max_kb', 10240),
-                'dimensions:max_width=6000,max_height=6000',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'berkas_gambar.dimensions' => BatasUnggahan::pesanDimensi(),
         ];
     }
 }

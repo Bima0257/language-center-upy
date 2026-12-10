@@ -178,7 +178,7 @@ const columns = [
             :page-size-options="[10, 25, 50, 100]"
         />
 
-        <BaseModal :show="showDetail" max-width="3xl" @close="showDetail = false">
+        <BaseModal :show="showDetail" max-width="4xl" @close="showDetail = false">
             <BaseModalHeader>
                 <div class="flex items-center justify-between gap-3 px-6 py-4">
                     <div class="min-w-0 text-title-lg font-semibold text-text-heading">
@@ -235,7 +235,7 @@ const columns = [
             </BaseModalFooter>
         </BaseModal>
 
-        <BaseModal :show="showEdit" max-width="2xl" @close="showEdit = false">
+        <BaseModal :show="showEdit" max-width="3xl" @close="showEdit = false">
             <BaseModalHeader>
                 <div class="px-6 py-4 text-title-lg font-semibold text-text-heading">Ubah Kategori</div>
             </BaseModalHeader>

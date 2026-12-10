@@ -6,6 +6,7 @@ use App\Enums\JenisPeserta;
 use App\Models\Pengguna;
 use App\Models\ProfilPeserta;
 use App\Models\ProgramStudi;
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -70,9 +71,19 @@ class UnggahIdentitasRequest extends FormRequest
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.upload_max_kb', 10240),
-                'dimensions:max_width=6000,max_height=6000',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'foto.dimensions' => BatasUnggahan::pesanDimensi(),
         ];
     }
 

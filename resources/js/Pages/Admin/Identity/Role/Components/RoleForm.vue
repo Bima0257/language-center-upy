@@ -215,7 +215,7 @@ const permissionColumns = [
         <Teleport to="body">
             <BaseModal
                 :show="showPermissionModal"
-        max-width="3xl"
+        max-width="4xl"
         aria-labelledby="role-permission-modal-title"
         @close="closePermissionModal"
     >

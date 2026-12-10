@@ -41,7 +41,7 @@ const konteksSoal = computed(() => [
 <template>
     <BaseModal
         :show="show"
-        max-width="4xl"
+        max-width="5xl"
         aria-labelledby="edit-soal-modal-title"
         @close="emit('close')"
     >

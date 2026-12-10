@@ -83,3 +83,11 @@ Otomatis di setiap commit: `eslint --fix` untuk file JS/Vue yang di-stage, `pint
 | dev3 | 8003 | 5183 |
 
 Cek port bebas sebelum menjalankan server: `ss -tlnp | grep -E ':800[0-9]|:518[0-9]'`. Jika port konvensi sedang dipakai instance lama yang belum di-restart, pakai port kosong lain dan laporkan.
+
+Jalankan server dengan konfigurasi PHP proyek agar batas unggah tidak turun ke default 2MB:
+
+```bash
+PHPRC=/home/leon/project/.php php artisan serve --no-reload
+```
+
+Tanpa `PHPRC`, unggah gambar di atas 2MB atau audio besar akan gagal meskipun UI mengizinkan batas lebih tinggi.

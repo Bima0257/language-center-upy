@@ -28,7 +28,7 @@ watch(
     <BaseModal
         :show="props.show"
         @close="emit('close')"
-        max-width="2xl"
+        max-width="3xl"
         aria-labelledby="interpretasi-skor-modal-title"
     >
         <template #header>

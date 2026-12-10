@@ -41,7 +41,7 @@ function submit() {
 <template>
     <BaseModal
         :show="show"
-        max-width="lg"
+        max-width="xl"
         aria-labelledby="cabut-sertifikat-title"
         @close="$emit('close')"
     >

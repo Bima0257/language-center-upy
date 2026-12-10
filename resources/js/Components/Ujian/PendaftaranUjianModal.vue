@@ -71,7 +71,7 @@ function submitRegistration() {
 <template>
     <BaseModal
         :show="props.show"
-        max-width="xl"
+        max-width="2xl"
         aria-labelledby="registration-modal-title"
         aria-describedby="registration-modal-description"
         @close="emit('close')"
@@ -155,7 +155,7 @@ function submitRegistration() {
                         preview-in-dropzone
                         preview-height-class="max-h-64"
                         placeholder="Pilih file JPG, PNG, atau WebP"
-                        :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
+                        :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, dimensi maks. ${$page.props.image?.maxDimension ?? 6000}×${$page.props.image?.maxDimension ?? 6000}px, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                         :disabled="!props.profilLengkap"
                         :error="registrationForm.errors.bukti_pembayaran"
                         required

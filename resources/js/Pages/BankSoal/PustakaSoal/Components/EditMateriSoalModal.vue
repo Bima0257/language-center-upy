@@ -37,7 +37,7 @@ const hasMediaArea = computed(() =>
 <template>
     <BaseModal
         :show="show"
-        max-width="2xl"
+        max-width="4xl"
         aria-labelledby="edit-materi-soal-modal-title"
         @close="emit('close')"
     >
@@ -154,7 +154,7 @@ const hasMediaArea = computed(() =>
                                 v-if="showImage"
                                 v-model="form.berkas_gambar"
                                 :label="`Gambar Pendukung${imageRequired ? ' — Wajib' : ' — Opsional'}`"
-                                :hint="`JPG, PNG, atau WebP • Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
+                                :hint="`JPG, PNG, atau WebP • Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                                 accept="image/jpeg,image/png,image/webp"
                                 media-type="image"
                                 variant="dropzone"

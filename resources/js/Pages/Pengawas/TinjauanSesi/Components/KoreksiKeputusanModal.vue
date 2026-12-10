@@ -18,7 +18,7 @@ const reviewOptions = [
 <template>
     <BaseModal
         :show="show"
-        max-width="lg"
+        max-width="xl"
         aria-labelledby="koreksi-keputusan-title"
         @close="$emit('close')"
     >

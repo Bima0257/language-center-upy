@@ -443,7 +443,7 @@ class ProfilTest extends TestCase
         $response = $this
             ->actingAs($pengguna)
             ->post('/profil/foto', [
-                'foto' => UploadedFile::fake()->image('besar.jpg', 400, 400)->size(11 * 1024),
+                'foto' => UploadedFile::fake()->image('besar.jpg', 400, 400)->size(6 * 1024),
             ]);
 
         $response->assertSessionHasErrors('foto');

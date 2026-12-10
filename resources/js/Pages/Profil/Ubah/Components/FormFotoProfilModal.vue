@@ -42,7 +42,7 @@ function submit() {
 <template>
     <BaseModal
         :show="show"
-        max-width="md"
+        max-width="lg"
         aria-labelledby="foto-profil-modal-title"
         @close="close"
     >
@@ -100,7 +100,7 @@ function submit() {
                     preview-in-dropzone
                     preview-height-class="max-h-56"
                     placeholder="Pilih foto profil"
-                    :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
+                    :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, dimensi maks. ${$page.props.image?.maxDimension ?? 6000}×${$page.props.image?.maxDimension ?? 6000}px, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                     :error="form.errors.foto"
                     required
                 />

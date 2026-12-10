@@ -15,7 +15,7 @@ return [
 
     'max_kb' => (int) env('IMAGE_MAX_KB', 2048),
 
-    'upload_max_kb' => (int) env('IMAGE_UPLOAD_MAX_KB', 10240),
+    'upload_max_kb' => (int) env('IMAGE_UPLOAD_MAX_KB', 5120),
 
     /*
     |--------------------------------------------------------------------------

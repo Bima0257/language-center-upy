@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Ujian;
 
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,14 +19,14 @@ class SimpanSoalPustakaRequest extends FormRequest
                 'nullable',
                 'file',
                 'mimes:mp3',
-                'max:'.config('audio.max_kb', 51200),
+                'max:'.BatasUnggahan::maksKb('audio'),
             ],
             'materi_baru_berkas_gambar' => [
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.upload_max_kb', 10240),
-                'dimensions:max_width=6000,max_height=6000',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
             ],
             'soal' => ['required', 'array', 'min:1', 'max:50'],
             'soal.*.section_id' => [
@@ -46,5 +47,15 @@ class SimpanSoalPustakaRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'materi_baru_berkas_gambar.dimensions' => BatasUnggahan::pesanDimensi(),
+        ];
     }
 }

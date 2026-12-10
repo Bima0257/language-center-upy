@@ -6,7 +6,12 @@ import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue'
 import Pagination from '@/Components/Shared/Pagination.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { statusPendaftaranLabel, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
-import { slotStatus, slotStatusLabel, slotStatusVariant } from '@/constants/statusSlotUjian';
+import {
+    slotPenuh,
+    slotStatus,
+    slotTerisi,
+    statusPendaftaranSlot,
+} from '@/constants/statusSlotUjian';
 import {
     IconBan,
     IconCalendarEvent,
@@ -50,16 +55,6 @@ function formatTime(time) {
 
 function isActiveRegistration(status) {
     return ['pending', 'approved'].includes(status);
-}
-
-function slotTerisi(slotUjian) {
-    return Number(slotUjian.pendaftaran_disetujui_count || 0)
-        + Number(slotUjian.pendaftaran_pending_count || 0);
-}
-
-function slotPenuh(slotUjian) {
-    return Number(slotUjian.kapasitas_peserta || 0) > 0
-        && slotTerisi(slotUjian) >= Number(slotUjian.kapasitas_peserta);
 }
 
 function canRegister(slotUjian, adaPendaftaranAktifUjian = false) {
@@ -130,6 +125,19 @@ const slotTersedia = computed(() =>
     }),
 );
 
+const slotSemua = computed(() =>
+    props.periodeUjian.flatMap((periode) => {
+        const adaPendaftaranAktifUjian = ujianDenganPendaftaranAktif.value.has(periode.ujian?.id);
+
+        return (periode.slot_ujian || []).map((slotUjian) => ({
+            periode,
+            slotUjian,
+            adaPendaftaranAktifUjian,
+            status: statusPendaftaranSlot(slotUjian, adaPendaftaranAktifUjian),
+        }));
+    }),
+);
+
 const jumlahSlotTersedia = computed(() => slotTersedia.value.length);
 const riwayatPendaftaran = computed(() => props.pendaftaranSaya?.data ?? []);
 const jumlahRiwayatPendaftaran = computed(() => props.pendaftaranSaya?.total ?? 0);
@@ -149,13 +157,13 @@ onMounted(() => {
 });
 
 const tabs = computed(() => [
-    { value: 'dibuka', label: `Pendaftaran Dibuka (${jumlahSlotTersedia.value})` },
+    { value: 'dibuka', label: `Jadwal Ujian (${slotSemua.value.length})` },
     { value: 'riwayat', label: `Riwayat Pendaftaran (${jumlahRiwayatPendaftaran.value})` },
 ]);
 
 const activeTab = ref(
     props.filters?.tab === 'riwayat'
-        || (jumlahSlotTersedia.value === 0 && jumlahRiwayatPendaftaran.value > 0)
+        || (slotSemua.value.length === 0 && jumlahRiwayatPendaftaran.value > 0)
         ? 'riwayat'
         : 'dibuka',
 );
@@ -177,22 +185,26 @@ const activeTab = ref(
 
             <BaseCard padding="p-0" class="border-t-0! overflow-hidden">
                 <div v-if="activeTab === 'dibuka'" class="p-4">
-                    <div v-if="slotTersedia.length > 0" class="space-y-3">
+                    <p v-if="slotSemua.length > 0" class="mb-3 text-label-md text-text-muted">
+                        {{ jumlahSlotTersedia }} dari {{ slotSemua.length }} jadwal dapat didaftarkan.
+                    </p>
+
+                    <div v-if="slotSemua.length > 0" class="space-y-3">
                         <BaseCompactCard
-                            v-for="{ periode, slotUjian } in slotTersedia"
+                            v-for="{ periode, slotUjian, adaPendaftaranAktifUjian, status } in slotSemua"
                             :key="`slot-${slotUjian.id}`"
                             :icon="IconCalendarEvent"
                             :title="periode.ujian?.judul || '-'"
                             :subtitle="`${periode.judul} · ${periode.ujian?.program_tes?.nama || '-'}`"
-                            :status-label="slotPenuh(slotUjian) && slotStatus(slotUjian) === 'upcoming' ? 'Kuota Penuh' : slotStatusLabel(slotUjian)"
-                            :status-variant="slotPenuh(slotUjian) && slotStatus(slotUjian) === 'upcoming' ? 'danger' : slotStatusVariant(slotUjian)"
+                            :status-label="status.label"
+                            :status-variant="status.variant"
                             :meta-items="[
                                 { icon: IconCalendarEvent, label: `${formatDate(slotUjian.tanggal)} · ${formatTime(slotUjian.waktu_mulai)}–${formatTime(slotUjian.waktu_selesai)} WIB` },
                                 { icon: IconUsers, label: `Kuota ${slotTerisi(slotUjian)}/${slotUjian.kapasitas_peserta}` },
                             ]"
                             :elevated="false"
                         >
-                            <template #actions>
+                            <template v-if="canRegister(slotUjian, adaPendaftaranAktifUjian)" #actions>
                                 <BaseButton size="sm" class="w-full sm:w-auto" @click="openRegistration(slotUjian)">
                                     Daftar Ujian
                                 </BaseButton>
@@ -202,7 +214,7 @@ const activeTab = ref(
 
                     <div v-else class="py-8 text-center">
                         <IconCalendarEvent class="mx-auto mb-3 text-text-muted" :size="32" stroke="1.5" />
-                        <p class="text-body-md text-text-muted">Belum ada pendaftaran ujian resmi yang dibuka saat ini.</p>
+                        <p class="text-body-md text-text-muted">Belum ada jadwal ujian resmi.</p>
                     </div>
                 </div>
 

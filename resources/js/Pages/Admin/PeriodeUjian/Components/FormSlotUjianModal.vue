@@ -18,7 +18,7 @@ const emit = defineEmits(['close', 'submit']);
     <BaseModal
         :show="props.show"
         @close="emit('close')"
-        max-width="2xl"
+        max-width="3xl"
         aria-labelledby="slot-ujian-modal-title"
     >
         <template #header>

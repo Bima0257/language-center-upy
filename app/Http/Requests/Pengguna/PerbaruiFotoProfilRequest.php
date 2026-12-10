@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pengguna;
 
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PerbaruiFotoProfilRequest extends FormRequest
@@ -21,8 +22,8 @@ class PerbaruiFotoProfilRequest extends FormRequest
                 'required',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.upload_max_kb', 10240),
-                'dimensions:max_width=6000,max_height=6000',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
             ],
         ];
     }
@@ -36,7 +37,8 @@ class PerbaruiFotoProfilRequest extends FormRequest
             'foto.required' => 'Pilih foto profil terlebih dahulu.',
             'foto.image' => 'File harus berupa gambar.',
             'foto.mimes' => 'Foto profil harus berformat JPG, PNG, atau WebP.',
-            'foto.max' => 'Ukuran foto profil maksimal '.round(config('image.upload_max_kb', 10240) / 1024, 1).'MB.',
+            'foto.max' => 'Ukuran foto profil maksimal '.round(BatasUnggahan::maksKb() / 1024, 1).'MB.',
+            'foto.dimensions' => BatasUnggahan::pesanDimensi(),
         ];
     }
 }

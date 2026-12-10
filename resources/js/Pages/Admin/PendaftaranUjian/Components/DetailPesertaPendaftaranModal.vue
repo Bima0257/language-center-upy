@@ -59,6 +59,7 @@ function evidenceUrl(path) {
 <template>
     <DetailModalShell
         :show="props.show"
+        max-width="4xl"
         title="Detail Pendaftaran"
         :subtitle="pengguna ? `${pengguna.name || '-'}${pengguna.email ? ` · ${pengguna.email}` : ''}` : ''"
         @close="$emit('close')"

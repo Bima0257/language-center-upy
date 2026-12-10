@@ -29,6 +29,7 @@ use App\Modules\PelaksanaanUjian\Services\LayananHasilUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananWaktuUjian;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
+use App\Support\BatasUnggahan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -196,8 +197,10 @@ class SesiUjianController extends Controller
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:'.config('image.max_kb'),
-                'dimensions:max_width=6000,max_height=6000',
+                BatasUnggahan::aturanDimensi(),
             ],
+        ], [
+            'swafoto.dimensions' => BatasUnggahan::pesanDimensi(),
         ]);
 
         $jenisPerangkat = $this->detektorPerangkat->jenis($request);

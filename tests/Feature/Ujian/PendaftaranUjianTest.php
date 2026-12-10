@@ -20,6 +20,7 @@ use App\Models\Soal;
 use App\Models\Ujian;
 use App\Modules\PendaftaranUjian\Actions\TandaiPendaftaranKedaluwarsa as TandaiPendaftaranKedaluwarsaAction;
 use App\Modules\Penilaian\Services\LayananAturanPenilaian;
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -961,7 +962,7 @@ class PendaftaranUjianTest extends TestCase
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
     }
 
-    public function test_pendaftaran_official_menolak_bukti_pembayaran_lebih_dari_sepuluh_mb(): void
+    public function test_pendaftaran_official_menolak_bukti_pembayaran_lebih_dari_lima_mb(): void
     {
         $mahasiswa = $this->masukSebagai('peserta');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
@@ -971,9 +972,30 @@ class PendaftaranUjianTest extends TestCase
             'fakultas_id' => $mahasiswa->profilPeserta->fakultas_id,
             'program_studi_id' => $mahasiswa->profilPeserta->program_studi_id,
             'tahun_mulai' => $mahasiswa->profilPeserta->tahun_mulai,
-            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png')->size(11 * 1024),
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png')->size(6 * 1024),
         ])->assertSessionHasErrors('bukti_pembayaran');
 
+        $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
+    }
+
+    public function test_pendaftaran_official_menolak_bukti_pembayaran_dengan_dimensi_terlalu_besar(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+
+        $response = $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
+            'nomor_identitas' => $mahasiswa->profilPeserta->nomor_identitas,
+            'fakultas_id' => $mahasiswa->profilPeserta->fakultas_id,
+            'program_studi_id' => $mahasiswa->profilPeserta->program_studi_id,
+            'tahun_mulai' => $mahasiswa->profilPeserta->tahun_mulai,
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png', 6001, 100),
+        ]);
+
+        $response->assertSessionHasErrors('bukti_pembayaran');
+        $this->assertSame(
+            BatasUnggahan::pesanDimensi(),
+            session('errors')->first('bukti_pembayaran'),
+        );
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
     }
 

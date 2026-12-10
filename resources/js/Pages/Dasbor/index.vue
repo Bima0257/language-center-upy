@@ -12,6 +12,7 @@ import AdminUpcomingExams from "@/Pages/Dasbor/Components/AdminUpcomingExams.vue
 import AdminFlaggedSessions from "@/Pages/Dasbor/Components/AdminFlaggedSessions.vue";
 import AdminTrendCharts from "@/Pages/Dasbor/Components/AdminTrendCharts.vue";
 import DemoUjianCard from "@/Pages/Dasbor/Components/DemoUjianCard.vue";
+import JadwalUjianResmiCard from "@/Pages/Dasbor/Components/JadwalUjianResmiCard.vue";
 
 defineProps({
     sesiTerbaru: { type: Array, default: () => [] },
@@ -19,6 +20,7 @@ defineProps({
     statistik: { type: Object, default: () => ({}) },
     ujianMendatang: { type: Array, default: () => [] },
     ujianDemo: { type: Array, default: () => [] },
+    jadwalUjianResmi: { type: Array, default: () => [] },
     jumlahPendaftaranPending: { type: Number, default: 0 },
     statistikSistem: {
         type: Object,
@@ -67,6 +69,8 @@ const isAdmin = roles.includes("admin") || isSuperadmin;
             </Link>
 
             <DemoUjianCard :ujian="ujianDemo" class="mb-6" />
+
+            <JadwalUjianResmiCard :jadwal="jadwalUjianResmi" class="mb-6" />
 
             <HeroBanner
                 :statistik="statistik"

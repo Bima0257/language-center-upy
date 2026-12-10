@@ -139,7 +139,7 @@ const columns = [
 
         <BaseModal
             :show="showModal"
-            max-width="2xl"
+            max-width="3xl"
             aria-labelledby="pesan-kontak-detail-title"
             @close="closeModal"
         >
