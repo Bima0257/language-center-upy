@@ -269,7 +269,6 @@ class MulaiSesiUjian
             'nama' => $pengguna->name,
             'jenis_peserta' => $profil?->jenis_peserta->value,
             'nomor_identitas' => $profil?->nomor_identitas,
-            'institusi' => $profil?->institusi,
             'fakultas' => $profil?->fakultas?->nama,
             'program_studi' => $profil?->programStudi?->nama,
             'tahun_mulai' => $profil?->tahun_mulai,

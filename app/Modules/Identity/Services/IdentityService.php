@@ -145,10 +145,6 @@ class IdentityService implements IdentityContract
             throw new PesanPenggunaException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
         }
 
-        if ($memilikiRolePeserta && $jenisPeserta->memerlukanInstitusi() && blank($data['institusi'] ?? null)) {
-            throw new PesanPenggunaException('Institusi wajib diisi untuk peserta umum.');
-        }
-
         $programStudi = $programStudiId !== null
             ? ProgramStudi::query()->find($programStudiId)
             : null;
@@ -176,7 +172,6 @@ class IdentityService implements IdentityContract
                 $this->penggunaRepo->buatProfilPeserta($pengguna, [
                     'jenis_peserta' => $jenisPeserta->value,
                     'nomor_identitas' => $data['nomor_identitas'] ?? null,
-                    'institusi' => $jenisPeserta->memerlukanInstitusi() ? ($data['institusi'] ?? null) : null,
                     'fakultas_id' => $memerlukanAkademik ? $programStudi?->fakultas_id : null,
                     'program_studi_id' => $memerlukanAkademik ? $programStudi?->id : null,
                     'tahun_mulai' => $jenisPeserta->memerlukanTahun() ? ($data['tahun_mulai'] ?? null) : null,
@@ -303,9 +298,6 @@ class IdentityService implements IdentityContract
                 $nomorIdentitas = array_key_exists('nomor_identitas', $data)
                     ? $data['nomor_identitas']
                     : $profil?->nomor_identitas;
-                $institusi = array_key_exists('institusi', $data)
-                    ? $data['institusi']
-                    : $profil?->institusi;
                 $tahunMulai = array_key_exists('tahun_mulai', $data)
                     ? $data['tahun_mulai']
                     : $profil?->tahun_mulai;
@@ -318,10 +310,6 @@ class IdentityService implements IdentityContract
                     throw new PesanPenggunaException('Program studi wajib dipilih untuk peserta mahasiswa atau dosen.');
                 }
 
-                if ($jenisPeserta->memerlukanInstitusi() && blank($institusi)) {
-                    throw new PesanPenggunaException('Institusi wajib diisi untuk peserta umum.');
-                }
-
                 if ($jenisPeserta->memerlukanTahun() && blank($tahunMulai)) {
                     throw new PesanPenggunaException('Tahun angkatan wajib diisi untuk peserta mahasiswa.');
                 }
@@ -329,7 +317,6 @@ class IdentityService implements IdentityContract
                 $dataProfil = [
                     'jenis_peserta' => $jenisPeserta->value,
                     'nomor_identitas' => $nomorIdentitas,
-                    'institusi' => $jenisPeserta->memerlukanInstitusi() ? $institusi : null,
                     'fakultas_id' => $memerlukanAkademik ? $programStudi?->fakultas_id : null,
                     'program_studi_id' => $memerlukanAkademik ? $programStudi?->id : null,
                     'tahun_mulai' => $jenisPeserta->memerlukanTahun() ? $tahunMulai : null,
@@ -955,7 +942,7 @@ class IdentityService implements IdentityContract
             ->with([
                 'roles:id,name',
                 'programStudis:id,nama',
-                'profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas,institusi,fakultas_id,program_studi_id,tahun_mulai,identitas_terkunci_pada',
+                'profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas,fakultas_id,program_studi_id,tahun_mulai,identitas_terkunci_pada',
                 'profilPeserta.fakultas:id,nama',
                 'profilPeserta.programStudi:id,nama',
             ])
@@ -1115,7 +1102,6 @@ class IdentityService implements IdentityContract
             'jenis_peserta' => $pengguna->profilPeserta?->jenis_peserta?->value,
             'jenis_peserta_label' => $pengguna->profilPeserta?->jenis_peserta?->label(),
             'nomor_identitas' => $pengguna->profilPeserta?->nomor_identitas,
-            'institusi' => $pengguna->profilPeserta?->institusi,
             'fakultas_id' => $pengguna->profilPeserta?->fakultas_id,
             'fakultas_nama' => $pengguna->profilPeserta?->fakultas?->nama,
             'tahun_mulai' => $pengguna->profilPeserta?->tahun_mulai,

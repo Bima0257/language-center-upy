@@ -10,6 +10,7 @@ use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
 use App\Models\Section;
+use App\Models\SesiUjian;
 use App\Models\Soal;
 use App\Models\SoalPartUjian;
 use App\Models\Ujian;
@@ -67,6 +68,22 @@ class UjianTest extends TestCase
             ->firstOrFail();
 
         return $ujian->partUjian()->where('section_id', $section->id)->firstOrFail();
+    }
+
+    /**
+     * @return array<int, array{soal_id: string, nomor: int}>
+     */
+    private function payloadUrutanSoal(PartUjian $partUjian): array
+    {
+        return SoalPartUjian::where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values()
+            ->map(fn (SoalPartUjian $baris, int $indeks): array => [
+                'soal_id' => $baris->soal_id,
+                'nomor' => $indeks + 1,
+            ])
+            ->all();
     }
 
     public function test_part_ujian_tidak_dapat_dihapus_jika_ujian_sudah_punya_jadwal(): void
@@ -649,25 +666,53 @@ class UjianTest extends TestCase
         );
     }
 
-    public function test_susunan_soal_ujian_aktif_ditolak(): void
+    public function test_susunan_soal_ujian_aktif_tanpa_jadwal_atau_sesi_diizinkan(): void
     {
         $this->masukSebagai('admin');
 
-        $partUjian = PartUjian::where('judul', 'Reading Section')->firstOrFail();
+        $partUjian = $this->partMembacaTanpaJadwal();
         $partUjian->ujian->update(['aktif' => true]);
 
-        $urutanSoal = SoalPartUjian::where('part_ujian_id', $partUjian->id)
-            ->orderBy('urutan')
-            ->get()
-            ->values()
-            ->map(fn (SoalPartUjian $baris, int $indeks): array => [
-                'soal_id' => $baris->soal_id,
-                'nomor' => $indeks + 1,
-            ])
-            ->all();
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoal($partUjian),
+        ])->assertRedirect()->assertSessionHas('success')->assertSessionMissing('error');
+    }
+
+    public function test_susunan_soal_ditolak_jika_ujian_sudah_punya_periode(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMembacaTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => true]);
+
+        PeriodeUjian::create([
+            'ujian_id' => $partUjian->ujian_id,
+            'judul' => 'Periode Susunan Terkunci',
+            'tanggal_mulai' => now()->addDays(10)->toDateString(),
+            'tanggal_selesai' => now()->addDays(12)->toDateString(),
+            'aktif' => true,
+        ]);
 
         $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
-            'urutan_soal' => $urutanSoal,
+            'urutan_soal' => $this->payloadUrutanSoal($partUjian),
+        ])->assertRedirect()->assertSessionHas('error');
+    }
+
+    public function test_susunan_soal_ditolak_jika_ujian_sudah_punya_sesi(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMembacaTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => true]);
+
+        SesiUjian::create([
+            'ujian_id' => $partUjian->ujian_id,
+            'pengguna_id' => Pengguna::where('email', 'peserta@toefl.test')->firstOrFail()->id,
+            'dimulai_pada' => now(),
+        ]);
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoal($partUjian),
         ])->assertRedirect()->assertSessionHas('error');
     }
 

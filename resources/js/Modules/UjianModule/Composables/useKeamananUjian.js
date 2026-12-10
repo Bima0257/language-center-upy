@@ -51,12 +51,23 @@ export function useKeamananUjian({
             });
     }
 
+    function exitFullscreen() {
+        abaikanPelanggaranFullscreen = true;
+
+        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().catch(() => {});
+        }
+
+        isFullscreen.value = false;
+    }
+
     function setAbaikanPelanggaranFullscreen(nilai) {
         abaikanPelanggaranFullscreen = Boolean(nilai);
     }
 
     function tanganiSesiTidakAktif(error) {
         if (error?.response?.status === 409) {
+            exitFullscreen();
             window.location.href = '/dasbor';
         }
     }
@@ -74,6 +85,7 @@ export function useKeamananUjian({
             }
 
             if (sesiAktif === false) {
+                exitFullscreen();
                 window.location.href = '/dasbor';
             }
         }).catch(tanganiSesiTidakAktif);
@@ -160,6 +172,7 @@ export function useKeamananUjian({
         activate,
         deactivate,
         enterFullscreen,
+        exitFullscreen,
         setAbaikanPelanggaranFullscreen,
         logViolation,
     };

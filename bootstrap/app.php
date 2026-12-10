@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureSessionIsCurrent;
 use App\Http\Middleware\EnsureUserActive;
 use App\Http\Middleware\EnsureVerified;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PreventAuthenticatedResponseCaching;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUserActive::class,
             EnsureSessionIsCurrent::class,
             HandleInertiaRequests::class,
+            PreventAuthenticatedResponseCaching::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 

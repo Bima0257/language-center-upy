@@ -1,7 +1,7 @@
 <script setup>
 import draggable from 'vuedraggable';
-import { IconEdit, IconGripVertical } from '@tabler/icons-vue';
-import { ref, watch } from 'vue';
+import { IconGripVertical } from '@tabler/icons-vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     ujian: { type: Object, required: true },
@@ -13,11 +13,15 @@ const props = defineProps({
     dirtySections: { type: Object, default: () => ({}) },
     embedded: { type: Boolean, default: false },
     locked: { type: Boolean, default: false },
+    editing: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['sort', 'save-arrangement', 'cancel-arrangement']);
+const emit = defineEmits(['sort', 'save-arrangement', 'cancel-arrangement', 'update:editing']);
 const displayItems = ref([]);
-const isEditing = ref(false);
+const isEditing = computed({
+    get: () => props.editing,
+    set: (editing) => emit('update:editing', editing),
+});
 
 watch(() => props.items, (items) => {
     displayItems.value = items.slice();
@@ -43,6 +47,10 @@ watch(
         if (locked) isEditing.value = false;
     },
     { immediate: true },
+);
+
+const jumlahSoalTampil = computed(
+    () => displayItems.value.filter((item) => item.type === 'soal').length,
 );
 
 function sectionOffset() {
@@ -87,28 +95,8 @@ function onSort() {
             :class="embedded ? 'rounded-none border-0 shadow-none' : ''"
         >
             <p v-if="locked" class="mb-4 text-label-md text-text-muted">
-                Ujian aktif — susunan soal dikunci.
+                Ujian sudah memiliki jadwal atau sesi — susunan soal dikunci.
             </p>
-
-            <div v-if="displayItems.length && !locked" class="mb-4 flex justify-end">
-                <BaseButton
-                    v-if="!isEditing"
-                    variant="secondary"
-                    size="sm"
-                    @click="isEditing = true"
-                >
-                    <IconEdit :size="16" />
-                    Edit urutan
-                </BaseButton>
-                <BaseButton
-                    v-else-if="!dirtySections[partUjian.id]"
-                    variant="secondary"
-                    size="sm"
-                    @click="isEditing = false"
-                >
-                    Selesai
-                </BaseButton>
-            </div>
 
             <p v-if="displayItems.length === 0" class="py-2 text-label-md text-text-muted">
                 Belum ada soal di part ujian ini.
@@ -161,12 +149,25 @@ function onSort() {
                 </template>
             </draggable>
 
-            <div v-if="dirtySections[partUjian.id]" class="pt-4">
-                <BaseFormActions
-                    save-type="button"
-                    @save="emit('save-arrangement', partUjian)"
-                    @cancel="emit('cancel-arrangement', partUjian)"
-                />
+            <div
+                v-if="dirtySections[partUjian.id]"
+                class="sticky bottom-0 z-20 -mx-6 -mb-6 border-t border-outline-variant/30 bg-surface/95 px-6 py-2.5 backdrop-blur"
+            >
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <p class="text-label-md text-text-muted">
+                        <span class="font-semibold text-text-heading">{{ jumlahSoalTampil }}</span>
+                        soal di part ini
+                    </p>
+
+                    <div class="flex shrink-0 justify-end">
+                        <BaseFormActions
+                            borderless
+                            save-type="button"
+                            @save="emit('save-arrangement', partUjian)"
+                            @cancel="emit('cancel-arrangement', partUjian)"
+                        />
+                    </div>
+                </div>
             </div>
         </BaseCard>
     </section>

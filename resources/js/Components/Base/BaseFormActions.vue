@@ -6,13 +6,17 @@ defineProps({
     cancelHref: { type: String, default: null },
     saveType: { type: String, default: 'submit' },
     form: { type: String, default: null },
+    borderless: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['cancel', 'save']);
 </script>
 
 <template>
-    <div class="base-form-actions flex flex-wrap justify-end gap-2 border-t border-outline-variant/30 pt-4">
+    <div
+        class="base-form-actions flex flex-wrap justify-end gap-2"
+        :class="borderless ? '' : 'border-t border-outline-variant/30 pt-4'"
+    >
         <BaseButton
             v-if="showCancel"
             type="button"

@@ -15,6 +15,8 @@ const props = defineProps({
     jadwal: { type: Array, default: () => [] },
 });
 
+const jadwalTampil = computed(() => props.jadwal.slice(0, 3));
+
 const ujianDenganPendaftaranAktif = computed(() => new Set(
     props.jadwal
         .filter((slot) => ['pending', 'approved'].includes(slot.pendaftaran_status))
@@ -54,8 +56,8 @@ function formatTime(value) {
 
 <template>
     <div>
-        <div class="mb-6 flex items-center justify-between">
-            <h3 class="text-headline-md font-bold text-text-heading">Jadwal Ujian Resmi</h3>
+        <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-title-lg font-bold text-text-heading">Jadwal Ujian Resmi</h3>
             <Link
                 :href="route('ujian.pendaftaran.daftar')"
                 class="text-label-md font-semibold text-primary hover:underline"
@@ -64,9 +66,9 @@ function formatTime(value) {
             </Link>
         </div>
 
-        <div v-if="jadwal.length" class="space-y-3">
+        <div v-if="jadwal.length" class="space-y-2">
             <BaseCompactCard
-                v-for="slot in jadwal"
+                v-for="slot in jadwalTampil"
                 :key="slot.id"
                 :icon="IconCalendarEvent"
                 :title="slot.ujian || '-'"
@@ -96,7 +98,7 @@ function formatTime(value) {
 
         <div
             v-else
-            class="rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-6 text-center"
+            class="rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-4 text-center"
         >
             <IconCalendarEvent class="mx-auto mb-2 text-text-muted" :size="28" stroke="1.5" />
             <p class="text-body-md text-text-muted">Belum ada jadwal ujian resmi.</p>

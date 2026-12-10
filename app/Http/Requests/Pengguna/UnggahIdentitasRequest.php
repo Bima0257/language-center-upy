@@ -42,12 +42,6 @@ class UnggahIdentitasRequest extends FormRequest
                     : 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
             ],
-            'institusi' => [
-                Rule::requiredIf($jenisPeserta->memerlukanInstitusi()),
-                'nullable',
-                'string',
-                'max:150',
-            ],
             'fakultas_id' => [
                 Rule::requiredIf($memerlukanAkademik),
                 'nullable',

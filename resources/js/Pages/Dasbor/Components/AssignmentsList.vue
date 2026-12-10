@@ -28,8 +28,8 @@ function formatTime(value) {
 
 <template>
     <div>
-        <div class="mb-6 flex items-center justify-between">
-            <h3 class="text-headline-md font-bold text-text-heading">Ujian Mendatang</h3>
+        <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-title-lg font-bold text-text-heading">Ujian Mendatang</h3>
             <Link
                 :href="route('ujian.pendaftaran.daftar')"
                 class="text-label-md font-semibold text-primary hover:underline"
@@ -38,7 +38,7 @@ function formatTime(value) {
             </Link>
         </div>
 
-        <div v-if="ujianMendatang.length" class="space-y-3">
+        <div v-if="ujianMendatang.length" class="space-y-2">
             <BaseCompactCard
                 v-for="item in ujianMendatang"
                 :key="item.id"
@@ -60,7 +60,7 @@ function formatTime(value) {
 
         <div
             v-else
-            class="rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-6 text-center"
+            class="rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-4 text-center"
         >
             <IconCalendarEvent class="mx-auto mb-2 text-text-muted" :size="28" stroke="1.5" />
             <p class="text-body-md text-text-muted">Belum ada jadwal ujian resmi mendatang.</p>

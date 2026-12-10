@@ -52,10 +52,10 @@ function tautanSesi(sesi) {
 </script>
 
 <template>
-    <BaseCard>
-        <h2 class="text-title-lg font-semibold text-text-heading mb-4">Ujian Terbaru</h2>
+    <BaseCard padding="p-4">
+        <h2 class="mb-3 text-title-lg font-semibold text-text-heading">Ujian Terbaru</h2>
 
-        <div v-if="sesiTerbaru?.length" class="space-y-3">
+        <div v-if="sesiTerbaru?.length" class="space-y-2">
             <component
                 :is="tautanSesi(sesi) ? Link : 'div'"
                 v-for="sesi in sesiTerbaru"
@@ -100,7 +100,7 @@ function tautanSesi(sesi) {
 
         <p
             v-else
-            class="rounded-xl bg-surface-container-low p-4 text-center text-label-md text-text-muted"
+            class="rounded-xl bg-surface-container-low p-3 text-center text-label-md text-text-muted"
         >
             Belum ada ujian yang dikerjakan.
         </p>

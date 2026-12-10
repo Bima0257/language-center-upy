@@ -2,7 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { computed, ref, watch } from 'vue';
-import { IconEye } from '@tabler/icons-vue';
+import { IconEdit, IconEye } from '@tabler/icons-vue';
 import QuestionArrangement from './Components/QuestionArrangement.vue';
 
 const props = defineProps({
@@ -18,9 +18,10 @@ const activePartId = ref('all');
 const localOrders = ref({});
 const itemsBySection = ref({});
 const dirtySections = ref({});
+const arrangementEditing = ref(false);
 
 const lingkupLabel = computed(() => {
-    if (props.ujian.lingkup === 'umum') return 'Semua Peserta';
+    if (props.ujian.lingkup === 'umum') return 'Semua Prodi';
 
     const namaProgramStudi = (props.ujian.program_studi || []).map((programStudi) => programStudi.nama).join(', ');
 
@@ -259,28 +260,30 @@ watch(partTabs, (tabs) => {
         </template>
 
         <div>
-            <p class="mb-4 text-label-md text-text-muted">
-                {{ ujian.mode === 'tryout' ? 'Try Out' : 'Ujian Resmi' }} · {{ lingkupLabel }}
-            </p>
+            <BaseCard padding="p-5" class="mb-4">
+                <p class="text-label-md text-text-muted">
+                    {{ ujian.mode === 'tryout' ? 'Try Out' : 'Ujian Resmi' }} · {{ lingkupLabel }}
+                </p>
 
-            <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-label-md text-text-muted">
-                <span>Durasi total ujian: <strong class="text-text-heading">{{ ujian.durasi_menit }} menit</strong></span>
-                <span>Total durasi section: <strong class="text-text-heading">{{ ringkasanWaktu.totalDurasiSectionMenit ?? '-' }} menit</strong></span>
-            </div>
+                <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-label-md text-text-muted">
+                    <span>Durasi total ujian: <strong class="text-text-heading">{{ ujian.durasi_menit }} menit</strong></span>
+                    <span>Total durasi section: <strong class="text-text-heading">{{ ringkasanWaktu.totalDurasiSectionMenit ?? '-' }} menit</strong></span>
+                </div>
 
-            <div v-if="pesanWaktu" class="mb-4 rounded-2xl border border-warning/40 bg-warning-container px-4 py-3">
-                <p class="text-label-md font-semibold text-on-warning-container">Konfigurasi waktu belum valid</p>
-                <p class="mt-1 text-body-md text-on-warning-container">{{ pesanWaktu }}</p>
-            </div>
+                <div v-if="pesanWaktu" class="mt-4 rounded-2xl border border-warning/40 bg-warning-container px-4 py-3">
+                    <p class="text-label-md font-semibold text-on-warning-container">Konfigurasi waktu belum valid</p>
+                    <p class="mt-1 text-body-md text-on-warning-container">{{ pesanWaktu }}</p>
+                </div>
 
-            <div class="relative">
-                <div class="mb-4">
+                <div class="mt-5 border-t border-outline-variant/30 pt-4">
                     <h2 class="text-title-lg font-semibold text-text-heading">Soal Ujian</h2>
                     <p class="mt-1 text-body-md text-text-muted">
                         Pilih section dan part soal. Soal hanya dapat diurutkan di dalam part aktif.
                     </p>
                 </div>
+            </BaseCard>
 
+            <div class="relative">
                 <div
                     v-if="sectionTabs.length"
                     class="flex min-w-0 items-end gap-1"
@@ -298,7 +301,7 @@ watch(partTabs, (tabs) => {
             </div>
 
             <div v-if="activeSection" class="min-w-0">
-                <BaseCard :padding="false" class="border-t-0! overflow-hidden">
+                <BaseCard :padding="false" class="border-t-0!">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30 px-5 py-3">
                         <div class="inline-flex min-w-0 max-w-full items-center gap-1">
                             <BaseTabs
@@ -308,6 +311,28 @@ watch(partTabs, (tabs) => {
                                 class="min-w-0 max-w-full"
                                 @update:model-value="selectPart"
                             />
+                        </div>
+                        <div
+                            v-if="visibleItems.length && !ujian.susunan_terkunci"
+                            class="flex items-center gap-2"
+                        >
+                            <BaseButton
+                                v-if="!arrangementEditing"
+                                variant="secondary"
+                                size="sm"
+                                @click="arrangementEditing = true"
+                            >
+                                <IconEdit :size="16" />
+                                Edit urutan
+                            </BaseButton>
+                            <BaseButton
+                                v-else-if="!dirtySections[activeSection.id]"
+                                variant="secondary"
+                                size="sm"
+                                @click="arrangementEditing = false"
+                            >
+                                Selesai
+                            </BaseButton>
                         </div>
                     </div>
 
@@ -319,7 +344,8 @@ watch(partTabs, (tabs) => {
                         :part-id="activePartId"
                         :items-by-section="itemsBySection"
                         :dirty-sections="dirtySections"
-                        :locked="Boolean(ujian.aktif)"
+                        :locked="Boolean(ujian.susunan_terkunci)"
+                        v-model:editing="arrangementEditing"
                         embedded
                         @sort="onSectionSort"
                         @save-arrangement="saveArrangement"

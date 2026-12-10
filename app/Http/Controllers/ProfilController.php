@@ -61,7 +61,6 @@ class ProfilController extends Controller
                 if ($user->hasRole('peserta') && $user->profilPeserta !== null) {
                     $this->layananOrientasi->unggahIdentitas($user, [
                         'nomor_identitas' => $validated['nomor_identitas'] ?? null,
-                        'institusi' => $validated['institusi'] ?? null,
                         'fakultas_id' => $validated['fakultas_id'] ?? null,
                         'program_studi_id' => $validated['program_studi_id'] ?? null,
                         'tahun_mulai' => $validated['tahun_mulai'] ?? null,

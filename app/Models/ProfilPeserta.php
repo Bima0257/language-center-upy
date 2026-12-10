@@ -10,13 +10,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Profil identitas peserta ujian (mahasiswa, dosen, atau umum).
+ * Profil identitas peserta ujian (mahasiswa atau dosen).
  *
  * @property string $id
  * @property string $pengguna_id
  * @property JenisPeserta $jenis_peserta
  * @property string|null $nomor_identitas
- * @property string|null $institusi
  * @property string|null $fakultas_id
  * @property string|null $program_studi_id
  * @property int|null $tahun_mulai
@@ -31,7 +30,6 @@ use Illuminate\Support\Carbon;
     'pengguna_id',
     'jenis_peserta',
     'nomor_identitas',
-    'institusi',
     'fakultas_id',
     'program_studi_id',
     'tahun_mulai',

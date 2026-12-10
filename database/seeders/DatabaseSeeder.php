@@ -65,7 +65,6 @@ class DatabaseSeeder extends Seeder
             [
                 'jenis_peserta' => 'mahasiswa',
                 'nomor_identitas' => '2200010001',
-                'institusi' => null,
                 'fakultas_id' => $fkip->id,
                 'program_studi_id' => $pbi->id,
                 'tahun_mulai' => 2022,
@@ -84,32 +83,12 @@ class DatabaseSeeder extends Seeder
             [
                 'jenis_peserta' => 'dosen',
                 'nomor_identitas' => '2200010002',
-                'institusi' => null,
                 'fakultas_id' => $fkip->id,
                 'program_studi_id' => $pbi->id,
                 'tahun_mulai' => null,
             ],
         );
         $dosen->programStudis()->sync([$pbi->id]);
-
-        $umum = $this->buatAkun(
-            'umum@toefl.test',
-            'Peserta Umum Demo',
-            'peserta',
-        );
-
-        ProfilPeserta::updateOrCreate(
-            ['pengguna_id' => $umum->id],
-            [
-                'jenis_peserta' => 'umum',
-                'nomor_identitas' => 'NIK-3400000000000001',
-                'institusi' => 'Masyarakat Umum',
-                'fakultas_id' => null,
-                'program_studi_id' => null,
-                'tahun_mulai' => null,
-            ],
-        );
-        $umum->programStudis()->sync([]);
     }
 
     private function buatAkun(string $email, string $nama, string $role): Pengguna

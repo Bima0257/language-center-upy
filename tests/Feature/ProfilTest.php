@@ -193,7 +193,6 @@ class ProfilTest extends TestCase
                 'name' => 'Peserta Diperbarui',
                 'email' => $pengguna->email,
                 'nomor_identitas' => '2200010099',
-                'institusi' => null,
                 'fakultas_id' => $fakultas->id,
                 'program_studi_id' => $programStudi->id,
                 'tahun_mulai' => 2023,
@@ -507,7 +506,7 @@ class ProfilTest extends TestCase
         );
     }
 
-    public function test_profil_dosen_tidak_menyimpan_tahun_dan_institusi(): void
+    public function test_profil_dosen_tidak_menyimpan_tahun(): void
     {
         $this->seed();
 
@@ -515,7 +514,6 @@ class ProfilTest extends TestCase
         $profil = $dosen->profilPeserta;
         $profil->update([
             'tahun_mulai' => 2015,
-            'institusi' => 'Institusi Lama',
         ]);
 
         $this->actingAs($dosen)
@@ -526,14 +524,12 @@ class ProfilTest extends TestCase
                 'fakultas_id' => $profil->fakultas_id,
                 'program_studi_id' => $profil->program_studi_id,
                 'tahun_mulai' => 2015,
-                'institusi' => 'Institusi Baru',
             ])
             ->assertRedirect('/profil');
 
         $profil->refresh();
 
         $this->assertNull($profil->tahun_mulai);
-        $this->assertNull($profil->institusi);
     }
 
     public function test_profil_menolak_fakultas_dan_prodi_yang_tidak_cocok(): void

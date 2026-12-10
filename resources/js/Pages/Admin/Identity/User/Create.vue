@@ -37,22 +37,14 @@ const roleNames = computed(() => Object.fromEntries(props.roles.map(role => [rol
 const isPesertaRow = computed(() => rowForm.value.role_ids.some(id => roleNames.value[id] === 'peserta'));
 const rowJenisPeserta = computed(() => rowForm.value.jenis_peserta || 'mahasiswa');
 const rowMemerlukanAkademik = computed(() => isPesertaRow.value && ['mahasiswa', 'dosen'].includes(rowJenisPeserta.value));
-const rowMemerlukanInstitusi = computed(() => isPesertaRow.value && rowJenisPeserta.value === 'umum');
 const rowMemerlukanTahun = computed(() => isPesertaRow.value && rowJenisPeserta.value === 'mahasiswa');
 const rowLabelIdentitas = computed(() => labelIdentitasPeserta(rowJenisPeserta.value));
 
 const rowForm = ref(emptyRow());
 
 watch(() => rowForm.value.jenis_peserta, (jenisBaru) => {
-    if (jenisBaru === 'umum') {
-        rowForm.value.program_studi_id = null;
+    if (jenisBaru === 'dosen') {
         rowForm.value.tahun_mulai = '';
-    } else {
-        rowForm.value.institusi = '';
-
-        if (jenisBaru === 'dosen') {
-            rowForm.value.tahun_mulai = '';
-        }
     }
 });
 
@@ -66,7 +58,6 @@ function emptyRow() {
         role_ids: [],
         jenis_peserta: 'mahasiswa',
         nomor_identitas: '',
-        institusi: '',
         program_studi_id: null,
         tahun_mulai: '',
     };
@@ -133,11 +124,6 @@ function commitRow() {
 
     if (isPeserta && jenisPeserta === 'mahasiswa' && !rowForm.value.tahun_mulai) {
         localError.value = 'Tahun angkatan wajib diisi untuk peserta mahasiswa.';
-        return;
-    }
-
-    if (isPeserta && jenisPeserta === 'umum' && !rowForm.value.institusi) {
-        localError.value = 'Institusi wajib diisi untuk peserta umum.';
         return;
     }
 
@@ -307,10 +293,6 @@ function submit() {
                             <BaseFieldLabel required>{{ rowLabelIdentitas }}</BaseFieldLabel>
                             <BaseInput v-model="rowForm.nomor_identitas" />
                         </div>
-                    </div>
-                    <div v-if="rowMemerlukanInstitusi">
-                        <BaseFieldLabel required>Institusi</BaseFieldLabel>
-                        <BaseInput v-model="rowForm.institusi" placeholder="Nama institusi/instansi" />
                     </div>
                     <div v-if="rowMemerlukanAkademik">
                         <BaseFieldLabel required>Program Studi</BaseFieldLabel>

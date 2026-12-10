@@ -398,6 +398,8 @@ class LayananUjian
             'bankSoal' => $this->bankSoalRepo->semuaAktifBerurutan(),
             'soalPerPart' => $this->partRepo->soalDikelompokkanDenganPart($partIds),
             'partSoalPerPart' => $this->partRepo->partSoalDikelompokkanDenganPart($partIds),
+            'susunanTerkunci' => $this->ujianRepo->memilikiPeriodeUjian($ujian)
+                || $this->ujianRepo->memilikiSesi($ujian),
         ];
     }
 

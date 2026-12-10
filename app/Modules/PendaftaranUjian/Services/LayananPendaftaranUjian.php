@@ -309,7 +309,6 @@ class LayananPendaftaranUjian
             'profil' => $profil ? [
                 'jenis_peserta' => $profil->jenis_peserta->value,
                 'nomor_identitas' => $profil->nomor_identitas,
-                'institusi' => $profil->institusi,
                 'fakultas_id' => $profil->fakultas_id,
                 'fakultas' => $profil->fakultas?->nama,
                 'program_studi_id' => $profil->program_studi_id,
@@ -766,7 +765,10 @@ class LayananPendaftaranUjian
                 throw new PesanPenggunaException('Peserta masih memiliki pendaftaran aktif lain pada ujian ini.');
             }
 
-            if ($this->pendaftaranRepo->hitungDisetujui($slotUjian->id) >= $slotUjian->kapasitas_peserta) {
+            if ($this->pendaftaranRepo->hitungPendaftaranAktif(
+                $slotUjian->id,
+                $pendaftaran->id,
+            ) >= $slotUjian->kapasitas_peserta) {
                 throw new PesanPenggunaException('Kuota slot ujian sudah penuh.');
             }
 

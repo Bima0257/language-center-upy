@@ -137,32 +137,6 @@ class KelolaPenggunaTest extends TestCase
         ]);
     }
 
-    public function test_superadmin_dapat_membuat_pengguna_umum_tanpa_program_studi(): void
-    {
-        $this->masukSebagai('superadmin');
-
-        $rolePeserta = Role::findByName('peserta');
-
-        $this->post(route('admin.identity.users.store'), [
-            'name' => 'Peserta Umum Baru',
-            'username' => 'umum-baru',
-            'email' => 'umum-baru@toefl.test',
-            'password' => 'Password123!',
-            'password_confirmation' => 'Password123!',
-            'status' => true,
-            'role_ids' => [$rolePeserta->id],
-            'jenis_peserta' => 'umum',
-            'nomor_identitas' => 'NIK-999001',
-            'institusi' => 'Instansi Umum',
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('profil_peserta', [
-            'jenis_peserta' => 'umum',
-            'nomor_identitas' => 'NIK-999001',
-            'institusi' => 'Instansi Umum',
-        ]);
-    }
-
     public function test_konfirmasi_password_harus_cocok(): void
     {
         $this->masukSebagai('superadmin');
@@ -200,7 +174,6 @@ class KelolaPenggunaTest extends TestCase
             'jenis_peserta' => 'mahasiswa',
             'nomor_identitas' => 'NIM-999002',
             'tahun_mulai' => 2023,
-            'institusi' => null,
         ]);
     }
 
@@ -247,37 +220,6 @@ class KelolaPenggunaTest extends TestCase
         ];
 
         $this->post(route('admin.identity.users.store'), $data)->assertSessionHasErrors('nomor_identitas');
-    }
-
-    public function test_peserta_umum_tidak_menyimpan_prodi_dan_tahun(): void
-    {
-        $this->masukSebagai('superadmin');
-        $rolePeserta = Role::findByName('peserta');
-        $programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
-
-        $this->post(route('admin.identity.users.store'), [
-            'name' => 'Umum Dengan Prodi',
-            'username' => 'umum-dengan-prodi',
-            'email' => 'umum-dengan-prodi@toefl.test',
-            'password' => 'Password123!',
-            'password_confirmation' => 'Password123!',
-            'status' => true,
-            'role_ids' => [$rolePeserta->id],
-            'jenis_peserta' => 'umum',
-            'nomor_identitas' => 'NIK-999002',
-            'institusi' => 'Instansi Umum',
-            'program_studi_id' => $programStudi->id,
-            'tahun_mulai' => 2020,
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('profil_peserta', [
-            'jenis_peserta' => 'umum',
-            'nomor_identitas' => 'NIK-999002',
-            'institusi' => 'Instansi Umum',
-            'fakultas_id' => null,
-            'program_studi_id' => null,
-            'tahun_mulai' => null,
-        ]);
     }
 
     public function test_peserta_dosen_tidak_menyimpan_tahun(): void

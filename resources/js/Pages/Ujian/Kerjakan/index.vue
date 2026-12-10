@@ -294,6 +294,7 @@ const {
     activate: activateSecurity,
     deactivate: deactivateSecurity,
     enterFullscreen,
+    exitFullscreen,
     setAbaikanPelanggaranFullscreen,
 } = useKeamananUjian({
     sesiUjianId: props.sesiUjian.id,
@@ -432,11 +433,13 @@ function tanganiHasilWaktu(data) {
     if (!data) return;
 
     if (data.diserahkan) {
+        exitFullscreen();
         window.location.href = data.redirect || "/dasbor";
         return;
     }
 
     if (!data.sesi_aktif) {
+        exitFullscreen();
         window.location.href = "/dasbor";
         return;
     }
@@ -552,7 +555,11 @@ async function submitExam() {
         return;
     }
 
+    setAbaikanPelanggaranFullscreen(true);
+
     router.post(route('ujian.serahkan', props.sesiUjian.id), {}, {
+        onSuccess: () => exitFullscreen(),
+        onError: () => setAbaikanPelanggaranFullscreen(false),
         onFinish: () => {
             sedangSubmit.value = false;
         },
@@ -587,6 +594,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    exitFullscreen();
     deactivateSecurity();
 });
 </script>

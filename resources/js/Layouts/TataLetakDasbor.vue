@@ -20,6 +20,7 @@ const props = defineProps({
     backHref: { type: String, default: null },
     backLabel: { type: String, default: "Kembali" },
     preferHistory: { type: Boolean, default: true },
+    compact: { type: Boolean, default: false },
 });
 
 const breadcrumbs = props.breadcrumbs || getBreadcrumbs(props.title);
@@ -68,8 +69,14 @@ watch(
             <div
                 class="flex-1 overflow-y-auto overscroll-y-contain app-scrollbar dashboard-scroll-area bg-surface"
             >
-                <div class="min-h-full flex flex-col p-8 pb-24 md:pb-8">
-                    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div
+                    class="min-h-full flex flex-col"
+                    :class="props.compact ? 'p-4 pb-24 md:p-6 md:pb-6' : 'p-8 pb-24 md:pb-8'"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-3"
+                        :class="props.compact ? 'mb-3' : 'mb-6'"
+                    >
                         <Breadcrumb :items="breadcrumbs" class="min-w-0 flex-1" />
                         <div
                             v-if="$slots['breadcrumb-actions']"
@@ -119,9 +126,15 @@ watch(
                         class="mb-6"
                     />
                     <slot />
-                    <div class="mt-auto -mx-8 -mb-8 pt-8">
+                    <div
+                        class="mt-auto"
+                        :class="props.compact
+                            ? '-mx-4 -mb-4 pt-4 md:-mx-6 md:-mb-6'
+                            : '-mx-8 -mb-8 pt-8'"
+                    >
                         <footer
-                            class="px-8 py-3 bg-surface border-t border-outline-variant/30 flex items-center justify-between text-label-md text-text-muted"
+                            class="bg-surface border-t border-outline-variant/30 flex items-center justify-between text-label-md text-text-muted"
+                            :class="props.compact ? 'px-4 py-3 md:px-6' : 'px-8 py-3'"
                         >
                             <span>© {{ currentYear }} UPY Language Center</span>
                             <span v-if="appVersion">v{{ appVersion }}</span>

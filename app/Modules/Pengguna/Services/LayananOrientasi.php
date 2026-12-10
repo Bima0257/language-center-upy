@@ -45,7 +45,6 @@ class LayananOrientasi
             'profil' => $profil ? [
                 'jenis_peserta' => $profil->jenis_peserta->value,
                 'nomor_identitas' => $profil->nomor_identitas,
-                'institusi' => $profil->institusi,
                 'fakultas_id' => $profil->fakultas_id,
                 'program_studi_id' => $profil->program_studi_id,
                 'tahun_mulai' => $profil->tahun_mulai,
@@ -101,9 +100,6 @@ class LayananOrientasi
 
         $dataProfil = [
             'nomor_identitas' => $nomorIdentitas,
-            'institusi' => $jenisPeserta->memerlukanInstitusi()
-                ? ($data['institusi'] ?? $profil?->institusi)
-                : null,
             'fakultas_id' => $memerlukanAkademik ? ($data['fakultas_id'] ?? null) : null,
             'program_studi_id' => $memerlukanAkademik ? ($data['program_studi_id'] ?? null) : null,
             'tahun_mulai' => $jenisPeserta->memerlukanTahun()

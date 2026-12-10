@@ -33,47 +33,41 @@ const ringkasan = computed(() => {
 </script>
 
 <template>
-    <section class="mb-10">
+    <section>
         <div
-            class="relative flex flex-col gap-8 overflow-hidden rounded-2xl bg-primary-container p-8 text-on-primary-container md:flex-row md:items-center"
+            class="relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white p-5 text-text-heading shadow-soft lg:flex-row lg:items-center lg:gap-6 lg:p-6"
         >
             <div class="z-10 flex-1">
-                <p class="mb-2 text-body-md opacity-70">
+                <p class="mb-1.5 text-body-md text-text-muted">
                     Halo, {{ $page.props.auth.user.name }}!
                 </p>
-                <h3 class="mb-4 max-w-lg text-3xl font-bold leading-tight md:text-4xl">
+                <h3 class="mb-3 max-w-lg text-2xl font-bold leading-tight md:text-3xl">
                     {{ ringkasan }}
                 </h3>
 
                 <Link
                     :href="route(jumlahUjianTersedia > 0 ? 'ujian.tersedia' : 'ujian.riwayat')"
-                    class="inline-flex items-center gap-2 rounded-full bg-surface-white px-8 py-3 text-title-lg font-semibold text-primary transition-all hover:bg-surface-container active:scale-95"
+                    class="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-title-lg font-semibold text-on-primary transition-all hover:bg-primary/90 active:scale-95"
                 >
                     {{ jumlahUjianTersedia > 0 ? 'Mulai Tryout' : 'Lihat Riwayat' }}
                     <IconArrowRight :size="18" />
                 </Link>
             </div>
 
-            <div class="z-10 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 md:w-auto">
-                <div class="flex min-w-[180px] flex-col gap-2 rounded-2xl bg-surface-white p-4 shadow-lg">
-                    <IconClipboardCheck class="text-primary" :size="28" stroke="1.5" />
-                    <p class="text-2xl font-bold text-text-heading">{{ jumlahUjianTersedia }}</p>
+            <div class="z-10 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:w-auto">
+                <div class="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-container-low p-4">
+                    <IconClipboardCheck class="text-primary" :size="24" stroke="1.5" />
+                    <p class="text-xl font-bold text-text-heading">{{ jumlahUjianTersedia }}</p>
                     <p class="text-label-md font-medium text-text-muted">Tryout tersedia</p>
                 </div>
 
-                <div class="flex min-w-[180px] flex-col gap-2 rounded-2xl bg-surface-white p-4 shadow-lg">
-                    <IconCalendarEvent class="text-primary" :size="28" stroke="1.5" />
-                    <p class="text-2xl font-bold text-text-heading">{{ ujianMendatang.length }}</p>
+                <div class="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-container-low p-4">
+                    <IconCalendarEvent class="text-primary" :size="24" stroke="1.5" />
+                    <p class="text-xl font-bold text-text-heading">{{ ujianMendatang.length }}</p>
                     <p class="text-label-md font-medium text-text-muted">Jadwal terdekat</p>
                 </div>
             </div>
 
-            <div
-                class="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-secondary-container/20 blur-[100px]"
-            ></div>
-            <div
-                class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-pastel-purple/10 blur-[80px]"
-            ></div>
         </div>
     </section>
 </template>

@@ -87,3 +87,47 @@ router.on('error', (event) => {
         queueNotification('error', messages[0]);
     }
 });
+
+let logoutSedangBerjalan = false;
+
+function pathnameKunjungan(url) {
+    if (!url) return '';
+
+    if (typeof url === 'string') {
+        try {
+            return new URL(url, window.location.origin).pathname;
+        } catch {
+            return '';
+        }
+    }
+
+    return url.pathname || '';
+}
+
+router.on('before', (event) => {
+    const visit = event?.detail?.visit;
+
+    if (
+        pathnameKunjungan(visit?.url) === '/logout'
+        && String(visit?.method ?? '').toLowerCase() === 'post'
+    ) {
+        logoutSedangBerjalan = true;
+    }
+});
+
+router.on('success', () => {
+    if (!logoutSedangBerjalan) return;
+
+    logoutSedangBerjalan = false;
+    router.clearHistory();
+});
+
+router.on('error', () => {
+    logoutSedangBerjalan = false;
+});
+
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+
+    router.reload({ preserveScroll: true });
+});

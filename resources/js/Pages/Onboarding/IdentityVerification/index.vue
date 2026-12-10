@@ -24,7 +24,6 @@ const props = defineProps({
 const form = useForm({
     jenis_peserta: props.profil?.jenis_peserta || props.jenisPeserta || 'mahasiswa',
     nomor_identitas: props.profil?.nomor_identitas || '',
-    institusi: props.profil?.institusi || '',
     fakultas_id: props.profil?.fakultas_id || '',
     program_studi_id: props.profil?.program_studi_id || '',
     tahun_mulai: props.profil?.tahun_mulai || '',
@@ -33,7 +32,6 @@ const form = useForm({
 
 const jenis = computed(() => form.jenis_peserta || 'mahasiswa');
 const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenis.value));
-const memerlukanInstitusi = computed(() => jenis.value === 'umum');
 const memerlukanTahun = computed(() => jenis.value === 'mahasiswa');
 const memerlukanNomorAngka = computed(() => ['mahasiswa', 'dosen'].includes(jenis.value));
 const labelIdentitas = computed(() => labelIdentitasPeserta(jenis.value));
@@ -63,23 +61,14 @@ watch(jenis, (jenisBaru) => {
         form.nomor_identitas = String(form.nomor_identitas ?? '').replace(/\D/g, '');
     }
 
-    if (jenisBaru === 'umum') {
-        form.fakultas_id = '';
-        form.program_studi_id = '';
+    if (jenisBaru === 'dosen') {
         form.tahun_mulai = '';
-    } else {
-        form.institusi = '';
-
-        if (jenisBaru === 'dosen') {
-            form.tahun_mulai = '';
-        }
     }
 });
 
 const bisaSimpan = computed(() => {
     if (!form.nomor_identitas) return false;
     if (memerlukanAkademik.value && (!form.fakultas_id || !form.program_studi_id)) return false;
-    if (memerlukanInstitusi.value && !form.institusi) return false;
     if (memerlukanTahun.value && !form.tahun_mulai) return false;
 
     return true;
@@ -141,20 +130,6 @@ function submit() {
                             <BaseInputError :message="form.errors.jenis_peserta" />
                         </div>
 
-                        <div v-if="memerlukanInstitusi" class="min-w-0">
-                            <BaseFieldLabel for="identitas-institusi" value="Institusi" required />
-                            <BaseInput
-                                id="identitas-institusi"
-                                v-model="form.institusi"
-                                size="sm"
-                                type="text"
-                                placeholder="Nama institusi/instansi"
-                                required
-                                :aria-invalid="Boolean(form.errors.institusi)"
-                            />
-                            <BaseInputError :message="form.errors.institusi" />
-                        </div>
-
                         <div class="min-w-0">
                             <BaseFieldLabel
                                 for="identitas-nomor"
@@ -175,12 +150,6 @@ function submit() {
                                 :aria-invalid="Boolean(form.errors.nomor_identitas)"
                             />
                             <BaseInputError :message="form.errors.nomor_identitas" />
-                            <p
-                                v-if="jenis === 'umum'"
-                                class="mt-2 text-[13px] leading-relaxed text-text-muted"
-                            >
-                                Gunakan NIK (16 digit), paspor, KITAS, atau nomor identitas resmi lainnya.
-                            </p>
                             <p
                                 v-if="identitasTerkunci"
                                 class="mt-2 rounded-lg border border-info/25 bg-info-container px-3 py-2 text-[13px] leading-relaxed text-on-info-container"

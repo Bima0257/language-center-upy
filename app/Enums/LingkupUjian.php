@@ -13,7 +13,7 @@ enum LingkupUjian: string
     public function label(): string
     {
         return match ($this) {
-            self::UMUM => 'Semua Peserta',
+            self::UMUM => 'Semua Prodi',
             self::PRODI => 'Prodi Tertentu',
         };
     }

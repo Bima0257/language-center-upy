@@ -30,7 +30,6 @@ class StoreUserRequest extends FormRequest
         $adalahPeserta = $this->memilihRolePeserta((array) $this->input('role_ids', []));
         $jenisPeserta = $adalahPeserta ? $this->jenisPeserta() : null;
         $memerlukanAkademik = $jenisPeserta?->memerlukanAkademik() ?? false;
-        $memerlukanInstitusi = $jenisPeserta?->memerlukanInstitusi() ?? false;
         $memerlukanTahun = $jenisPeserta?->memerlukanTahun() ?? false;
 
         return [
@@ -47,12 +46,6 @@ class StoreUserRequest extends FormRequest
                 'string',
                 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas'),
-            ],
-            'institusi' => [
-                Rule::requiredIf($adalahPeserta && $memerlukanInstitusi),
-                'nullable',
-                'string',
-                'max:150',
             ],
             'program_studi_id' => [
                 Rule::requiredIf($adalahPeserta && $memerlukanAkademik),

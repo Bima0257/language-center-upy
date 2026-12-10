@@ -1,11 +1,14 @@
 <script setup>
+import { computed, watch } from 'vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
 import RichTextEditor from '@/Components/Shared/RichTextEditor.vue';
+import CheckboxDropdown from './CheckboxDropdown.vue';
 
 const props = defineProps({
     creating: { type: Boolean, default: false },
     form: { type: Object, required: true },
     programTes: { type: Array, default: () => [] },
+    programStudi: { type: Array, default: () => [] },
     bankSoalTersaring: { type: Array, default: () => [] },
     formId: { type: String, default: 'form-ujian' },
     showActions: { type: Boolean, default: true },
@@ -17,6 +20,25 @@ const modeOptions = [
     { id: 'tryout', name: 'Try Out' },
     { id: 'official', name: 'Ujian Resmi' },
 ];
+
+const lingkupOptions = [
+    { id: 'umum', name: 'Semua Prodi' },
+    { id: 'prodi', name: 'Prodi Tertentu' },
+];
+
+const programStudiOptions = computed(() => props.programStudi.map((programStudi) => ({
+    value: programStudi.id,
+    label: `${programStudi.nama} (${programStudi.kode})`,
+})));
+
+watch(
+    () => props.form.lingkup,
+    (lingkup) => {
+        if (lingkup === 'umum') {
+            props.form.program_studi_ids = [];
+        }
+    },
+);
 </script>
 
 <template>
@@ -83,6 +105,29 @@ const modeOptions = [
                 <p v-if="props.form.errors.durasi_menit" class="text-error-red text-xs mt-1">{{ props.form.errors.durasi_menit }}</p>
             </div>
         </BaseFormGrid>
+
+        <div>
+            <DropDown
+                v-model="props.form.lingkup"
+                :options="lingkupOptions"
+                label="Lingkup Ujian"
+                option-label="name"
+                option-value="id"
+            />
+            <p v-if="props.form.errors.lingkup" class="text-error-red text-xs mt-1">{{ props.form.errors.lingkup }}</p>
+        </div>
+
+        <div v-if="props.form.lingkup === 'prodi'">
+            <CheckboxDropdown
+                v-model="props.form.program_studi_ids"
+                :options="programStudiOptions"
+                label="Program Studi"
+                placeholder="Pilih program studi"
+                search-placeholder="Cari program studi"
+                empty-message="Tidak ada program studi aktif."
+            />
+            <p v-if="props.form.errors.program_studi_ids" class="text-error-red text-xs mt-1">{{ props.form.errors.program_studi_ids }}</p>
+        </div>
 
         <div v-if="!props.creating">
             <BaseToggle v-model="props.form.aktif" label="Ujian aktif" />

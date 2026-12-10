@@ -49,7 +49,6 @@ class StoreUserBulkRequest extends FormRequest
             'users.*.role_ids.*' => ['uuid', 'exists:roles,id'],
             'users.*.jenis_peserta' => ['nullable', Rule::enum(JenisPeserta::class)],
             'users.*.nomor_identitas' => ['nullable', 'string', 'max:30', Rule::unique('profil_peserta', 'nomor_identitas')],
-            'users.*.institusi' => ['nullable', 'string', 'max:150'],
             'users.*.program_studi_id' => ['nullable', 'uuid', Rule::exists('program_studi', 'id')->where('aktif', true)],
             'users.*.tahun_mulai' => ['nullable', 'integer', 'min:2000', 'max:'.(date('Y') + 1)],
             '_query' => ['nullable', 'array'],
@@ -106,13 +105,6 @@ class StoreUserBulkRequest extends FormRequest
                     $validator->errors()->add(
                         "users.{$index}.program_studi_id",
                         'Program studi wajib dipilih untuk peserta mahasiswa atau dosen.',
-                    );
-                }
-
-                if ($jenisPeserta->memerlukanInstitusi() && blank($user['institusi'] ?? null)) {
-                    $validator->errors()->add(
-                        "users.{$index}.institusi",
-                        'Institusi wajib diisi untuk peserta umum.',
                     );
                 }
 

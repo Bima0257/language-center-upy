@@ -85,40 +85,7 @@ class UnggahIdentitasTest extends TestCase
         ]);
     }
 
-    public function test_umum_wajib_mengisi_institusi(): void
-    {
-        $this->post('/logout');
-        $this->post('/login', [
-            'email' => 'umum@toefl.test',
-            'password' => 'password',
-        ]);
-
-        $this->post('/onboarding/upload-identity', [
-            'nomor_identitas' => 'NIK-3400000000000001',
-        ])->assertSessionHasErrors('institusi');
-    }
-
-    public function test_umum_dapat_melengkapi_identitas_dengan_institusi(): void
-    {
-        $this->post('/logout');
-        $this->post('/login', [
-            'email' => 'umum@toefl.test',
-            'password' => 'password',
-        ]);
-
-        $this->post('/onboarding/upload-identity', [
-            'nomor_identitas' => 'NIK-3400000000000001',
-            'institusi' => 'Masyarakat Umum',
-        ])->assertRedirect(route('dasbor'));
-
-        $this->assertDatabaseHas('profil_peserta', [
-            'jenis_peserta' => 'umum',
-            'nomor_identitas' => 'NIK-3400000000000001',
-            'institusi' => 'Masyarakat Umum',
-        ]);
-    }
-
-    public function test_dosen_tidak_menyimpan_tahun_dan_institusi(): void
+    public function test_dosen_tidak_menyimpan_tahun(): void
     {
         $this->post('/logout');
         $this->post('/login', [
@@ -131,39 +98,11 @@ class UnggahIdentitasTest extends TestCase
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
             'tahun_mulai' => 2015,
-            'institusi' => 'Institusi Tidak Relevan',
         ])->assertRedirect(route('dasbor'));
 
         $this->assertDatabaseHas('profil_peserta', [
             'jenis_peserta' => 'dosen',
             'nomor_identitas' => '2200010002',
-            'tahun_mulai' => null,
-            'institusi' => null,
-        ]);
-    }
-
-    public function test_umum_tidak_menyimpan_data_akademik(): void
-    {
-        $this->post('/logout');
-        $this->post('/login', [
-            'email' => 'umum@toefl.test',
-            'password' => 'password',
-        ]);
-
-        $this->post('/onboarding/upload-identity', [
-            'nomor_identitas' => 'NIK-3400000000000001',
-            'institusi' => 'Masyarakat Umum',
-            'fakultas_id' => $this->fakultas->id,
-            'program_studi_id' => $this->programStudi->id,
-            'tahun_mulai' => 2020,
-        ])->assertRedirect(route('dasbor'));
-
-        $this->assertDatabaseHas('profil_peserta', [
-            'jenis_peserta' => 'umum',
-            'nomor_identitas' => 'NIK-3400000000000001',
-            'institusi' => 'Masyarakat Umum',
-            'fakultas_id' => null,
-            'program_studi_id' => null,
             'tahun_mulai' => null,
         ]);
     }

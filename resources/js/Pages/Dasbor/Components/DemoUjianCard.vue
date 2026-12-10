@@ -7,10 +7,10 @@ defineProps({
 </script>
 
 <template>
-    <BaseCard v-if="ujian.length" padding="p-5">
+    <BaseCard v-if="ujian.length" padding="p-4">
         <div class="flex items-start gap-3">
-            <BaseIconBadge :size="40">
-                <IconPlayerPlay :size="20" />
+            <BaseIconBadge :size="36">
+                <IconPlayerPlay :size="18" />
             </BaseIconBadge>
             <div class="min-w-0">
                 <h2 class="text-title-lg font-semibold text-text-heading">Demo Ujian</h2>
@@ -20,11 +20,11 @@ defineProps({
             </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             <div
                 v-for="item in ujian"
                 :key="item.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-container-low px-4 py-3"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-container-low px-3 py-2.5"
             >
                 <div class="min-w-0">
                     <p class="truncate text-label-md font-semibold text-text-heading">{{ item.judul }}</p>

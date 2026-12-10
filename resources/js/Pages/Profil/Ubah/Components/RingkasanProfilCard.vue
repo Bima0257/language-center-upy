@@ -1,13 +1,21 @@
 <script setup>
-import { computed } from 'vue';
-import { IconChartBar, IconClipboardCheck, IconFileDescription, IconMail, IconPencil, IconPhone } from '@tabler/icons-vue';
+import { computed, ref } from 'vue';
+import { useForm } from '@inertiajs/vue3';
+import {
+    IconChartBar,
+    IconClipboardCheck,
+    IconFileDescription,
+    IconLoader2,
+    IconMail,
+    IconPencil,
+    IconPhone,
+} from '@tabler/icons-vue';
 import BaseAvatar from '@/Components/Base/BaseAvatar.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import BaseIconBadge from '@/Components/Base/BaseIconBadge.vue';
 import BaseIconButton from '@/Components/Base/BaseIconButton.vue';
-
-defineEmits(['edit-photo']);
+import { useToast } from '@/Composables/useToast';
 
 const props = defineProps({
     user: { type: Object, required: true },
@@ -16,7 +24,42 @@ const props = defineProps({
     tampilkanStatistik: { type: Boolean, default: false },
 });
 
+const toast = useToast();
+const inputFoto = ref(null);
+const form = useForm({
+    foto: null,
+});
+
 const avatarSrc = computed(() => (props.user.foto ? `/media/${props.user.foto}` : null));
+
+function bukaPemilihFoto() {
+    if (form.processing) return;
+
+    inputFoto.value?.click();
+}
+
+function pilihFoto(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    form.foto = file;
+    form.post(route('profile.photo.update'), {
+        forceFormData: true,
+        preserveScroll: true,
+        onError: (errors) => {
+            toast.error(errors.foto || 'Gagal memperbarui foto profil.');
+        },
+        onFinish: () => {
+            form.reset();
+            form.clearErrors();
+
+            if (inputFoto.value) {
+                inputFoto.value.value = '';
+            }
+        },
+    });
+}
 
 const statistikItems = computed(() => [
     {
@@ -51,6 +94,21 @@ const statistikItems = computed(() => [
                         class="border border-outline-variant/60"
                     />
 
+                    <div
+                        v-if="form.processing"
+                        class="absolute inset-0 z-10 flex items-center justify-center rounded-full bg-scrim/50"
+                    >
+                        <IconLoader2 :size="28" class="animate-spin text-on-primary" />
+                    </div>
+
+                    <input
+                        ref="inputFoto"
+                        type="file"
+                        class="hidden"
+                        accept="image/jpeg,image/png,image/webp"
+                        @change="pilihFoto"
+                    />
+
                     <BaseIconButton
                         type="button"
                         variant="outline"
@@ -58,7 +116,8 @@ const statistikItems = computed(() => [
                         aria-label="Ganti foto profil"
                         title="Ganti foto profil"
                         class="absolute -bottom-1 -right-1 shadow-soft ring-2 ring-surface-white"
-                        @click="$emit('edit-photo')"
+                        :disabled="form.processing"
+                        @click="bukaPemilihFoto"
                     >
                         <IconPencil :size="14" />
                     </BaseIconButton>

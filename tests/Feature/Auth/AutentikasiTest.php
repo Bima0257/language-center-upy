@@ -112,6 +112,28 @@ class AutentikasiTest extends TestCase
         $response->assertRedirect('/');
     }
 
+    public function test_dasbor_tidak_dapat_diakses_setelah_logout(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $this->actingAs($pengguna)->post('/logout');
+
+        $this->get('/dasbor')->assertRedirect('/login');
+    }
+
+    public function test_halaman_terautentikasi_tidak_disimpan_di_cache_browser(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this->actingAs($pengguna)->get('/dasbor');
+
+        $response->assertOk();
+        $this->assertStringContainsString(
+            'no-store',
+            (string) $response->headers->get('Cache-Control'),
+        );
+    }
+
     public function test_users_can_authenticate_with_remember_me(): void
     {
         $pengguna = Pengguna::factory()->create();

@@ -110,6 +110,7 @@ export function isPendaftaranSlotAktif(status) {
 export function bisaDaftarSlot(slotUjian) {
     return slotUjian.pendaftaran_terbuka === true
         && slotStatus(slotUjian) === 'upcoming'
+        && !slotPenuh(slotUjian)
         && !isPendaftaranSlotAktif(slotUjian.pendaftaran_status);
 }
 

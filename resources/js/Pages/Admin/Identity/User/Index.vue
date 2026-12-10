@@ -87,9 +87,6 @@ const detailAdalahPeserta = computed(() => (detailUser.value?.role_names || []).
 const detailMemerlukanAkademik = computed(
     () => detailAdalahPeserta.value && ['mahasiswa', 'dosen'].includes(detailJenisPeserta.value),
 );
-const detailMemerlukanInstitusi = computed(
-    () => detailAdalahPeserta.value && detailJenisPeserta.value === 'umum',
-);
 const detailMemerlukanTahun = computed(
     () => detailAdalahPeserta.value && detailJenisPeserta.value === 'mahasiswa',
 );
@@ -141,9 +138,7 @@ const detailRows = computed(() => {
 
     const detailSpesifik = detailMemerlukanTahun.value
         ? { label: 'Tahun Angkatan', value: tampilNilai(user.tahun_mulai) }
-        : detailMemerlukanInstitusi.value
-            ? { label: 'Institusi', value: tampilNilai(user.institusi) }
-            : null;
+        : null;
 
     rows.push(
         [
@@ -169,7 +164,6 @@ const form = useForm({
     role_ids: [],
     jenis_peserta: 'mahasiswa',
     nomor_identitas: '',
-    institusi: '',
     program_studi_id: null,
     tahun_mulai: '',
 });
@@ -179,20 +173,12 @@ const roleNames = computed(() => Object.fromEntries(props.roles.map(role => [rol
 const isPesertaRole = computed(() => form.role_ids.some(id => roleNames.value[id] === 'peserta'));
 const formJenisPeserta = computed(() => form.jenis_peserta || 'mahasiswa');
 const memerlukanAkademik = computed(() => isPesertaRole.value && ['mahasiswa', 'dosen'].includes(formJenisPeserta.value));
-const memerlukanInstitusi = computed(() => isPesertaRole.value && formJenisPeserta.value === 'umum');
 const memerlukanTahun = computed(() => isPesertaRole.value && formJenisPeserta.value === 'mahasiswa');
 const labelIdentitas = computed(() => labelIdentitasPeserta(formJenisPeserta.value));
 
 watch(() => form.jenis_peserta, (jenisBaru) => {
-    if (jenisBaru === 'umum') {
-        form.program_studi_id = null;
+    if (jenisBaru === 'dosen') {
         form.tahun_mulai = '';
-    } else {
-        form.institusi = '';
-
-        if (jenisBaru === 'dosen') {
-            form.tahun_mulai = '';
-        }
     }
 });
 
@@ -235,7 +221,6 @@ function openEdit(user) {
     form.role_ids = (user.roles || []).map(role => role.id);
     form.jenis_peserta = user.jenis_peserta || 'mahasiswa';
     form.nomor_identitas = user.nomor_identitas || '';
-    form.institusi = user.institusi || '';
     form.program_studi_id = user.program_studi_id || null;
     form.tahun_mulai = user.tahun_mulai || '';
     showForm.value = true;
@@ -487,11 +472,6 @@ const visibleColumns = computed(() =>
                             <BaseInput v-model="form.nomor_identitas" />
                             <BaseInputError :message="form.errors.nomor_identitas" />
                         </div>
-                    </div>
-                    <div v-if="memerlukanInstitusi">
-                        <BaseFieldLabel required>Institusi</BaseFieldLabel>
-                        <BaseInput v-model="form.institusi" placeholder="Nama institusi/instansi" />
-                        <BaseInputError :message="form.errors.institusi" />
                     </div>
                     <div v-if="memerlukanAkademik">
                         <BaseFieldLabel required>Program Studi</BaseFieldLabel>

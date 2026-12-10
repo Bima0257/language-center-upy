@@ -32,7 +32,6 @@ const form = useForm({
     email: props.user.email,
     nomor_telepon: props.user.nomor_telepon || '',
     nomor_identitas: props.peserta?.nomor_identitas || '',
-    institusi: props.peserta?.institusi || '',
     fakultas_id: props.peserta?.fakultas_id || '',
     program_studi_id: props.peserta?.program_studi_id || '',
     tahun_mulai: props.peserta?.tahun_mulai || '',
@@ -44,7 +43,6 @@ const emailBelumTerverifikasi = computed(
 
 const jenisPeserta = computed(() => props.peserta?.jenis_peserta || 'mahasiswa');
 const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenisPeserta.value));
-const memerlukanInstitusi = computed(() => jenisPeserta.value === 'umum');
 const memerlukanTahun = computed(() => jenisPeserta.value === 'mahasiswa');
 const labelIdentitas = computed(() => props.peserta?.label_identitas || 'Nomor Identitas');
 const labelTahun = computed(() => (memerlukanTahun.value ? 'Tahun Angkatan' : 'Tahun Mulai'));
@@ -65,7 +63,6 @@ const bisaSimpan = computed(() => {
     if (props.adalahPeserta && props.peserta) {
         if (!form.nomor_identitas) return false;
         if (memerlukanAkademik.value && (!form.fakultas_id || !form.program_studi_id)) return false;
-        if (memerlukanInstitusi.value && !form.institusi) return false;
         if (memerlukanTahun.value && !form.tahun_mulai) return false;
     }
 
@@ -106,7 +103,6 @@ const barisIdentitas = computed(() => {
         { label: 'Program Studi', value: peserta.program_studi },
         { label: 'Fakultas', value: peserta.fakultas },
         { label: labelTahun, value: peserta.tahun_mulai },
-        { label: 'Institusi', value: peserta.institusi },
     ].filter((row) => row.value !== null && row.value !== undefined && String(row.value).trim() !== '');
 });
 
@@ -123,7 +119,6 @@ function mulaiEdit() {
         email: props.user.email,
         nomor_telepon: props.user.nomor_telepon || '',
         nomor_identitas: props.peserta?.nomor_identitas || '',
-        institusi: props.peserta?.institusi || '',
         fakultas_id: props.peserta?.fakultas_id || '',
         program_studi_id: props.peserta?.program_studi_id || '',
         tahun_mulai: props.peserta?.tahun_mulai || '',
@@ -248,17 +243,6 @@ function simpan() {
                         <p v-if="identitasTerkunci" class="mt-2 rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container">
                             Nomor identitas terkunci karena pendaftaran ujian sudah disetujui. Hubungi admin untuk perubahan.
                         </p>
-                    </div>
-
-                    <div v-if="memerlukanInstitusi">
-                        <BaseFieldLabel for="profil-institusi" value="Institusi" />
-                        <BaseInput
-                            id="profil-institusi"
-                            v-model="form.institusi"
-                            type="text"
-                            required
-                        />
-                        <BaseInputError :message="form.errors.institusi" class="mt-2" />
                     </div>
 
                     <template v-if="memerlukanAkademik">

@@ -211,30 +211,27 @@ class PendaftaranUjianTestingSeeder extends Seeder
         $jenis = match ($index % 3) {
             1 => JenisPeserta::MAHASISWA,
             2 => JenisPeserta::DOSEN,
-            default => JenisPeserta::UMUM,
+            default => JenisPeserta::MAHASISWA,
         };
 
         $fkip = Fakultas::where('kode', 'FKIP')->first();
         $pbi = ProgramStudi::where('kode', 'PBI')->first();
-        $akademik = in_array($jenis, [JenisPeserta::MAHASISWA, JenisPeserta::DOSEN], true);
 
         ProfilPeserta::updateOrCreate(
             ['pengguna_id' => $peserta->id],
             [
                 'jenis_peserta' => $jenis,
                 'nomor_identitas' => $this->nomorIdentitas($jenis, $index),
-                'institusi' => $jenis === JenisPeserta::UMUM ? 'Masyarakat Umum Testing' : null,
-                'fakultas_id' => $akademik ? $fkip?->id : null,
-                'program_studi_id' => $akademik ? $pbi?->id : null,
+                'fakultas_id' => $fkip?->id,
+                'program_studi_id' => $pbi?->id,
                 'tahun_mulai' => match ($jenis) {
                     JenisPeserta::MAHASISWA => 2022,
                     JenisPeserta::DOSEN => null,
-                    default => null,
                 },
             ],
         );
 
-        if ($akademik && $pbi !== null) {
+        if ($pbi !== null) {
             $peserta->programStudis()->sync([$pbi->id]);
         }
 
@@ -246,7 +243,6 @@ class PendaftaranUjianTestingSeeder extends Seeder
         return match ($jenis) {
             JenisPeserta::MAHASISWA => '220009'.str_pad((string) $index, 4, '0', STR_PAD_LEFT),
             JenisPeserta::DOSEN => '99'.str_pad((string) $index, 6, '0', STR_PAD_LEFT),
-            JenisPeserta::UMUM => 'NIK-3400'.str_pad((string) $index, 12, '0', STR_PAD_LEFT),
         };
     }
 

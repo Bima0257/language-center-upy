@@ -28,8 +28,8 @@ const stats = computed(() => [
 
 <template>
     <div>
-        <h3 class="text-headline-md font-bold text-text-heading mb-6">Statistik</h3>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <h3 class="mb-3 text-title-lg font-bold text-text-heading">Statistik</h3>
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatsCard v-for="stat in stats" :key="stat.label" :value="stat.value" :label="stat.label" />
         </div>
     </div>

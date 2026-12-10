@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import AppTabs from '@/Components/Ui/AppTabs.vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
-import FormFotoProfilModal from './Components/FormFotoProfilModal.vue';
 import InformasiAkunCard from './Components/InformasiAkunCard.vue';
 import InformasiPribadiCard from './Components/InformasiPribadiCard.vue';
 import KeamananAkunTab from './Components/KeamananAkunTab.vue';
@@ -81,11 +80,6 @@ const tabs = [
 ];
 
 const activeTab = ref('data-diri');
-const showPhotoModal = ref(false);
-
-const fotoProfilUrl = computed(() => (
-    pengguna.value.foto ? `/media/${pengguna.value.foto}` : null
-));
 </script>
 
 <template>
@@ -101,8 +95,9 @@ const fotoProfilUrl = computed(() => (
             :statistik="props.profil.statistik"
             :role-label="roleLabel"
             :tampilkan-statistik="adalahPeserta"
-            @edit-photo="showPhotoModal = true"
         />
+
+        <InformasiAkunCard :user="pengguna" class="mt-6" />
 
         <AppTabs
             v-if="adalahPeserta"
@@ -111,60 +106,45 @@ const fotoProfilUrl = computed(() => (
             :tabs="tabs"
         />
 
-        <div
-            class="grid grid-cols-1 gap-6 lg:grid-cols-3"
-            :class="adalahPeserta ? '-mt-px' : 'mt-6'"
-        >
-            <div class="space-y-6 lg:col-span-2">
-                <template v-if="adalahPeserta">
-                    <div
-                        v-show="activeTab === 'data-diri'"
-                        role="tabpanel"
-                        aria-label="Data Diri"
-                    >
-                        <InformasiPribadiCard
-                            :user="pengguna"
-                            :peserta="props.profil.peserta"
-                            :fakultas="props.profil.fakultas"
-                            :program-studi="props.profil.programStudi"
-                            :prodi-terkunci="props.profil.prodiTerkunci"
-                            :identitas-terkunci="props.profil.identitasTerkunci"
-                            :adalah-peserta="adalahPeserta"
-                            :must-verify-email="mustVerifyEmail"
-                        />
-                    </div>
+        <div :class="adalahPeserta ? '-mt-px' : 'mt-6'">
+            <template v-if="adalahPeserta">
+                <div
+                    v-show="activeTab === 'data-diri'"
+                    role="tabpanel"
+                    aria-label="Data Diri"
+                >
+                    <InformasiPribadiCard
+                        :user="pengguna"
+                        :peserta="props.profil.peserta"
+                        :fakultas="props.profil.fakultas"
+                        :program-studi="props.profil.programStudi"
+                        :prodi-terkunci="props.profil.prodiTerkunci"
+                        :identitas-terkunci="props.profil.identitasTerkunci"
+                        :adalah-peserta="adalahPeserta"
+                        :must-verify-email="mustVerifyEmail"
+                    />
+                </div>
 
-                    <div
-                        v-show="activeTab === 'keamanan'"
-                        role="tabpanel"
-                        aria-label="Keamanan Akun"
-                    >
-                        <KeamananAkunTab
-                            :must-verify-email="mustVerifyEmail"
-                            :status="status"
-                        />
-                    </div>
-                </template>
+                <div
+                    v-show="activeTab === 'keamanan'"
+                    role="tabpanel"
+                    aria-label="Keamanan Akun"
+                >
+                    <KeamananAkunTab
+                        :must-verify-email="mustVerifyEmail"
+                        :status="status"
+                    />
+                </div>
+            </template>
 
-                <ProfilAkunCard
-                    v-else
-                    :user="pengguna"
-                    :peserta="props.profil.peserta"
-                    :must-verify-email="mustVerifyEmail"
-                    :status="status"
-                />
-            </div>
-
-            <div class="space-y-6">
-                <InformasiAkunCard :user="pengguna" />
-            </div>
+            <ProfilAkunCard
+                v-else
+                :user="pengguna"
+                :peserta="props.profil.peserta"
+                :must-verify-email="mustVerifyEmail"
+                :status="status"
+            />
         </div>
 
-        <FormFotoProfilModal
-            :show="showPhotoModal"
-            :current-photo="fotoProfilUrl"
-            :nama="pengguna.name"
-            @close="showPhotoModal = false"
-        />
     </TataLetakDasbor>
 </template>

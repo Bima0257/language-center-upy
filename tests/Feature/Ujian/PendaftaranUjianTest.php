@@ -1126,10 +1126,8 @@ class PendaftaranUjianTest extends TestCase
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
         $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
-        $umum = Pengguna::where('email', 'umum@toefl.test')->firstOrFail();
         $pendaftaranMahasiswa = $this->buatPendaftaran($slot, $mahasiswa);
         $pendaftaranDosen = $this->buatPendaftaran($slot, $dosen);
-        $pendaftaranDisetujui = $this->buatPendaftaran($slot, $umum, StatusPendaftaranUjian::APPROVED);
 
         $this->patch('/admin/pendaftaran-ujian/bulk/setujui-semua', [
             'ujian_id' => $slot->periodeUjian->ujian_id,
@@ -1144,10 +1142,6 @@ class PendaftaranUjianTest extends TestCase
             'id' => $pendaftaranDosen->id,
             'status' => StatusPendaftaranUjian::APPROVED->value,
             'catatan_admin' => null,
-        ]);
-        $this->assertDatabaseHas('pendaftaran_ujian', [
-            'id' => $pendaftaranDisetujui->id,
-            'status' => StatusPendaftaranUjian::APPROVED->value,
         ]);
     }
 
@@ -1552,24 +1546,6 @@ class PendaftaranUjianTest extends TestCase
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
     }
 
-    public function test_umum_dapat_memulai_tryout(): void
-    {
-        $umum = $this->masukSebagai('umum');
-        $ujian = $this->buatUjianTryout();
-        $this->lengkapiSoalUjian($ujian);
-
-        $this->post('/ujian/tryout/'.$ujian->id.'/mulai')->assertRedirect();
-
-        $this->assertDatabaseMissing('pendaftaran_ujian', [
-            'pengguna_id' => $umum->id,
-        ]);
-        $this->assertDatabaseHas('sesi_ujian', [
-            'ujian_id' => $ujian->id,
-            'slot_ujian_id' => null,
-            'pengguna_id' => $umum->id,
-        ]);
-    }
-
     public function test_tryout_tidak_membuat_pendaftaran_saat_sesi_dimulai(): void
     {
         $mahasiswa = $this->masukSebagai('peserta');
@@ -1713,6 +1689,26 @@ class PendaftaranUjianTest extends TestCase
         $this->assertDatabaseMissing('pendaftaran_ujian', [
             'slot_ujian_id' => $slot->id,
             'pengguna_id' => $mahasiswa->id,
+        ]);
+    }
+
+    public function test_persetujuan_ditolak_jika_kapasitas_slot_sudah_penuh(): void
+    {
+        $this->masukSebagai('admin');
+        $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0), 1);
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+
+        $pendaftaran = $this->buatPendaftaran($slot, $peserta);
+        $this->buatPendaftaran($slot, $dosen);
+
+        $this->patch('/admin/pendaftaran-ujian/'.$pendaftaran->id.'/setujui')
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Kuota slot ujian sudah penuh.');
+
+        $this->assertDatabaseHas('pendaftaran_ujian', [
+            'id' => $pendaftaran->id,
+            'status' => StatusPendaftaranUjian::PENDING->value,
         ]);
     }
 

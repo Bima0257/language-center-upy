@@ -93,7 +93,7 @@ onUnmounted(() => {
                 :class="inline
                      ? 'absolute bottom-6 right-6 md:right-20 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'
                     : container
-                         ? 'absolute bottom-24 right-6 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'
+                         ? 'absolute bottom-20 right-4 md:bottom-6 md:right-6 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'
                          : 'fixed bottom-24 right-6 md:right-10 w-11 h-11 bg-accent text-on-accent rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors z-40'">
             <IconArrowUp :size="22" stroke="2" />
         </button>

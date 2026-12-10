@@ -136,7 +136,7 @@ const columns = [
             BaseBadge,
             { variant: info.getValue() === 'umum' ? 'neutral' : 'pastel' },
             () => (info.getValue() === 'umum'
-                ? 'Semua Peserta'
+                ? 'Semua Prodi'
                 : `${(info.row.original.program_studi || []).length} Prodi`),
         ),
     },

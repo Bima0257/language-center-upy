@@ -153,21 +153,6 @@ class LingkupUjianTest extends TestCase
         $this->assertNotContains($prodiLainUjian->id, $ids);
     }
 
-    public function test_peserta_umum_hanya_melihat_tryout_lingkup_umum(): void
-    {
-        $this->masukSebagai('umum');
-        $prodi = $this->prodiLain();
-
-        $umum = $this->buatUjian(ModeUjian::TRYOUT->value);
-        $prodiUjian = $this->buatUjian(ModeUjian::TRYOUT->value, LingkupUjian::PRODI->value, [$prodi->id]);
-
-        $page = $this->get('/ujian/tersedia')->assertOk()->inertiaPage();
-        $ids = collect($page['props']['ujian'])->pluck('id')->all();
-
-        $this->assertContains($umum->id, $ids);
-        $this->assertNotContains($prodiUjian->id, $ids);
-    }
-
     public function test_jadwal_peserta_hanya_menampilkan_ujian_resmi_sesuai_lingkup(): void
     {
         $prodiLain = $this->prodiLain();
@@ -179,14 +164,6 @@ class LingkupUjianTest extends TestCase
         $ujianProdiPeserta = $this->buatUjian(ModeUjian::OFFICIAL->value, LingkupUjian::PRODI->value, [$prodiPeserta->id]);
         $this->buatPeriodeResmi($ujianProdiPeserta);
 
-        $this->masukSebagai('umum');
-        $halamanUmum = $this->get('/ujian/jadwal')->assertOk()->inertiaPage();
-        $idsUmum = collect($halamanUmum['props']['ringkasanUjian'])->pluck('id');
-
-        $this->assertNotContains($ujianProdiLain->id, $idsUmum);
-        $this->assertNotContains($ujianProdiPeserta->id, $idsUmum);
-
-        $this->post('/logout');
         $this->masukSebagai('peserta');
         $halamanPeserta = $this->get('/ujian/jadwal')->assertOk()->inertiaPage();
         $idsPeserta = collect($halamanPeserta['props']['ringkasanUjian'])->pluck('id');
@@ -206,14 +183,6 @@ class LingkupUjianTest extends TestCase
         $ujianProdiPeserta = $this->buatUjian(ModeUjian::OFFICIAL->value, LingkupUjian::PRODI->value, [$prodiPeserta->id]);
         $this->buatPeriodeResmi($ujianProdiPeserta);
 
-        $this->masukSebagai('umum');
-        $halamanUmum = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
-        $idsUmum = collect($halamanUmum['props']['periodeUjian'])->pluck('ujian_id');
-
-        $this->assertNotContains($ujianProdiLain->id, $idsUmum);
-        $this->assertNotContains($ujianProdiPeserta->id, $idsUmum);
-
-        $this->post('/logout');
         $this->masukSebagai('peserta');
         $halamanPeserta = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
         $idsPeserta = collect($halamanPeserta['props']['periodeUjian'])->pluck('ujian_id');

@@ -30,7 +30,6 @@ const registrationForm = useForm({
 
 const jenisPeserta = computed(() => props.profil?.jenis_peserta || null);
 const labelIdentitas = computed(() => jenisPesertaIdentitasLabel[jenisPeserta.value] || 'Identitas');
-const memerlukanInstitusi = computed(() => jenisPeserta.value === 'umum');
 const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenisPeserta.value));
 const memerlukanTahun = computed(() => jenisPeserta.value === 'mahasiswa');
 
@@ -124,11 +123,6 @@ function submitRegistration() {
                             :value="jenisPeserta ? (jenisPesertaLabel[jenisPeserta] || jenisPeserta) : '-'"
                         />
                         <BaseInfoField :label="labelIdentitas" :value="props.profil?.nomor_identitas || '-'" />
-                        <BaseInfoField
-                            v-if="memerlukanInstitusi"
-                            label="Institusi"
-                            :value="props.profil?.institusi || '-'"
-                        />
                         <template v-if="memerlukanAkademik">
                             <BaseInfoField label="Fakultas" :value="props.profil?.fakultas || '-'" />
                             <BaseInfoField label="Program Studi" :value="props.profil?.program_studi || '-'" />

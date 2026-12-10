@@ -174,8 +174,6 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
             JenisPeserta::DOSEN => filled($profil->nomor_identitas)
                 && filled($profil->fakultas_id)
                 && filled($profil->program_studi_id),
-            JenisPeserta::UMUM => filled($profil->nomor_identitas)
-                && filled($profil->institusi),
         };
     }
 

@@ -280,7 +280,6 @@ class UjianSeeder extends Seeder
                 [
                     'jenis_peserta' => JenisPeserta::MAHASISWA->value,
                     'nomor_identitas' => '2200010099',
-                    'institusi' => null,
                     'fakultas_id' => $fkip->id,
                     'program_studi_id' => $pbi->id,
                     'tahun_mulai' => 2022,
@@ -457,7 +456,6 @@ class UjianSeeder extends Seeder
             'nama' => $pengguna->name,
             'jenis_peserta' => $profil?->jenis_peserta?->value,
             'nomor_identitas' => $profil?->nomor_identitas,
-            'institusi' => $profil?->institusi,
             'fakultas' => $profil?->fakultas?->nama,
             'program_studi' => $profil?->programStudi?->nama,
             'tahun_mulai' => $profil?->tahun_mulai,

@@ -15,9 +15,8 @@ return new class extends Migration
                 ->unique()
                 ->constrained('users')
                 ->cascadeOnDelete();
-            $table->enum('jenis_peserta', ['mahasiswa', 'dosen', 'umum'])->default('mahasiswa');
+            $table->enum('jenis_peserta', ['mahasiswa', 'dosen'])->default('mahasiswa');
             $table->string('nomor_identitas', 30)->nullable();
-            $table->string('institusi', 150)->nullable();
             $table->foreignUuid('fakultas_id')
                 ->nullable()
                 ->constrained('fakultas')
@@ -103,7 +102,6 @@ return new class extends Migration
                     'pengguna_id' => $profil->pengguna_id,
                     'jenis_peserta' => 'mahasiswa',
                     'nomor_identitas' => $profil->nim,
-                    'institusi' => null,
                     'fakultas_id' => $profil->fakultas_id,
                     'program_studi_id' => $profil->program_studi_id,
                     'tahun_mulai' => $profil->tahun_angkatan,

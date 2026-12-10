@@ -37,7 +37,6 @@ class UpdateUserRequest extends FormRequest
             : ($pengguna?->hasRole('peserta') ?? false);
         $jenisPeserta = $this->jenisPeserta($profil?->jenis_peserta);
         $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
-        $memerlukanInstitusi = $jenisPeserta->memerlukanInstitusi();
         $memerlukanTahun = $jenisPeserta->memerlukanTahun();
         $identitasWajib = $adalahPeserta && $profil === null;
 
@@ -58,12 +57,6 @@ class UpdateUserRequest extends FormRequest
                 'string',
                 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
-            ],
-            'institusi' => [
-                Rule::requiredIf($adalahPeserta && $memerlukanInstitusi && blank($profil?->institusi)),
-                'nullable',
-                'string',
-                'max:150',
             ],
             'program_studi_id' => [
                 Rule::requiredIf($adalahPeserta && $memerlukanAkademik && blank($profil?->program_studi_id)),

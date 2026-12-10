@@ -160,8 +160,7 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
                         $query->where('name', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%")
                             ->orWhereHas('profilPeserta', fn ($profileQuery) => $profileQuery
-                                ->where('nomor_identitas', 'like', "%{$search}%")
-                                ->orWhere('institusi', 'like', "%{$search}%"));
+                                ->where('nomor_identitas', 'like', "%{$search}%"));
                     });
                 });
             })

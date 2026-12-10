@@ -70,7 +70,6 @@ class LayananProfil
             'label_jenis_peserta' => $profil->jenis_peserta->label(),
             'label_identitas' => $profil->jenis_peserta->labelIdentitas(),
             'nomor_identitas' => $profil->nomor_identitas,
-            'institusi' => $profil->institusi,
             'fakultas_id' => $profil->fakultas_id,
             'fakultas' => $profil->fakultas?->nama,
             'program_studi_id' => $profil->program_studi_id,

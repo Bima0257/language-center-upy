@@ -1,6 +1,6 @@
 <script setup>
-import { Head, Link, usePage } from "@inertiajs/vue3";
-import { IconClipboardCheck } from "@tabler/icons-vue";
+import { Head, usePage } from "@inertiajs/vue3";
+import { computed } from "vue";
 import TataLetakDasbor from "@/Layouts/TataLetakDasbor.vue";
 import HeroBanner from "@/Pages/Dasbor/Components/HeroBanner.vue";
 import StatsGrid from "@/Pages/Dasbor/Components/StatsGrid.vue";
@@ -14,7 +14,7 @@ import AdminTrendCharts from "@/Pages/Dasbor/Components/AdminTrendCharts.vue";
 import DemoUjianCard from "@/Pages/Dasbor/Components/DemoUjianCard.vue";
 import JadwalUjianResmiCard from "@/Pages/Dasbor/Components/JadwalUjianResmiCard.vue";
 
-defineProps({
+const props = defineProps({
     sesiTerbaru: { type: Array, default: () => [] },
     jumlahUjianTersedia: { type: Number, default: 0 },
     statistik: { type: Object, default: () => ({}) },
@@ -47,44 +47,65 @@ const isPeserta = roles.includes("peserta");
 const isSuperadmin = roles.includes("superadmin");
 const isAdmin = roles.includes("admin") || isSuperadmin;
 
+const adaUjianMendatang = computed(() => props.ujianMendatang.length > 0);
+const adaSesiTerbaru = computed(() => props.sesiTerbaru.length > 0);
+const adaAktivitas = computed(() => adaUjianMendatang.value || adaSesiTerbaru.value);
+
 </script>
 
 <template>
     <Head title="Dasbor" />
-    <TataLetakDasbor title="Dasbor" hide-header>
+    <TataLetakDasbor title="Dasbor" hide-header :compact="isPeserta">
         <!-- === STUDENT DASHBOARD === -->
         <template v-if="isPeserta">
-            <Link
-                :href="route('ujian.tersedia')"
-                class="mb-6 flex items-center justify-between bg-primary-container text-on-primary-container rounded-2xl p-6 hover:opacity-90 transition-all active:scale-[0.99]"
-            >
-                <div>
-                    <p class="text-title-lg font-semibold">Tryout Tersedia</p>
-                    <p class="text-on-primary-container/80 text-body-md">
-                        {{ jumlahUjianTersedia }} ujian tersedia — Cek kemampuan
-                        Tes Bahasa Anda
+            <div class="space-y-4">
+                <HeroBanner
+                    :statistik="statistik"
+                    :jumlah-ujian-tersedia="jumlahUjianTersedia"
+                    :ujian-mendatang="ujianMendatang"
+                />
+
+                <StatsGrid :statistik="statistik" />
+
+                <JadwalUjianResmiCard :jadwal="jadwalUjianResmi" />
+
+                <div
+                    v-if="adaAktivitas"
+                    class="grid grid-cols-1 gap-4"
+                    :class="adaUjianMendatang && adaSesiTerbaru ? 'lg:grid-cols-2' : ''"
+                >
+                    <AssignmentsList
+                        v-if="adaUjianMendatang"
+                        :ujian-mendatang="ujianMendatang"
+                    />
+                    <RecentExams v-if="adaSesiTerbaru" :sesi-terbaru="sesiTerbaru" />
+                </div>
+
+                <div
+                    v-else
+                    class="rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-4 text-center"
+                >
+                    <p class="text-body-md font-semibold text-text-heading">
+                        Belum ada aktivitas ujian
                     </p>
+                    <p class="mt-1 text-label-md text-text-muted">
+                        Mulai tryout untuk mengukur kemampuan atau daftar ujian resmi sesuai jadwal.
+                    </p>
+                    <div class="mt-3 flex flex-wrap justify-center gap-2">
+                        <BaseButton :href="route('ujian.tersedia')" size="sm">
+                            Mulai Tryout
+                        </BaseButton>
+                        <BaseButton
+                            :href="route('ujian.pendaftaran.daftar')"
+                            size="sm"
+                            variant="secondary"
+                        >
+                            Daftar Ujian Resmi
+                        </BaseButton>
+                    </div>
                 </div>
-                <IconClipboardCheck :size="32" stroke="1.5" />
-            </Link>
 
-            <DemoUjianCard :ujian="ujianDemo" class="mb-6" />
-
-            <JadwalUjianResmiCard :jadwal="jadwalUjianResmi" class="mb-6" />
-
-            <HeroBanner
-                :statistik="statistik"
-                :jumlah-ujian-tersedia="jumlahUjianTersedia"
-                :ujian-mendatang="ujianMendatang"
-            />
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div class="lg:col-span-2 space-y-8">
-                    <StatsGrid :statistik="statistik" />
-                    <AssignmentsList :ujian-mendatang="ujianMendatang" />
-                </div>
-                <div class="space-y-8">
-                    <RecentExams :sesi-terbaru="sesiTerbaru" />
-                </div>
+                <DemoUjianCard :ujian="ujianDemo" />
             </div>
         </template>
 

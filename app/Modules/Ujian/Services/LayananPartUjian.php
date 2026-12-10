@@ -58,7 +58,6 @@ class LayananPartUjian
     public function simpanSusunan(Ujian $ujian, PartUjian $part, array $urutanPartSoal, array $urutanSoal): void
     {
         $this->pastikanMilikUjian($ujian, $part);
-        $this->pastikanUjianTidakAktif($ujian);
         $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         DB::transaction(function () use ($part, $urutanPartSoal, $urutanSoal) {
@@ -92,7 +91,6 @@ class LayananPartUjian
     public function susunUlangSoal(Ujian $ujian, PartUjian $part, array $urutan): void
     {
         $this->pastikanMilikUjian($ujian, $part);
-        $this->pastikanUjianTidakAktif($ujian);
         $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         $this->pastikanNomorUnik($urutan, 'urutan');
@@ -110,7 +108,6 @@ class LayananPartUjian
     public function susunUlangPartSoal(Ujian $ujian, PartUjian $part, array $urutan): void
     {
         $this->pastikanMilikUjian($ujian, $part);
-        $this->pastikanUjianTidakAktif($ujian);
         $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
         $partSoalIds = $this->partSoalRepo->idDenganBankDanSection($part->bank_soal_id, $part->section_id);

@@ -10,22 +10,7 @@ return new class extends Migration
     {
         DB::table('profil_peserta')
             ->where('jenis_peserta', 'dosen')
-            ->update([
-                'tahun_mulai' => null,
-                'institusi' => null,
-            ]);
-
-        DB::table('profil_peserta')
-            ->where('jenis_peserta', 'umum')
-            ->update([
-                'fakultas_id' => null,
-                'program_studi_id' => null,
-                'tahun_mulai' => null,
-            ]);
-
-        DB::table('profil_peserta')
-            ->whereIn('jenis_peserta', ['mahasiswa', 'dosen'])
-            ->update(['institusi' => null]);
+            ->update(['tahun_mulai' => null]);
 
         $penggunaIds = DB::table('profil_peserta')->pluck('pengguna_id')->all();
 

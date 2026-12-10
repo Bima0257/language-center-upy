@@ -35,7 +35,6 @@ class ProfileUpdateRequest extends FormRequest
         $jenisPeserta = $profil?->jenis_peserta;
         $wajibIdentitas = $adalahPeserta && $profil !== null && $profil->identitas_terkunci_pada === null;
         $memerlukanAkademik = $jenisPeserta?->memerlukanAkademik() ?? false;
-        $memerlukanInstitusi = $jenisPeserta?->memerlukanInstitusi() ?? false;
         $memerlukanTahun = $jenisPeserta?->memerlukanTahun() ?? false;
 
         return [
@@ -56,12 +55,6 @@ class ProfileUpdateRequest extends FormRequest
                     ? 'digits_between:1,30'
                     : 'max:30',
                 Rule::unique('profil_peserta', 'nomor_identitas')->ignore($profil?->id),
-            ],
-            'institusi' => [
-                Rule::requiredIf($wajibIdentitas && $memerlukanInstitusi),
-                'nullable',
-                'string',
-                'max:150',
             ],
             'fakultas_id' => [
                 Rule::requiredIf($wajibIdentitas && $memerlukanAkademik),
