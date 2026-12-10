@@ -15,10 +15,13 @@ Route::middleware(['auth', 'route.permission'])
     ->name('admin.cms.hero-carousel.')
     ->group(function (): void {
         Route::get('/', [HeroCarouselController::class, 'index'])->name('daftar');
-        Route::post('/', [HeroCarouselController::class, 'simpan'])->name('simpan');
+        Route::post('/', [HeroCarouselController::class, 'simpan'])
+            ->middleware('throttle:10,1')
+            ->name('simpan');
         Route::post('/urutkan', [HeroCarouselController::class, 'urutkan'])->name('urutkan');
         Route::put('/{slideHero}', [HeroCarouselController::class, 'perbarui'])
             ->whereUuid('slideHero')
+            ->middleware('throttle:10,1')
             ->name('perbarui');
         Route::delete('/{slideHero}', [HeroCarouselController::class, 'hapus'])
             ->whereUuid('slideHero')
@@ -75,7 +78,9 @@ Route::middleware(['auth', 'route.permission'])
     ->name('admin.cms.tentang.')
     ->group(function (): void {
         Route::get('/', [TentangController::class, 'index'])->name('daftar');
-        Route::put('/', [TentangController::class, 'perbarui'])->name('perbarui');
+        Route::put('/', [TentangController::class, 'perbarui'])
+            ->middleware('throttle:10,1')
+            ->name('perbarui');
     });
 
 Route::middleware(['auth', 'route.permission'])

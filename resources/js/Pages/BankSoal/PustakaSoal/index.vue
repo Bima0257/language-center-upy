@@ -373,7 +373,7 @@ async function removePassageMedia(materiSoal, jenisMedia) {
     });
 }
 
-const { showUploadProgress, uploadLabel, mediaType } = useUploadProgress(materiSoalForm);
+const { showUploadProgress, uploadLabel, mediaType, uploadPercentage } = useUploadProgress(materiSoalForm);
 
 function openQuickAdd(materiSoal) {
     if (bankIsLocked.value || !canQuickAddSoal.value) return;
@@ -889,6 +889,7 @@ watch(search, bersihkanPilihanSoal);
                 :show="showUploadProgress"
                 :label="uploadLabel"
                 :media-type="mediaType"
+                :progress="uploadPercentage"
             />
 
          </template>

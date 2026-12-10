@@ -280,6 +280,18 @@ class UnggahIdentitasTest extends TestCase
         ])->assertSessionHasErrors('foto');
     }
 
+    public function test_foto_identitas_menolak_dimensi_lebih_dari_6000(): void
+    {
+        Storage::fake('public');
+
+        $this->post('/onboarding/upload-identity', [
+            ...$this->dataIdentitas(),
+            'foto' => UploadedFile::fake()->image('lebar.jpg', 6001, 100),
+        ])->assertSessionHasErrors('foto');
+
+        $this->assertNull($this->pengguna->fresh()->foto);
+    }
+
     public function test_foto_profil_lama_tetap_disimpan_jika_tidak_mengunggah_baru(): void
     {
         Storage::fake('public');

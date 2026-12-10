@@ -213,10 +213,10 @@ const errorInputValue = ref("");
                 :model-value="fileValue"
                 label="Upload cover"
                 variant="dropzone"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 media-type="image"
                 preview-url="/assets/image/placeholder/default-passage.png"
-                hint="PNG atau JPG, maksimal 2 MB"
+                hint="PNG atau JPG. Otomatis dikompres."
                 @update:model-value="emit('update:file-value', $event)"
             />
         </PreviewCard>

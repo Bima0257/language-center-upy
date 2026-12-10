@@ -87,7 +87,19 @@ class AutentikasiTest extends TestCase
         ]);
 
         $this->assertGuest();
-        $response->assertSessionHasErrors(['email' => __('auth.failed')]);
+        $response->assertSessionHasErrors(['auth' => __('auth.failed')]);
+    }
+
+    public function test_invalid_email_format_remains_an_email_field_error(): void
+    {
+        $response = $this->post('/login', [
+            'email' => 'bukan-email',
+            'password' => 'password',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('email');
+        $response->assertSessionMissing('auth');
     }
 
     public function test_users_can_logout(): void

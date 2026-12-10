@@ -96,6 +96,30 @@ class TentangTest extends TestCase
         Storage::disk('public')->assertExists($tentang->gambar);
     }
 
+    public function test_gambar_tentang_harus_berupa_gambar_yang_valid(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->put(route('admin.cms.tentang.perbarui'), [
+            ...$this->dataTentang(),
+            'gambar' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('gambar');
+
+        $this->assertDatabaseCount('tentang_kami', 0);
+    }
+
+    public function test_gambar_tentang_menolak_dimensi_lebih_dari_6000(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->put(route('admin.cms.tentang.perbarui'), [
+            ...$this->dataTentang(),
+            'gambar' => UploadedFile::fake()->image('lebar.jpg', 6001, 100),
+        ])->assertSessionHasErrors('gambar');
+
+        $this->assertDatabaseCount('tentang_kami', 0);
+    }
+
     public function test_admin_dapat_memperbarui_tentang_dan_mengganti_gambar(): void
     {
         $this->masukSebagai('admin');

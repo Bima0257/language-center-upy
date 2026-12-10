@@ -120,8 +120,7 @@ const previewGambar = computed(() => {
                             preview-in-dropzone
                             preview-height-class="max-h-48"
                             placeholder="Pilih gambar slide"
-                            hint="JPG, PNG, atau WebP. Maks 2MB, otomatis dikompres."
-                            :max-size-mb="2"
+                            :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                             :preview-url="previewGambar"
                             :error="props.form.errors.gambar"
                         />

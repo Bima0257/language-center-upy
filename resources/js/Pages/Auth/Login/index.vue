@@ -84,6 +84,14 @@ const handleGoogleClick = () => {
         />
 
         <form class="auth-form flex flex-col gap-3" @submit.prevent="submit">
+            <div
+                v-if="form.errors.auth"
+                class="rounded-xl border border-error-red/30 bg-error-container px-4 py-3 text-label-md text-on-error-container"
+                role="alert"
+            >
+                {{ form.errors.auth }}
+            </div>
+
             <AuthInputField
                 id="email"
                 label="Email"

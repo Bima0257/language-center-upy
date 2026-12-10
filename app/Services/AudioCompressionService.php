@@ -7,15 +7,13 @@ use Illuminate\Support\Facades\Storage;
 
 class AudioCompressionService
 {
-    public const BITRATE = '128k';
-
-    private const KEEP_SMALL_MP3_BYTES = 8 * 1024 * 1024; // 8MB
-
     private ?string $binary = null;
 
     public function __construct()
     {
-        $this->binary = $this->locateBinary();
+        $this->binary = config('audio.compress', false)
+            ? $this->locateBinary()
+            : null;
     }
 
     private function locateBinary(): ?string
@@ -51,8 +49,8 @@ class AudioCompressionService
     }
 
     /**
-     * Compress audio to MP3 128kbps mono when beneficial.
-     * Returns the new stored path if the file was replaced, null if unchanged.
+     * Compress audio to MP3 when beneficial.
+     * Returns the new stored path if replaced, null if unchanged.
      */
     public function compress(string $disk, string $path): ?string
     {
@@ -63,51 +61,83 @@ class AudioCompressionService
         $storage = Storage::disk($disk);
         $fullPath = $storage->path($path);
 
-        if (! file_exists($fullPath)) {
+        if (! is_file($fullPath)) {
             return null;
         }
 
         $extension = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
-        $sizeBytes = filesize($fullPath);
+        $sizeBytes = (int) filesize($fullPath);
 
         // Already-compressed MP3 that is small enough: keep as-is (avoid generation loss)
-        if ($extension === 'mp3' && $sizeBytes <= self::KEEP_SMALL_MP3_BYTES) {
+        if ($extension === 'mp3' && $sizeBytes <= $this->keepSmallMp3Bytes()) {
             return null;
         }
 
-        $tmpOutput = tempnam(sys_get_temp_dir(), 'audio_').'.mp3';
+        $tmpBase = tempnam(sys_get_temp_dir(), 'audio_');
+
+        if ($tmpBase === false) {
+            return null;
+        }
+
+        @unlink($tmpBase);
+        $tmpOutput = $tmpBase.'.mp3';
 
         $cmd = sprintf(
             '%s -y -i %s -vn -ac 1 -b:a %s -ar 44100 %s 2>&1',
             escapeshellarg($this->binary),
             escapeshellarg($fullPath),
-            self::BITRATE,
+            escapeshellarg($this->bitrate()),
             escapeshellarg($tmpOutput)
         );
 
         exec($cmd, $output, $exitCode);
 
-        if ($exitCode !== 0 || ! file_exists($tmpOutput) || filesize($tmpOutput) === 0) {
+        $tmpSize = is_file($tmpOutput) ? (int) filesize($tmpOutput) : 0;
+
+        if ($exitCode !== 0 || $tmpSize === 0) {
             @unlink($tmpOutput);
 
             return null;
         }
 
         // Safety: only replace if the result is smaller than the original
-        if (filesize($tmpOutput) >= $sizeBytes) {
+        if ($tmpSize >= $sizeBytes) {
             @unlink($tmpOutput);
 
             return null;
         }
 
-        $dir = dirname($path);
+        $directory = dirname($path);
+        $directory = $directory === '.' ? '' : trim($directory, '/');
         $newName = pathinfo($path, PATHINFO_FILENAME).'.mp3';
+        $newPath = trim(($directory === '' ? '' : $directory.'/').$newName, '/');
 
-        $storage->delete($path);
-        $storage->putFileAs($dir, new File($tmpOutput), $newName);
+        $storedPath = $storage->putFileAs($directory, new File($tmpOutput), $newName);
+
+        if ($storedPath === false) {
+            @unlink($tmpOutput);
+
+            return null;
+        }
+
+        if ($newPath !== $path) {
+            $storage->delete($path);
+        }
 
         @unlink($tmpOutput);
 
-        return trim($dir.'/'.$newName, '/');
+        return $newPath;
+    }
+
+    private function bitrate(): string
+    {
+        $bitrate = trim((string) config('audio.bitrate', '128k'));
+
+        return $bitrate !== '' ? $bitrate : '128k';
+    }
+
+    private function keepSmallMp3Bytes(): int
+    {
+        return max(1, (int) config('audio.keep_small_mp3_kb', 8192)) * 1024;
     }
 }

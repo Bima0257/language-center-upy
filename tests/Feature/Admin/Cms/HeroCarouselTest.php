@@ -307,7 +307,19 @@ class HeroCarouselTest extends TestCase
 
         $this->post(route('admin.cms.hero-carousel.simpan'), [
             ...$this->dataSlide(),
-            'gambar' => UploadedFile::fake()->image('hero.jpg')->size(3000),
+            'gambar' => UploadedFile::fake()->image('hero.jpg')->size(11 * 1024),
         ])->assertSessionHasErrors('gambar');
+    }
+
+    public function test_gambar_slide_menolak_dimensi_lebih_dari_6000(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->post(route('admin.cms.hero-carousel.simpan'), [
+            ...$this->dataSlide(),
+            'gambar' => UploadedFile::fake()->image('lebar.jpg', 6001, 100),
+        ])->assertSessionHasErrors('gambar');
+
+        $this->assertDatabaseCount('slide_hero', 0);
     }
 }

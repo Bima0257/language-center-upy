@@ -22,8 +22,12 @@ Route::middleware(['auth', 'route.permission'])
     ->name('pustaka-soal.')
     ->group(function () {
         Route::get('/tambah', [PustakaSoalController::class, 'tambah'])->name('tambah');
-        Route::post('/', [PustakaSoalController::class, 'simpan'])->name('simpan');
-        Route::post('/materi-soal', [MateriSoalController::class, 'simpan'])->name('materi-soal.simpan');
+        Route::post('/', [PustakaSoalController::class, 'simpan'])
+            ->middleware('throttle:10,1')
+            ->name('simpan');
+        Route::post('/materi-soal', [MateriSoalController::class, 'simpan'])
+            ->middleware('throttle:10,1')
+            ->name('materi-soal.simpan');
     });
 
 Route::middleware(['auth', 'route.permission'])
@@ -31,7 +35,9 @@ Route::middleware(['auth', 'route.permission'])
     ->name('pustaka-soal.')
     ->group(function () {
         Route::put('/soal/{soal}', [PustakaSoalController::class, 'perbarui'])->whereUuid('soal')->name('perbarui');
-        Route::put('/materi-soal/{materiSoal}', [MateriSoalController::class, 'perbarui'])->name('materi-soal.perbarui');
+        Route::put('/materi-soal/{materiSoal}', [MateriSoalController::class, 'perbarui'])
+            ->middleware('throttle:10,1')
+            ->name('materi-soal.perbarui');
         Route::delete('/materi-soal/{materiSoal}/media/{jenisMedia}', [MateriSoalController::class, 'hapusMedia'])
             ->whereIn('jenisMedia', ['audio', 'image'])
             ->name('materi-soal.media.hapus');

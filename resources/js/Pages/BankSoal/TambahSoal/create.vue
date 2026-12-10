@@ -206,7 +206,7 @@ function submit() {
     form.post(route('pustaka-soal.simpan'));
 }
 
-const { showUploadProgress, uploadLabel, mediaType } = useUploadProgress(form, {
+const { showUploadProgress, uploadLabel, mediaType, uploadPercentage } = useUploadProgress(form, {
     audioField: 'materi_baru_berkas_audio',
     imageField: 'materi_baru_berkas_gambar',
 });
@@ -357,6 +357,11 @@ const indexUrl = computed(() => {
                 </div>
             </form>
         </div>
-        <UploadProgressBar :show="showUploadProgress" :label="uploadLabel" :media-type="mediaType" />
+        <UploadProgressBar
+            :show="showUploadProgress"
+            :label="uploadLabel"
+            :media-type="mediaType"
+            :progress="uploadPercentage"
+        />
     </TataLetakDasbor>
 </template>

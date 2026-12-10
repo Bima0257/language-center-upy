@@ -43,12 +43,12 @@ const imageRequired = computed(() => ruleFor('image') === 'required');
             <FileUpload
                 v-model="form.materi_baru_berkas_audio"
                 :label="`Audio Materi${audioRequired ? ' — Wajib' : ' — Opsional'}`"
-                hint="MP3, WAV, OGG, atau M4A • Maks. 50MB"
-                placeholder="Pilih file audio"
-                accept=".mp3,.wav,.ogg,.m4a"
+                :hint="`MP3 • Maks. ${$page.props.audio?.uploadMaxMb ?? 50}MB`"
+                placeholder="Pilih file MP3"
+                accept=".mp3"
                 media-type="audio"
                 variant="dropzone"
-                :max-size-mb="50"
+                :max-size-mb="$page.props.audio?.uploadMaxMb ?? 50"
                 :required="audioRequired"
                 :error="form.errors.materi_baru_berkas_audio"
             />
@@ -57,14 +57,13 @@ const imageRequired = computed(() => ruleFor('image') === 'required');
             <FileUpload
                 v-model="form.materi_baru_berkas_gambar"
                 :label="`Gambar Pendukung${imageRequired ? ' — Wajib' : ' — Opsional'}`"
-                hint="JPG, PNG, atau WebP • Maks. 2MB"
+                :hint="`JPG, PNG, atau WebP • Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                 placeholder="Pilih gambar pendukung"
-                accept=".jpg,.jpeg,.png,.webp"
+                accept="image/jpeg,image/png,image/webp"
                 media-type="image"
                 variant="dropzone"
                 preview-in-dropzone
                 preview-height-class="max-h-[420px]"
-                :max-size-mb="2"
                 :required="imageRequired"
                 :error="form.errors.materi_baru_berkas_gambar"
             />

@@ -21,7 +21,7 @@ class AjukanPendaftaranUjianRequest extends FormRequest
                 'required',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.max_kb'),
+                'max:'.config('image.upload_max_kb', 10240),
                 'dimensions:max_width=6000,max_height=6000',
             ],
         ];

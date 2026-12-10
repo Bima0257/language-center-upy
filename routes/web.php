@@ -44,7 +44,9 @@ Route::post('/kontak', [KontakPublikController::class, 'store'])
 
 Route::middleware(['auth', 'verified', 'role:peserta'])->prefix('onboarding')->name('onboarding.')->group(function () {
     Route::get('/verify-identity', [OrientasiController::class, 'verifikasiIdentitas'])->name('verify-identity');
-    Route::post('/upload-identity', [OrientasiController::class, 'unggahIdentitas'])->name('upload-identity');
+    Route::post('/upload-identity', [OrientasiController::class, 'unggahIdentitas'])
+        ->middleware('throttle:10,1')
+        ->name('upload-identity');
 });
 
 Route::middleware(['auth', 'verified', 'verified.user'])->group(function () {
@@ -107,7 +109,9 @@ Route::middleware(['auth', 'verified', 'verified.user'])->group(function () {
 
     Route::get('/profil', [ProfilController::class, 'edit'])->name('profile.edit');
     Route::patch('/profil', [ProfilController::class, 'update'])->name('profile.update');
-    Route::post('/profil/foto', [ProfilController::class, 'updatePhoto'])->name('profile.photo.update');
+    Route::post('/profil/foto', [ProfilController::class, 'updatePhoto'])
+        ->middleware('throttle:10,1')
+        ->name('profile.photo.update');
 
     // Load module routes
     foreach (glob(app_path('Modules/*/routes.php')) as $moduleRoute) {

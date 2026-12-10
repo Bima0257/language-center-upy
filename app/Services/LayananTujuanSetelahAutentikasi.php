@@ -6,6 +6,7 @@ use App\Models\Pengguna;
 use App\Modules\Identity\Contracts\IdentityContract;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 class LayananTujuanSetelahAutentikasi
@@ -22,13 +23,23 @@ class LayananTujuanSetelahAutentikasi
         $fallbackUrl ??= route('dasbor', absolute: false);
         $intendedUrl = $request->session()->pull('url.intended');
 
+        if ($pengguna->hasRole('peserta')) {
+            return redirect()->to($fallbackUrl);
+        }
+
         if (! is_string($intendedUrl) || trim($intendedUrl) === '') {
             return redirect()->to($fallbackUrl);
         }
 
         if (! $this->urlDiizinkan($request, $pengguna, $intendedUrl)) {
-            return redirect()->to($fallbackUrl)
-                ->with('error', 'Anda tidak memiliki akses ke halaman tersebut. Silakan lanjutkan dari dasbor.');
+            Log::notice('Tujuan setelah login ditolak.', [
+                'pengguna_id' => $pengguna->id,
+                'roles' => $pengguna->getRoleNames()->values()->all(),
+                'intended_host' => parse_url($intendedUrl, PHP_URL_HOST),
+                'request_host' => $request->getHost(),
+            ]);
+
+            return redirect()->to($fallbackUrl);
         }
 
         return redirect()->to($intendedUrl);
@@ -85,12 +96,16 @@ class LayananTujuanSetelahAutentikasi
             return true;
         }
 
-        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $allowedHosts = array_filter([
+            parse_url((string) config('app.url'), PHP_URL_HOST),
+            $request->getHost(),
+        ], static fn (mixed $host): bool => is_string($host) && $host !== '');
 
-        if (! is_string($appHost) || $appHost === '') {
-            $appHost = $request->getHost();
-        }
+        $allowedHosts = array_map(
+            static fn (string $host): string => strtolower(rtrim($host, '.')),
+            $allowedHosts,
+        );
 
-        return $intendedHost === $appHost;
+        return in_array(strtolower(rtrim($intendedHost, '.')), array_unique($allowedHosts), true);
     }
 }

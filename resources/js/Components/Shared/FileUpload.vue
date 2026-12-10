@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
+import { usePage } from "@inertiajs/vue3";
 import { IconUpload, IconX } from "@tabler/icons-vue";
 
 const props = defineProps({
@@ -16,25 +17,56 @@ const props = defineProps({
     error: { type: String, default: null },
     maxSizeMb: { type: Number, default: null },
     previewHeightClass: { type: String, default: "max-h-40" },
+    disabled: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["update:modelValue"]);
 
+const page = usePage();
+
 const inputRef = ref(null);
-const sizeError = ref(null);
+const fileError = ref(null);
 
-const errorMessage = computed(() => props.error || sizeError.value);
+const errorMessage = computed(() => props.error || fileError.value);
 
-function validateSize(file) {
-    if (!file || !props.maxSizeMb) return true;
+const TIPE_GAMBAR_DIIZINKAN = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const EKSTENSI_AUDIO_DIIZINKAN = ["mp3"];
 
-    if (file.size > props.maxSizeMb * 1024 * 1024) {
-        sizeError.value = `Ukuran file maksimal ${props.maxSizeMb}MB.`;
+const batasUkuranMb = computed(() => {
+    if (props.maxSizeMb) return props.maxSizeMb;
+    if (props.mediaType !== "image") return null;
+
+    const batasGlobal = Number(page.props.image?.uploadMaxMb);
+
+    return Number.isFinite(batasGlobal) && batasGlobal > 0 ? batasGlobal : null;
+});
+
+function validateFile(file) {
+    fileError.value = null;
+
+    if (!file) return true;
+
+    if (props.mediaType === "image" && !TIPE_GAMBAR_DIIZINKAN.includes(file.type)) {
+        fileError.value = "Hanya file JPG, PNG, atau WebP yang diizinkan.";
 
         return false;
     }
 
-    sizeError.value = null;
+    if (props.mediaType === "audio") {
+        const ekstensi = (file.name.split(".").pop() || "").toLowerCase();
+
+        if (!EKSTENSI_AUDIO_DIIZINKAN.includes(ekstensi)) {
+            fileError.value = "Hanya file MP3 yang diizinkan.";
+
+            return false;
+        }
+    }
+
+    if (batasUkuranMb.value && file.size > batasUkuranMb.value * 1024 * 1024) {
+        fileError.value = `Ukuran file maksimal ${batasUkuranMb.value}MB.`;
+
+        return false;
+    }
 
     return true;
 }
@@ -46,9 +78,37 @@ const displayName = computed(
         (props.previewUrl ? "Ganti file" : "Klik untuk upload"),
 );
 
-const displayPreview = computed(
-    () => props.previewUrl || (props.modelValue ? URL.createObjectURL(props.modelValue) : null),
+const objectUrl = ref(null);
+
+const displayPreview = computed(() => objectUrl.value || props.previewUrl);
+
+watch(
+    () => props.modelValue,
+    (file) => {
+        if (objectUrl.value) {
+            URL.revokeObjectURL(objectUrl.value);
+            objectUrl.value = null;
+        }
+
+        if (
+            file
+            && typeof URL !== "undefined"
+            && typeof URL.createObjectURL === "function"
+            && typeof Blob !== "undefined"
+            && file instanceof Blob
+        ) {
+            objectUrl.value = URL.createObjectURL(file);
+        }
+    },
+    { immediate: true },
 );
+
+onUnmounted(() => {
+    if (objectUrl.value) {
+        URL.revokeObjectURL(objectUrl.value);
+        objectUrl.value = null;
+    }
+});
 
 const showInlineImagePreview = computed(
     () => props.previewInDropzone && props.mediaType === "image" && displayPreview.value,
@@ -59,10 +119,16 @@ const hideAudioDropzone = computed(
 );
 
 function onSelect(e) {
+    if (props.disabled) {
+        e.target.value = "";
+
+        return;
+    }
+
     const file = e.target.files[0] || null;
     e.target.value = "";
 
-    if (!validateSize(file)) {
+    if (!validateFile(file)) {
         emit("update:modelValue", null);
 
         return;
@@ -72,7 +138,9 @@ function onSelect(e) {
 }
 
 function remove() {
-    sizeError.value = null;
+    if (props.disabled) return;
+
+    fileError.value = null;
     emit("update:modelValue", null);
     if (inputRef.value) inputRef.value.value = "";
 }
@@ -103,7 +171,9 @@ function remove() {
                 alt=""
             />
             <label
-                class="flex items-center gap-3 border-2 border-dashed border-outline-variant rounded-xl px-4 py-3 cursor-pointer hover:border-secondary transition-colors"
+                class="flex items-center gap-3 border-2 border-dashed border-outline-variant rounded-xl px-4 py-3 cursor-pointer transition-colors"
+                :class="props.disabled ? 'pointer-events-none opacity-60' : 'hover:border-secondary'"
+                :aria-disabled="props.disabled"
             >
                 <IconUpload :size="18" class="text-text-muted" />
                 <span class="text-label-md text-text-body">{{ displayName }}</span>
@@ -111,6 +181,7 @@ function remove() {
                     ref="inputRef"
                     type="file"
                     :accept="accept"
+                    :disabled="props.disabled"
                     class="hidden"
                     @change="onSelect"
                 />
@@ -123,10 +194,14 @@ function remove() {
                 v-if="!hideAudioDropzone"
                 class="relative border-2 border-dashed border-outline-variant rounded-2xl text-center hover:border-secondary transition-colors cursor-pointer"
                 :class="[
-                    { 'border-error-red': errorMessage },
+                    {
+                        'border-error-red': errorMessage,
+                        'pointer-events-none opacity-60': props.disabled,
+                    },
                     showInlineImagePreview ? 'p-3' : 'p-6',
                 ]"
-                @click="inputRef?.click()"
+                :aria-disabled="props.disabled"
+                @click="!props.disabled && inputRef?.click()"
             >
                 <template v-if="showInlineImagePreview">
                     <img
@@ -136,6 +211,7 @@ function remove() {
                         alt="Pratinjau gambar pendukung"
                     />
                     <button
+                        v-if="!props.disabled"
                         type="button"
                         @click.stop="remove"
                         class="absolute -top-2 -right-2 w-6 h-6 bg-error-red text-on-error rounded-full flex items-center justify-center hover:bg-error-container hover:text-on-error-container transition-colors shadow-xs font-semibold"
@@ -154,6 +230,7 @@ function remove() {
                 ref="inputRef"
                 type="file"
                 :accept="accept"
+                :disabled="props.disabled"
                 class="hidden"
                 @change="onSelect"
             />
@@ -176,6 +253,7 @@ function remove() {
                     alt=""
                 />
                 <button
+                    v-if="!props.disabled"
                     type="button"
                     @click="remove"
                      class="absolute -top-2 -right-2 w-6 h-6 bg-error-red text-on-error rounded-full flex items-center justify-center hover:bg-error-container hover:text-on-error-container transition-colors shadow-xs font-semibold"

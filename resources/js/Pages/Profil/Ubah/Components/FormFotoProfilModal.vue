@@ -100,8 +100,7 @@ function submit() {
                     preview-in-dropzone
                     preview-height-class="max-h-56"
                     placeholder="Pilih foto profil"
-                    hint="JPG, PNG, atau WebP. Maksimal 2MB."
-                    :max-size-mb="2"
+                    :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
                     :error="form.errors.foto"
                     required
                 />

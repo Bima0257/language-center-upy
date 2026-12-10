@@ -11,6 +11,8 @@ use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\Soal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -106,6 +108,22 @@ class PustakaSoalTest extends TestCase
         ]);
 
         return $materiSoal;
+    }
+
+    private function audioWav(): string
+    {
+        $sampleRate = 8000;
+        $data = str_repeat("\x00\x00", 800);
+        $fmt = pack('vvVVvv', 1, 1, $sampleRate, $sampleRate * 2, 2, 16);
+
+        return 'RIFF'.pack('V', 36 + strlen($data)).'WAVE'
+            .'fmt '.pack('V', 16).$fmt
+            .'data'.pack('V', strlen($data)).$data;
+    }
+
+    private function audioMp3(): string
+    {
+        return "\xFF\xFB\x90\x00".str_repeat("\x00", 413);
     }
 
     private function buatSoalBank(BankSoal $bankSoal, PartSoal $partSoal, string $teksSoal, int $urutan = 1): Soal
@@ -1808,5 +1826,135 @@ class PustakaSoalTest extends TestCase
             ->all();
 
         $this->assertSame([1, 2], $urutan);
+    }
+
+    public function test_materi_soal_menyimpan_gambar_unggahan_sebagai_webp(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+        $bankSoal = $this->bankSoal();
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Passage Gambar Uji',
+            'isi_teks' => null,
+            'berkas_gambar' => UploadedFile::fake()->image('gambar.png', 1200, 800),
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $materi = MateriSoal::where('bank_soal_id', $bankSoal->id)
+            ->where('judul', 'like', '%Passage Gambar Uji%')
+            ->firstOrFail();
+        $media = $materi->mediaMateriSoal()->where('jenis_media', 'image')->firstOrFail();
+
+        $this->assertStringEndsWith('.webp', $media->lokasi_berkas);
+        Storage::disk('public')->assertExists($media->lokasi_berkas);
+        $this->assertLessThanOrEqual(
+            config('image.max_kb') * 1024,
+            Storage::disk('public')->size($media->lokasi_berkas),
+        );
+    }
+
+    public function test_materi_soal_menolak_gambar_bukan_image(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'judul' => 'Passage PDF Uji',
+            'berkas_gambar' => UploadedFile::fake()->create('gambar.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('berkas_gambar');
+
+        $this->assertDatabaseMissing('materi_soal', ['judul' => 'Passage PDF Uji']);
+    }
+
+    public function test_materi_soal_menolak_gambar_lebih_dari_6000_piksel(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'judul' => 'Passage Terlalu Lebar',
+            'berkas_gambar' => UploadedFile::fake()->image('lebar.png', 6001, 100),
+        ])->assertSessionHasErrors('berkas_gambar');
+
+        $this->assertDatabaseMissing('materi_soal', ['judul' => 'Passage Terlalu Lebar']);
+    }
+
+    public function test_materi_soal_menyimpan_audio_unggahan(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+        $bankSoal = $this->bankSoal();
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Passage Audio Unggahan',
+            'isi_teks' => null,
+            'berkas_audio' => UploadedFile::fake()->createWithContent('audio.mp3', $this->audioMp3()),
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $materi = MateriSoal::where('bank_soal_id', $bankSoal->id)
+            ->where('judul', 'like', '%Passage Audio Unggahan%')
+            ->firstOrFail();
+        $media = $materi->mediaMateriSoal()->where('jenis_media', 'audio')->firstOrFail();
+
+        $this->assertSame('audio/mpeg', $media->tipe_mime);
+        $this->assertStringEndsWith('.mp3', $media->lokasi_berkas);
+        Storage::disk('public')->assertExists($media->lokasi_berkas);
+    }
+
+    public function test_materi_soal_menolak_audio_selain_mp3(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'judul' => 'Passage Audio WAV',
+            'berkas_audio' => UploadedFile::fake()->createWithContent('audio.wav', $this->audioWav()),
+        ])->assertSessionHasErrors('berkas_audio');
+
+        $this->assertDatabaseMissing('materi_soal', ['judul' => 'Passage Audio WAV']);
+    }
+
+    public function test_materi_soal_menolak_audio_bukan_audio(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'judul' => 'Passage Audio PDF',
+            'berkas_audio' => UploadedFile::fake()->create('audio.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('berkas_audio');
+
+        $this->assertDatabaseMissing('materi_soal', ['judul' => 'Passage Audio PDF']);
+    }
+
+    public function test_materi_soal_menolak_audio_lebih_dari_50_mb(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+
+        $audio = UploadedFile::fake()
+            ->createWithContent('audio.mp3', $this->audioMp3())
+            ->size(51 * 1024);
+
+        $this->post('/pustaka-soal/materi-soal', [
+            'bank_soal_id' => $this->bankSoal()->id,
+            'judul' => 'Passage Audio Terlalu Besar',
+            'berkas_audio' => $audio,
+        ])->assertSessionHasErrors('berkas_audio');
+
+        $this->assertDatabaseMissing('materi_soal', ['judul' => 'Passage Audio Terlalu Besar']);
     }
 }

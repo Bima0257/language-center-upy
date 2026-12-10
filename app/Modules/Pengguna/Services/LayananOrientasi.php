@@ -66,7 +66,13 @@ class LayananOrientasi
             $this->terapkanIdentitas($penggunaTerkunci, $data);
 
             if ($foto instanceof UploadedFile) {
-                $this->layananProfil->perbaruiFoto($penggunaTerkunci, $foto);
+                try {
+                    $this->layananProfil->perbaruiFoto($penggunaTerkunci, $foto);
+                } catch (PesanPenggunaException $exception) {
+                    throw ValidationException::withMessages([
+                        'foto' => $exception->getMessage(),
+                    ]);
+                }
             }
         });
     }

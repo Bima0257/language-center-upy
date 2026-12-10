@@ -120,9 +120,8 @@ function submit() {
                                 preview-in-dropzone
                                 preview-height-class="max-h-44"
                                 placeholder="Pilih foto wajah"
-                                hint="Opsional. Gunakan foto wajah yang jelas. Foto ini tampil di profil dan digunakan untuk verifikasi identitas."
+                                :hint="`Opsional. Gunakan foto wajah yang jelas. Foto ini tampil di profil dan digunakan untuk verifikasi identitas. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres.`"
                                 :preview-url="fotoUrl"
-                                :max-size-mb="2"
                                 :error="form.errors.foto"
                             />
                         </div>

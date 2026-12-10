@@ -17,7 +17,13 @@ class PerbaruiFotoProfilRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'foto' => [
+                'required',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:'.config('image.upload_max_kb', 10240),
+                'dimensions:max_width=6000,max_height=6000',
+            ],
         ];
     }
 
@@ -30,7 +36,7 @@ class PerbaruiFotoProfilRequest extends FormRequest
             'foto.required' => 'Pilih foto profil terlebih dahulu.',
             'foto.image' => 'File harus berupa gambar.',
             'foto.mimes' => 'Foto profil harus berformat JPG, PNG, atau WebP.',
-            'foto.max' => 'Ukuran foto profil maksimal 2MB.',
+            'foto.max' => 'Ukuran foto profil maksimal '.round(config('image.upload_max_kb', 10240) / 1024, 1).'MB.',
         ];
     }
 }

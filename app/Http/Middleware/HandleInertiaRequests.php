@@ -38,6 +38,15 @@ class HandleInertiaRequests extends Middleware
                 'name' => config('app.name'),
                 'version' => config('version.app_version'),
             ],
+            'image' => [
+                'uploadMaxMb' => (int) ceil(config('image.upload_max_kb', 10240) / 1024),
+                'outputMaxMb' => (int) ceil(config('image.max_kb', 2048) / 1024),
+            ],
+            'audio' => [
+                'uploadMaxMb' => (int) ceil(config('audio.max_kb', 51200) / 1024),
+                'compress' => (bool) config('audio.compress', false),
+                'keepSmallMp3Mb' => (int) ceil(config('audio.keep_small_mp3_kb', 8192) / 1024),
+            ],
             'auth' => [
                 'user' => $user,
                 'roles' => $user ? $user->getRoleNames()->values()->all() : [],

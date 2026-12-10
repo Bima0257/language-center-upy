@@ -1,15 +1,15 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { IconAlertCircle, IconUpload } from '@tabler/icons-vue';
+import { IconAlertCircle } from '@tabler/icons-vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
-import BaseFieldLabel from '@/Components/Base/BaseFieldLabel.vue';
 import BaseFormGrid from '@/Components/Base/BaseFormGrid.vue';
 import BaseInfoField from '@/Components/Base/BaseInfoField.vue';
 import BaseInputError from '@/Components/Base/BaseInputError.vue';
 import BaseModal from '@/Components/Base/BaseModal.vue';
 import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
 import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
+import FileUpload from '@/Components/Shared/FileUpload.vue';
 import {
     jenisPesertaIdentitasLabel,
     jenisPesertaLabel,
@@ -56,21 +56,6 @@ watch(
     },
     { immediate: true },
 );
-
-function selectPaymentProof(event) {
-    const file = event.target.files[0] || null;
-    event.target.value = '';
-
-    if (file && file.size > 2 * 1024 * 1024) {
-        registrationForm.bukti_pembayaran = null;
-        registrationForm.setError('bukti_pembayaran', 'Ukuran file maksimal 2MB.');
-
-        return;
-    }
-
-    registrationForm.clearErrors('bukti_pembayaran');
-    registrationForm.bukti_pembayaran = file;
-}
 
 function submitRegistration() {
     if (!props.slotUjian || !props.profilLengkap || !registrationForm.bukti_pembayaran) return;
@@ -160,14 +145,21 @@ function submitRegistration() {
                 </div>
 
                 <div>
-                    <BaseFieldLabel value="Bukti Pembayaran" />
-                    <label class="mt-1.5 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-outline-variant px-4 py-4 hover:border-secondary">
-                        <IconUpload :size="20" class="text-text-muted" />
-                        <span class="text-body-md text-text-body">{{ registrationForm.bukti_pembayaran?.name || 'Pilih file JPG, PNG, atau WebP' }}</span>
-                        <input type="file" accept=".jpg,.jpeg,.png,.webp" class="hidden" :disabled="!props.profilLengkap" @change="selectPaymentProof" />
-                    </label>
-                    <p class="mt-1 text-label-md text-text-muted">Maksimal 2MB.</p>
-                    <BaseInputError :message="registrationForm.errors.bukti_pembayaran" />
+                    <FileUpload
+                        :key="`bukti-${props.slotUjian?.id ?? 'none'}-${props.show ? 'open' : 'closed'}`"
+                        v-model="registrationForm.bukti_pembayaran"
+                        label="Bukti Pembayaran"
+                        accept="image/jpeg,image/png,image/webp"
+                        media-type="image"
+                        variant="dropzone"
+                        preview-in-dropzone
+                        preview-height-class="max-h-64"
+                        placeholder="Pilih file JPG, PNG, atau WebP"
+                        :hint="`JPG, PNG, atau WebP. Maks. ${$page.props.image?.uploadMaxMb ?? 10}MB, otomatis dikompres ke maks ${$page.props.image?.outputMaxMb ?? 2}MB.`"
+                        :disabled="!props.profilLengkap"
+                        :error="registrationForm.errors.bukti_pembayaran"
+                        required
+                    />
                     <BaseInputError :message="registrationForm.errors.identitas" />
                 </div>
             </form>

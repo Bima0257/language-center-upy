@@ -16,7 +16,9 @@ Route::middleware(['auth', 'verified', 'route.permission'])
             ->name('sertifikat.detail');
         Route::post('/tryout/{ujian}/mulai', [SesiUjianController::class, 'mulaiTryout'])->name('tryout.mulai');
         Route::get('/slot/{slotUjian}/pemeriksaan-awal', [SesiUjianController::class, 'pemeriksaanAwal'])->name('pemeriksaan-awal');
-        Route::post('/slot/{slotUjian}/mulai', [SesiUjianController::class, 'mulai'])->name('mulai');
+        Route::post('/slot/{slotUjian}/mulai', [SesiUjianController::class, 'mulai'])
+            ->middleware('throttle:10,1')
+            ->name('mulai');
 
         Route::get('/sesi/{sesiUjian}/hasil', [SesiUjianController::class, 'hasil'])->name('hasil');
 

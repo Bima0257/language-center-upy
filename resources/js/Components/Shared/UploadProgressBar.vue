@@ -4,9 +4,12 @@ import { IconFileMusic, IconPhoto, IconFiles } from '@tabler/icons-vue';
 
 const props = defineProps({
     show: { type: Boolean, default: false },
-    label: { type: String, default: 'Mengunggah & mengompres audio...' },
+    label: { type: String, default: 'Mengunggah file...' },
     mediaType: { type: String, default: 'audio' },
+    progress: { type: Number, default: 0 },
 });
+
+const barWidth = computed(() => `${Math.min(100, Math.max(0, props.progress))}%`);
 
 const title = computed(() => {
     if (props.mediaType === 'image') return 'Memproses Gambar';
@@ -45,9 +48,26 @@ const icon = computed(() => {
                     <component :is="icon" :size="28" class="animate-pulse" />
                 </BaseIconBadge>
                 <p id="upload-progress-description" class="mb-6 text-body-md text-text-body">{{ label }}</p>
-                <div class="h-2.5 overflow-hidden rounded-full bg-surface-container">
-                    <div class="progress-bar-animated h-full w-1/3 rounded-full bg-primary-container dark:bg-primary"></div>
+                <div
+                    class="h-2.5 overflow-hidden rounded-full bg-surface-container"
+                    role="progressbar"
+                    :aria-valuemin="0"
+                    :aria-valuemax="100"
+                    :aria-valuenow="props.progress"
+                >
+                    <div
+                        v-if="props.progress > 0"
+                        class="h-full rounded-full bg-primary-container transition-all dark:bg-primary"
+                        :style="{ width: barWidth }"
+                    ></div>
+                    <div
+                        v-else
+                        class="progress-bar-animated h-full w-1/3 rounded-full bg-primary-container dark:bg-primary"
+                    ></div>
                 </div>
+                <p v-if="props.progress > 0" class="mt-2 text-label-md text-text-muted">
+                    {{ props.progress }}%
+                </p>
                 <p class="mt-4 text-label-md text-text-muted">
                     File besar bisa memakan waktu beberapa detik. Mohon jangan tutup halaman ini.
                 </p>

@@ -19,13 +19,18 @@ class PerbaruiMateriSoalRequest extends FormRequest
         return [
             'judul' => ['required', 'string', 'max:5000'],
             'isi_teks' => ['nullable', 'string'],
-            'berkas_audio' => ['nullable', 'file', 'mimes:mp3,wav,ogg,m4a', 'max:51200'],
-            'berkas_gambar' => [
+            'berkas_audio' => [
                 'nullable',
                 'file',
+                'mimes:mp3',
+                'max:'.config('audio.max_kb', 51200),
+            ],
+            'berkas_gambar' => [
+                'nullable',
+                'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:'.config('image.max_kb'),
-                'dimensions:max_width=12000,max_height=12000',
+                'max:'.config('image.upload_max_kb', 10240),
+                'dimensions:max_width=6000,max_height=6000',
             ],
         ];
     }

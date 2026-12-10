@@ -216,8 +216,23 @@ class LayananMateriSoal
 
     private function simpanTerkompresi(UploadedFile $file, string $directory, AudioCompressionService|ImageCompressionService $compression): string
     {
+        if ($compression instanceof ImageCompressionService) {
+            return $compression->storeCompressed($file, $directory, 'public');
+        }
+
+        if (! config('audio.compress', false)) {
+            return $file->store($directory, 'public');
+        }
+
         $path = $file->store($directory, 'public');
-        $compressedPath = $compression->compress('public', $path);
+
+        try {
+            $compressedPath = $compression->compress('public', $path);
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($path);
+
+            throw $exception;
+        }
 
         return $compressedPath ?? $path;
     }

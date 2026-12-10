@@ -443,11 +443,68 @@ class ProfilTest extends TestCase
         $response = $this
             ->actingAs($pengguna)
             ->post('/profil/foto', [
-                'foto' => UploadedFile::fake()->image('besar.jpg', 400, 400)->size(3000),
+                'foto' => UploadedFile::fake()->image('besar.jpg', 400, 400)->size(11 * 1024),
             ]);
 
         $response->assertSessionHasErrors('foto');
         $this->assertNull($pengguna->refresh()->foto);
+    }
+
+    public function test_profile_photo_dimensions_are_limited(): void
+    {
+        Storage::fake('public');
+
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this
+            ->actingAs($pengguna)
+            ->post('/profil/foto', [
+                'foto' => UploadedFile::fake()->image('lebar.jpg', 6001, 100),
+            ]);
+
+        $response->assertSessionHasErrors('foto');
+        $this->assertNull($pengguna->refresh()->foto);
+    }
+
+    public function test_profile_photo_content_must_be_an_image(): void
+    {
+        Storage::fake('public');
+
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this
+            ->actingAs($pengguna)
+            ->post('/profil/foto', [
+                'foto' => UploadedFile::fake()->create('palsu.jpg', 100, 'application/pdf'),
+            ]);
+
+        $response->assertSessionHasErrors('foto');
+        $this->assertNull($pengguna->refresh()->foto);
+    }
+
+    public function test_profile_photo_above_two_megabytes_is_compressed_and_stored(): void
+    {
+        Storage::fake('public');
+
+        $pengguna = Pengguna::factory()->create();
+
+        $response = $this
+            ->actingAs($pengguna)
+            ->post('/profil/foto', [
+                'foto' => UploadedFile::fake()->image('besar.jpg', 400, 400)->size(3000),
+            ]);
+
+        $response->assertSessionHasNoErrors();
+
+        $pengguna->refresh();
+
+        $this->assertNotNull($pengguna->foto);
+        $this->assertStringEndsWith('.webp', $pengguna->foto);
+        Storage::disk('public')->assertExists($pengguna->foto);
+        $this->assertLessThanOrEqual(
+            config('image.max_kb') * 1024,
+            Storage::disk('public')->size($pengguna->foto),
+        );
     }
 
     public function test_profil_dosen_tidak_menyimpan_tahun_dan_institusi(): void

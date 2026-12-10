@@ -7,12 +7,15 @@ return [
     | Batas Ukuran Gambar
     |--------------------------------------------------------------------------
     |
-    | Semua gambar yang diunggah divalidasi maksimal sebesar nilai ini (KB)
-    | dan hasil kompresi juga dipastikan tidak melebihi batas tersebut.
+    | max_kb adalah target ukuran hasil kompresi. upload_max_kb adalah plafon
+    | file mentah yang boleh diunggah; file yang lebih besar dari target akan
+    | dikompres hingga memenuhi max_kb.
     |
     */
 
     'max_kb' => (int) env('IMAGE_MAX_KB', 2048),
+
+    'upload_max_kb' => (int) env('IMAGE_UPLOAD_MAX_KB', 10240),
 
     /*
     |--------------------------------------------------------------------------
@@ -28,6 +31,6 @@ return [
 
     'min_quality' => (int) env('IMAGE_MIN_QUALITY', 50),
 
-    'absolute_max_dimension' => (int) env('IMAGE_ABSOLUTE_MAX_DIMENSION', 12000),
+    'absolute_max_dimension' => (int) env('IMAGE_ABSOLUTE_MAX_DIMENSION', 6000),
 
 ];

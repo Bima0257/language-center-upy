@@ -30,7 +30,26 @@ class RedirectSetelahLoginTest extends TestCase
 
         $this->assertAuthenticatedAs($peserta);
         $response->assertRedirect(route('dasbor', absolute: false));
+        $response->assertSessionMissing('error');
+        $response->assertSessionMissing('status');
         $this->get(route('dasbor'))->assertOk();
+    }
+
+    public function test_peserta_selalu_diarahkan_ke_dasbor_meskipun_tujuan_halaman_peserta(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+
+        $this->get('/ujian/riwayat')->assertRedirect('/login');
+
+        $response = $this->post('/login', [
+            'email' => $peserta->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($peserta);
+        $response->assertRedirect(route('dasbor', absolute: false));
+        $response->assertSessionMissing('error');
+        $response->assertSessionMissing('status');
     }
 
     public function test_admin_diarahkan_ke_halaman_admin_yang_diizinkan(): void
@@ -62,6 +81,8 @@ class RedirectSetelahLoginTest extends TestCase
 
         $this->assertAuthenticatedAs($admin);
         $response->assertRedirect(route('dasbor', absolute: false));
+        $response->assertSessionMissing('error');
+        $response->assertSessionMissing('status');
     }
 
     public function test_superadmin_diarahkan_ke_halaman_superadmin(): void

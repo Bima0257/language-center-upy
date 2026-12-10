@@ -910,7 +910,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $mahasiswa = $this->masukSebagai('peserta');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $buktiPembayaran = UploadedFile::fake()->image('bukti.png');
+        $buktiPembayaran = UploadedFile::fake()->image('bukti.png')->size(3000);
         $ukuranBuktiPembayaran = $buktiPembayaran->getSize();
 
         $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
@@ -961,7 +961,7 @@ class PendaftaranUjianTest extends TestCase
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
     }
 
-    public function test_pendaftaran_official_menolak_bukti_pembayaran_lebih_dari_dua_mb(): void
+    public function test_pendaftaran_official_menolak_bukti_pembayaran_lebih_dari_sepuluh_mb(): void
     {
         $mahasiswa = $this->masukSebagai('peserta');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
@@ -971,7 +971,7 @@ class PendaftaranUjianTest extends TestCase
             'fakultas_id' => $mahasiswa->profilPeserta->fakultas_id,
             'program_studi_id' => $mahasiswa->profilPeserta->program_studi_id,
             'tahun_mulai' => $mahasiswa->profilPeserta->tahun_mulai,
-            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png')->size(3000),
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png')->size(11 * 1024),
         ])->assertSessionHasErrors('bukti_pembayaran');
 
         $this->assertDatabaseMissing('pendaftaran_ujian', ['slot_ujian_id' => $slot->id]);
@@ -1367,6 +1367,36 @@ class PendaftaranUjianTest extends TestCase
             'pengguna_id' => $mahasiswa->id,
             'status' => StatusPendaftaranUjian::PENDING->value,
         ]);
+    }
+
+    public function test_mulai_ujian_menolak_swafoto_bukan_gambar(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->subMinutes(5));
+        $this->buatPendaftaran($slot, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+
+        $this->post('/ujian/slot/'.$slot->id.'/mulai', [
+            'jenis_perangkat' => 'desktop',
+            'agen_pengguna_perangkat' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            'swafoto' => UploadedFile::fake()->create('selfie.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('swafoto');
+
+        $this->assertSame(0, SesiUjian::where('slot_ujian_id', $slot->id)->count());
+    }
+
+    public function test_mulai_ujian_menolak_swafoto_lebih_dari_6000_piksel(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->subMinutes(5));
+        $this->buatPendaftaran($slot, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+
+        $this->post('/ujian/slot/'.$slot->id.'/mulai', [
+            'jenis_perangkat' => 'desktop',
+            'agen_pengguna_perangkat' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            'swafoto' => UploadedFile::fake()->image('selfie.png', 6001, 100),
+        ])->assertSessionHasErrors('swafoto');
+
+        $this->assertSame(0, SesiUjian::where('slot_ujian_id', $slot->id)->count());
     }
 
     public function test_mulai_ujian_melanjutkan_sesi_aktif_pada_slot_yang_sama(): void
