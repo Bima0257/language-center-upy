@@ -119,8 +119,8 @@ class EptSeederTest extends TestCase
     public function test_seed_menyediakan_alur_pendaftaran_dan_pengerjaan_ujian_resmi(): void
     {
         $ujianResmi = Ujian::where('judul', 'Ujian Resmi EPT')->firstOrFail();
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $pesertaDemo = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $pesertaDemo = Pengguna::where('email', 'demo-peserta@ept.test')->firstOrFail();
 
         $this->assertFalse(
             PendaftaranUjian::where('pengguna_id', $peserta->id)

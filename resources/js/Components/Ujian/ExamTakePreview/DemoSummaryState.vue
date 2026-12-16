@@ -72,15 +72,16 @@ const sertifikatDemo = computed(() => {
         cefrTitle: props.hasilPenilaian.label_tingkat || "Not available",
         cefrDescription: props.hasilPenilaian.deskripsi_tingkat || "-",
         testDate: formatTanggal(tanggalDemo),
-        validUntil: formatTanggal(
-            new Date(
-                tanggalDemo.getFullYear() + 2,
-                tanggalDemo.getMonth(),
-                tanggalDemo.getDate(),
-            ),
-        ),
-        headName: "Rudha Widagsa, ph.D",
-        headNis: "1985 0102 2013101 001",
+        studyProgram: "Informatika",
+        faculty: "Fakultas Sains Teknologi",
+        testMode: "Online",
+        administrationDate: formatTanggal(tanggalDemo),
+        headName: "Rudha Widagsa, Ph.D.",
+        headNidn: "0502018501",
+        institutionName: "Language Center Universitas PGRI Yogyakarta",
+        institutionAddress: "Jl. PGRI I No. 117, Sonosewu, Bantul, D.I. Yogyakarta 55182",
+        qrDataUri: "/assets/certificate/qr-contoh.svg",
+        judulUjian: "English Proficiency Test",
     };
 });
 

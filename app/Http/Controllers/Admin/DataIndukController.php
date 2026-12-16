@@ -117,8 +117,8 @@ class DataIndukController extends Controller
     {
         try {
             $this->layananDataInduk->hapusProgramTes($programTes);
-        } catch (PesanPenggunaException) {
-            return back()->with('error', 'Program tes tidak bisa dihapus karena masih digunakan atau terjadi konflik data.');
+        } catch (PesanPenggunaException $exception) {
+            return back()->with('error', $exception->getMessage());
         }
 
         return back()->with('success', 'Program tes berhasil dihapus.');
@@ -207,8 +207,13 @@ class DataIndukController extends Controller
         return Inertia::render('Admin/DataInduk/ProgramStudi/Fakultas/index', $this->layananDataInduk->dataDaftarProgramStudiPerFakultas($fakultas));
     }
 
-    public function tambahProgramStudiMassal(Fakultas $fakultas): Response
+    public function tambahProgramStudiMassal(Fakultas $fakultas): Response|RedirectResponse
     {
+        if (! $fakultas->aktif) {
+            return to_route('admin.data-induk.program-studi.fakultas.daftar', $fakultas)
+                ->with('error', 'Fakultas tidak aktif. Aktifkan fakultas terlebih dahulu.');
+        }
+
         return Inertia::render('Admin/DataInduk/ProgramStudi/TambahMassal/index', $this->layananDataInduk->dataTambahProgramStudiMassal($fakultas));
     }
 

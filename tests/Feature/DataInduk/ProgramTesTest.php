@@ -23,7 +23,7 @@ class ProgramTesTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -147,7 +147,33 @@ class ProgramTesTest extends TestCase
         $this->delete("/admin/data-induk/program-tes/{$programTes->id}")->assertRedirect();
 
         $this->assertDatabaseHas('program_tes', ['id' => $programTes->id]);
-        $this->assertTrue(session()->has('error'));
+        $this->assertSame(
+            'Program tes tidak bisa dihapus karena masih digunakan konfigurasi ujian.',
+            session('error'),
+        );
+    }
+
+    public function test_batas_pelanggaran_wajib_dan_dibatasi_nol_sampai_sepuluh(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->post('/admin/data-induk/program-tes', [
+            'nama' => 'Program Tanpa Batas',
+        ])->assertSessionHasErrors('batas_pelanggaran');
+
+        $this->post('/admin/data-induk/program-tes', [
+            'nama' => 'Program Batas Negatif',
+            'batas_pelanggaran' => -1,
+        ])->assertSessionHasErrors('batas_pelanggaran');
+
+        $this->post('/admin/data-induk/program-tes', [
+            'nama' => 'Program Batas Berlebih',
+            'batas_pelanggaran' => 11,
+        ])->assertSessionHasErrors('batas_pelanggaran');
+
+        $this->assertDatabaseMissing('program_tes', ['nama' => 'Program Tanpa Batas']);
+        $this->assertDatabaseMissing('program_tes', ['nama' => 'Program Batas Negatif']);
+        $this->assertDatabaseMissing('program_tes', ['nama' => 'Program Batas Berlebih']);
     }
 
     public function test_program_tes_dengan_aturan_penilaian_tidak_dapat_dihapus(): void

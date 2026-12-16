@@ -18,6 +18,8 @@ interface SertifikatRepositoryInterface
 
     public function temukanDenganToken(string $token): ?Sertifikat;
 
+    public function temukanDenganNomor(string $nomor): ?Sertifikat;
+
     public function temukanUntukSesi(string $sesiUjianId): ?Sertifikat;
 
     public function hitungUntukPengguna(string $penggunaId): int;

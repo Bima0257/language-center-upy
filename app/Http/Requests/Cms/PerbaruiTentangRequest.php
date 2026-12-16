@@ -20,6 +20,7 @@ class PerbaruiTentangRequest extends FormRequest
     {
         return [
             'judul' => ['required', 'string', 'max:120'],
+            'nama' => ['required', 'string', 'max:150'],
             'deskripsi' => ['required', 'string', 'max:10000'],
             'poin' => ['nullable', 'array', 'max:10'],
             'poin.*.judul' => ['required', 'string', 'max:150'],
@@ -31,9 +32,7 @@ class PerbaruiTentangRequest extends FormRequest
                 'max:'.BatasUnggahan::maksKb(),
                 BatasUnggahan::aturanDimensi(),
             ],
-            'teks_alternatif' => ['nullable', 'string', 'max:150'],
             'aktif' => ['boolean'],
-            'hapus_gambar' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -54,6 +53,8 @@ class PerbaruiTentangRequest extends FormRequest
         return [
             'judul.required' => 'Judul wajib diisi.',
             'judul.max' => 'Judul maksimal 120 karakter.',
+            'nama.required' => 'Nama lengkap lembaga wajib diisi.',
+            'nama.max' => 'Nama lengkap lembaga maksimal 150 karakter.',
             'deskripsi.required' => 'Deskripsi wajib diisi.',
             'deskripsi.max' => 'Deskripsi maksimal 10.000 karakter.',
             'poin.array' => 'Daftar poin tidak valid.',
@@ -65,9 +66,7 @@ class PerbaruiTentangRequest extends FormRequest
             'gambar.mimes' => 'Gambar harus berformat JPG, PNG, atau WebP.',
             'gambar.max' => 'Ukuran gambar maksimal '.round(BatasUnggahan::maksKb() / 1024, 1).'MB.',
             'gambar.dimensions' => BatasUnggahan::pesanDimensi(),
-            'teks_alternatif.max' => 'Teks alternatif maksimal 150 karakter.',
             'aktif.boolean' => 'Status aktif tidak valid.',
-            'hapus_gambar.boolean' => 'Pilihan hapus gambar tidak valid.',
         ];
     }
 
@@ -78,12 +77,12 @@ class PerbaruiTentangRequest extends FormRequest
     {
         return [
             'judul' => 'judul',
+            'nama' => 'nama lengkap lembaga',
             'deskripsi' => 'deskripsi',
             'poin' => 'poin',
             'poin.*.judul' => 'judul poin',
             'poin.*.deskripsi' => 'deskripsi poin',
             'gambar' => 'gambar',
-            'teks_alternatif' => 'teks alternatif',
             'aktif' => 'status aktif',
         ];
     }

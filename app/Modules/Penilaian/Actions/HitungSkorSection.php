@@ -74,6 +74,7 @@ class HitungSkorSection
             jumlahSoal: $jumlahSoal,
             skorSkala: $skorSkala,
             rincian: $rincian,
+            systemKey: isset($aturan['system_key']) ? (string) $aturan['system_key'] : null,
         );
     }
 }

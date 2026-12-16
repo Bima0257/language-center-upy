@@ -12,21 +12,28 @@ import { IconEye, IconRefresh } from '@tabler/icons-vue';
 const props = defineProps({
     sesiAktif: { type: Array, default: () => [] },
     sesiDitandai: { type: Array, default: () => [] },
+    totalSesiAktif: { type: Number, default: 0 },
+    totalSesiDitandai: { type: Number, default: 0 },
+    filters: { type: Object, default: () => ({}) },
     canViewFlagged: { type: Boolean, default: false },
     canViewDetail: { type: Boolean, default: false },
     halamanDitandai: { type: Boolean, default: false },
 });
 
-const activeTab = ref(props.halamanDitandai ? 'ditandai' : 'aktif');
+const activeTab = ref(
+    props.halamanDitandai || (props.canViewFlagged && props.filters?.tab === 'ditandai')
+        ? 'ditandai'
+        : 'aktif',
+);
 const tabs = computed(() => {
     const items = [];
 
     if (!props.halamanDitandai) {
-        items.push({ value: 'aktif', label: `Sesi Aktif (${props.sesiAktif.length})` });
+        items.push({ value: 'aktif', label: `Sesi Aktif (${props.totalSesiAktif})` });
     }
 
     if (props.canViewFlagged) {
-        items.push({ value: 'ditandai', label: `Perlu Tinjauan (${props.sesiDitandai.length})` });
+        items.push({ value: 'ditandai', label: `Perlu Tinjauan (${props.totalSesiDitandai})` });
     }
 
     return items;
@@ -35,6 +42,21 @@ const tabs = computed(() => {
 const tableData = computed(() => (
     activeTab.value === 'aktif' ? props.sesiAktif : props.sesiDitandai
 ));
+
+const tableTotal = computed(() => (
+    activeTab.value === 'aktif' ? props.totalSesiAktif : props.totalSesiDitandai
+));
+
+function switchTab(tab) {
+    if (tab === activeTab.value || (tab === 'ditandai' && !props.canViewFlagged)) return;
+
+    activeTab.value = tab;
+    router.get(route('pengawas.dasbor'), { tab }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
 
 const tableTitle = computed(() => (
     activeTab.value === 'aktif' ? 'Sesi Aktif' : 'Perlu Tinjauan'
@@ -313,9 +335,11 @@ const tableColumns = computed(() => {
 
 let refreshInterval = null;
 
+const reloadProps = ['sesiAktif', 'sesiDitandai', 'totalSesiAktif', 'totalSesiDitandai'];
+
 onMounted(() => {
     refreshInterval = setInterval(() => {
-        router.reload({ preserveScroll: true, only: ['sesiAktif', 'sesiDitandai'] });
+        router.reload({ preserveScroll: true, only: reloadProps });
     }, 10000);
 });
 
@@ -324,7 +348,7 @@ onUnmounted(() => {
 });
 
 function refreshNow() {
-    router.reload({ preserveScroll: true, only: ['sesiAktif', 'sesiDitandai'] });
+    router.reload({ preserveScroll: true, only: reloadProps });
 }
 </script>
 
@@ -340,7 +364,12 @@ function refreshNow() {
             </BaseButton>
         </div>
 
-        <AppTabs v-model="activeTab" :tabs="tabs" class="relative z-10 pl-3" />
+        <AppTabs
+            :model-value="activeTab"
+            :tabs="tabs"
+            class="relative z-10 pl-3"
+            @update:model-value="switchTab"
+        />
 
         <AppDataTable
             :key="activeTab"
@@ -349,9 +378,12 @@ function refreshNow() {
             :columns="tableColumns"
             :title="tableTitle"
             searchable
+            server-side
+            :server-total-rows="tableTotal"
+            :reload-only="reloadProps"
             :search-placeholder="searchPlaceholder"
             :show-row-number="false"
-            :page-size="10"
+            :page-size="Number(props.filters?.per_page) || 10"
             :page-size-options="[10, 25, 50]"
             :empty-message="emptyMessage"
         />

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
@@ -54,7 +55,17 @@ class RegisteredUserController extends Controller
             return $pengguna;
         });
 
-        event(new Registered($pengguna));
+        $emailVerifikasiGagal = false;
+
+        try {
+            event(new Registered($pengguna));
+        } catch (\Throwable $exception) {
+            $emailVerifikasiGagal = true;
+            Log::error('Email verifikasi gagal dikirim saat registrasi.', [
+                'pengguna_id' => $pengguna->id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
 
         Auth::login($pengguna);
         $request->session()->regenerate();
@@ -63,7 +74,15 @@ class RegisteredUserController extends Controller
             'auth.session_version',
             $pengguna->rotasiVersiSesi(),
         );
+        cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
-        return redirect(route('verification.notice', absolute: false));
+        $redirect = redirect(route('verification.notice', absolute: false));
+
+        return $emailVerifikasiGagal
+            ? $redirect->with(
+                'error',
+                'Akun berhasil dibuat, tetapi email verifikasi gagal dikirim. Silakan gunakan tombol kirim ulang email verifikasi.',
+            )
+            : $redirect;
     }
 }

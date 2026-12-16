@@ -4,12 +4,14 @@ namespace Tests\Feature\Ujian;
 
 use App\Enums\ModeUjian;
 use App\Enums\StatusPendaftaranUjian;
+use App\Enums\StatusSesi;
 use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodePendaftaranUjian;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramStudi;
 use App\Models\ProgramTes;
+use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,7 +30,7 @@ class UjianResmiTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -113,6 +115,21 @@ class UjianResmiTest extends TestCase
         $this->assertSame(60, $periodeData['ujian']['durasi_menit']);
     }
 
+    public function test_halaman_ujian_resmi_membawa_pelaksanaan_offline(): void
+    {
+        $this->masukSebagai('peserta');
+        $ujian = $this->buatUjian();
+        $ujian->update(['pelaksanaan' => 'offline', 'durasi_menit' => 60]);
+        $periode = $this->buatPeriode($ujian);
+
+        $page = $this->get('/ujian/resmi')->assertOk()->inertiaPage();
+        $periodeData = collect($page['props']['periodeUjian'])->firstWhere('id', $periode->id);
+
+        $this->assertNotNull($periodeData);
+        $this->assertSame('offline', $periodeData['ujian']['pelaksanaan']);
+        $this->assertSame(60, $periodeData['ujian']['durasi_menit']);
+    }
+
     public function test_halaman_ujian_resmi_tidak_menampilkan_tryout(): void
     {
         $this->masukSebagai('peserta');
@@ -163,6 +180,38 @@ class UjianResmiTest extends TestCase
         $this->assertSame('approved', $periodeData['slot_ujian'][0]['pendaftaran_status']);
     }
 
+    public function test_halaman_ujian_resmi_membawa_status_sesi_terakhir_peserta(): void
+    {
+        $peserta = $this->masukSebagai('peserta');
+        $ujian = $this->buatUjian();
+        $periode = $this->buatPeriode($ujian);
+        $slot = $periode->slotUjian()->firstOrFail();
+
+        PendaftaranUjian::create([
+            'slot_ujian_id' => $slot->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusPendaftaranUjian::APPROVED,
+        ]);
+
+        $sesi = SesiUjian::create([
+            'slot_ujian_id' => $slot->id,
+            'ujian_id' => $ujian->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::SUBMITTED,
+            'dimulai_pada' => now()->subHour(),
+            'diserahkan_pada' => now(),
+        ]);
+
+        $page = $this->get('/ujian/resmi')->assertOk()->inertiaPage();
+        $periodeData = collect($page['props']['periodeUjian'])->firstWhere('id', $periode->id);
+        $slotData = $periodeData['slot_ujian'][0];
+
+        $this->assertSame($sesi->id, $slotData['sesi_terakhir_id']);
+        $this->assertSame('submitted', $slotData['sesi_terakhir_status']);
+        $this->assertSame($sesi->id, $slotData['sesi_periode_id']);
+        $this->assertSame('submitted', $slotData['sesi_periode_status']);
+    }
+
     public function test_periode_tetap_tampil_saat_pendaftaran_nonaktif_bila_peserta_terdaftar(): void
     {
         $peserta = $this->masukSebagai('peserta');
@@ -191,5 +240,30 @@ class UjianResmiTest extends TestCase
         $this->masukSebagai('admin');
 
         $this->get('/ujian/resmi')->assertForbidden();
+    }
+
+    public function test_status_pendaftaran_aktif_lintas_periode_dikirim_ke_frontend(): void
+    {
+        $peserta = $this->masukSebagai('peserta');
+        $ujian = $this->buatUjian();
+        $periodeA = $this->buatPeriode($ujian);
+        $periodeB = $this->buatPeriode($ujian);
+        $slotA = $periodeA->slotUjian()->firstOrFail();
+
+        PendaftaranUjian::create([
+            'slot_ujian_id' => $slotA->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusPendaftaranUjian::APPROVED,
+        ]);
+
+        $halamanResmi = $this->get('/ujian/resmi')->assertOk()->inertiaPage();
+        $this->assertTrue(collect($halamanResmi['props']['ujianDenganPendaftaranAktif'])->contains($ujian->id));
+
+        $halamanJadwal = $this->get('/ujian/jadwal?program_tes_id='.$ujian->program_tes_id
+            .'&ujian_id='.$ujian->id
+            .'&periode_ujian_id='.$periodeB->id)
+            ->assertOk()
+            ->inertiaPage();
+        $this->assertTrue(collect($halamanJadwal['props']['ujianDenganPendaftaranAktif'])->contains($ujian->id));
     }
 }

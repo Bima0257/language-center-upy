@@ -1,14 +1,24 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import BaseToggle from '@/Components/Base/BaseToggle.vue';
 import RichTextEditor from '@/Components/Shared/RichTextEditor.vue';
+import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
 
 const props = defineProps({
     visiMisi: { type: Object, default: null },
+});
+
+const page = usePage();
+const canUpdate = computed(() => {
+    const roles = page.props.auth?.roles || [];
+    const permissions = page.props.auth?.permissions || [];
+
+    return roles.includes('superadmin') || permissions.includes('admin.cms.visi-misi.perbarui');
 });
 
 const form = useForm({
@@ -18,6 +28,8 @@ const form = useForm({
 });
 
 function submit() {
+    if (!canUpdate.value) return;
+
     form.put(route('admin.cms.visi-misi.perbarui'), {
         preserveScroll: true,
     });
@@ -58,7 +70,7 @@ function turunkanMisi(index) {
         title="Visi & Misi"
         subtitle="Kelola visi dan misi pada landing page."
     >
-        <form @submit.prevent="submit">
+        <form v-if="canUpdate" @submit.prevent="submit">
             <BaseCard>
                 <div class="space-y-5">
                     <div>
@@ -156,5 +168,31 @@ function turunkanMisi(index) {
                 </div>
             </BaseCard>
         </form>
+
+        <BaseCard v-else>
+            <div class="space-y-5">
+                <div>
+                    <p class="text-label-md text-text-muted">Visi</p>
+                    <RichTextViewer
+                        v-if="props.visiMisi?.visi"
+                        :content="props.visiMisi.visi"
+                        class="mt-2 text-body-md"
+                    />
+                    <p v-else class="mt-2 text-body-md text-text-muted">Belum ada konten visi.</p>
+                </div>
+                <div class="border-t border-outline-variant/30 pt-5">
+                    <p class="text-label-md text-text-muted">Misi</p>
+                    <ol v-if="props.visiMisi?.misi?.length" class="mt-2 list-decimal space-y-3 pl-5">
+                        <li v-for="(misi, index) in props.visiMisi.misi" :key="index">
+                            <RichTextViewer :content="misi" class="text-body-md" />
+                        </li>
+                    </ol>
+                    <p v-else class="mt-2 text-body-md text-text-muted">Belum ada konten misi.</p>
+                </div>
+                <p class="text-label-md text-text-muted">
+                    Anda hanya memiliki izin melihat konten ini.
+                </p>
+            </div>
+        </BaseCard>
     </TataLetakDasbor>
 </template>

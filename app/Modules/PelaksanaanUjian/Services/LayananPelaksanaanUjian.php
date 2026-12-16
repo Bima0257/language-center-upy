@@ -149,6 +149,29 @@ class LayananPelaksanaanUjian
     }
 
     /**
+     * Soal yang benar-benar terpasang sebagai pivot pada part ujian, tanpa cadangan bank.
+     *
+     * @return Collection<int, Soal>
+     */
+    public function soalTerpasangUntukUjian(Ujian $ujian): Collection
+    {
+        $barisPivot = $this->partRepo->barisPivotDenganIdPart($ujian->partUjian->pluck('id'));
+        $idSoalPivot = $barisPivot->pluck('soal_id');
+
+        if ($idSoalPivot->isEmpty()) {
+            return new Collection;
+        }
+
+        return $this->soalRepo->temukanDenganIdDenganMateriSoal($idSoalPivot->all())
+            ->each(function (Soal $dataSoal) use ($barisPivot): void {
+                $baris = $barisPivot->firstWhere('soal_id', $dataSoal->id);
+                $dataSoal->urutan = $baris !== null ? $baris->urutan : $dataSoal->urutan;
+            })
+            ->sortBy('urutan')
+            ->values();
+    }
+
+    /**
      * @return Collection<int, Soal>
      */
     private function kumpulkanSoalUntukUjian(Ujian $ujian, bool $sertakanMateri): Collection

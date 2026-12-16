@@ -8,7 +8,7 @@ defineProps({
 
 <template>
     <div
-        class="bg-surface-white rounded-2xl p-10 text-center shadow-soft border border-outline-variant/30"
+        class="bg-surface-white rounded-2xl p-6 text-center shadow-soft border border-outline-variant/30 sm:p-10"
     >
         <component
             :is="icon"
@@ -17,10 +17,10 @@ defineProps({
             :size="48"
             stroke="1.5"
         />
-        <p v-if="title" class="text-text-body text-body-md mb-1">
+        <p v-if="title" class="break-words text-text-body text-body-md mb-1">
             {{ title }}
         </p>
-        <p v-if="description" class="text-text-muted text-body-md">
+        <p v-if="description" class="break-words text-text-muted text-body-md">
             {{ description }}
         </p>
         <slot />

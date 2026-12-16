@@ -117,14 +117,7 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
 
     public function ambilSesiDitandai(bool $sertakanDitinjau = false): Collection
     {
-        $query = SesiUjian::with([
-            'pengguna.profilPeserta',
-            'ujian.programTes',
-            'slotUjian.periodeUjian.ujian.programTes',
-            'slotUjian',
-        ])
-            ->whereNotNull('slot_ujian_id')
-            ->where('ditandai', true);
+        $query = $this->querySesiDitandai();
 
         if (! $sertakanDitinjau) {
             $query->whereNull('ditinjau_pada');
@@ -133,19 +126,129 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         return $query->orderByDesc('created_at')->get();
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function paginateSesiDitandai(bool $sertakanDitinjau = false, array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        $query = $this->querySesiDitandai();
+
+        if (! $sertakanDitinjau) {
+            $query->whereNull('ditinjau_pada');
+        }
+
+        return $this->terapkanFilterMonitoring($query, $filters)
+            ->orderByDesc('created_at')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
     public function ambilSesiAktif(): Collection
     {
-        return SesiUjian::with([
-            'pengguna.profilPeserta',
-            'ujian.programTes',
-            'slotUjian.periodeUjian.ujian.programTes',
-            'slotUjian',
-        ])
-            ->withCount('jawaban')
-            ->whereNotNull('slot_ujian_id')
-            ->where('status', StatusSesi::IN_PROGRESS)
+        return $this->querySesiAktif()
             ->orderByDesc('dimulai_pada')
             ->get();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function paginateSesiAktif(array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->terapkanFilterMonitoring($this->querySesiAktif(), $filters)
+            ->orderByDesc('dimulai_pada')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function terapkanFilterMonitoring(Builder $query, array $filters): Builder
+    {
+        $pencarian = trim((string) ($filters['q'] ?? $filters['search'] ?? ''));
+
+        if ($pencarian === '') {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($pencarian): void {
+            $query->whereHas('pengguna', function (Builder $penggunaQuery) use ($pencarian): void {
+                $penggunaQuery->where('name', 'like', "%{$pencarian}%")
+                    ->orWhere('email', 'like', "%{$pencarian}%");
+            })
+                ->orWhereHas('ujian', fn (Builder $ujianQuery) => $ujianQuery
+                    ->where('judul', 'like', "%{$pencarian}%"))
+                ->orWhereHas('slotUjian.periodeUjian.ujian', fn (Builder $ujianQuery) => $ujianQuery
+                    ->where('judul', 'like', "%{$pencarian}%"));
+        });
+    }
+
+    private function querySesiDitandai(): Builder
+    {
+        return SesiUjian::query()
+            ->select([
+                'id',
+                'slot_ujian_id',
+                'ujian_id',
+                'pengguna_id',
+                'status',
+                'dimulai_pada',
+                'diserahkan_pada',
+                'dihentikan_pada',
+                'jumlah_pelanggaran',
+                'batas_pelanggaran',
+                'ditandai',
+                'alasan_penandaan',
+                'status_tinjauan',
+                'ditinjau_pada',
+                'created_at',
+            ])
+            ->with([
+                'pengguna:id,name,email',
+                'pengguna.profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas',
+                'ujian:id,judul,durasi_menit,program_tes_id',
+                'ujian.programTes:id,nama,batas_pelanggaran',
+                'slotUjian:id,periode_ujian_id,tanggal,waktu_mulai,waktu_selesai',
+                'slotUjian.periodeUjian:id,ujian_id',
+                'slotUjian.periodeUjian.ujian:id,judul,durasi_menit,program_tes_id',
+                'slotUjian.periodeUjian.ujian.programTes:id,nama,batas_pelanggaran',
+            ])
+            ->whereNotNull('slot_ujian_id')
+            ->where('ditandai', true);
+    }
+
+    private function querySesiAktif(): Builder
+    {
+        return SesiUjian::query()
+            ->select([
+                'id',
+                'slot_ujian_id',
+                'ujian_id',
+                'pengguna_id',
+                'status',
+                'dimulai_pada',
+                'diserahkan_pada',
+                'dihentikan_pada',
+                'jumlah_pelanggaran',
+                'batas_pelanggaran',
+                'ditandai',
+                'alasan_penandaan',
+                'created_at',
+            ])
+            ->with([
+                'pengguna:id,name,email',
+                'pengguna.profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas',
+                'ujian:id,judul,durasi_menit,program_tes_id',
+                'ujian.programTes:id,nama,batas_pelanggaran',
+                'slotUjian:id,periode_ujian_id,tanggal,waktu_mulai,waktu_selesai',
+                'slotUjian.periodeUjian:id,ujian_id',
+                'slotUjian.periodeUjian.ujian:id,judul,durasi_menit,program_tes_id',
+                'slotUjian.periodeUjian.ujian.programTes:id,nama,batas_pelanggaran',
+            ])
+            ->withCount('jawaban')
+            ->whereNotNull('slot_ujian_id')
+            ->where('status', StatusSesi::IN_PROGRESS);
     }
 
     public function ambilSesiBerjalan(): Collection
@@ -161,7 +264,24 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
 
     public function terbaruUntukPengguna(string $penggunaId, int $batas = 3): Collection
     {
-        return SesiUjian::with('ujian', 'slotUjian.periodeUjian.ujian', 'slotUjian')
+        return SesiUjian::query()
+            ->select([
+                'id',
+                'ujian_id',
+                'slot_ujian_id',
+                'status',
+                'status_tinjauan',
+                'lulus',
+                'skor_total',
+                'skor_total_maksimum',
+                'created_at',
+            ])
+            ->with([
+                'ujian:id,judul',
+                'slotUjian:id,periode_ujian_id',
+                'slotUjian.periodeUjian:id,ujian_id',
+                'slotUjian.periodeUjian.ujian:id,judul',
+            ])
             ->where('pengguna_id', $penggunaId)
             ->orderBy('created_at', 'desc')
             ->take($batas)
@@ -206,7 +326,7 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         return SesiUjian::query()
             ->where('pengguna_id', $penggunaId)
             ->whereNotNull('slot_ujian_id')
-            ->where('status_tinjauan', 'ujian_ulang')
+            ->where('status_tinjauan', 'tidak_sah')
             ->where('ditandai', true)
             ->whereNotNull('ditinjau_pada')
             ->where(function (Builder $query) use ($programTesId): void {
@@ -232,6 +352,69 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
             ->first();
     }
 
+    public function sesiUntukSlotDanPenggunaUntukUpdate(string $slotUjianId, string $penggunaId): ?SesiUjian
+    {
+        return SesiUjian::query()
+            ->with('sertifikat')
+            ->where('slot_ujian_id', $slotUjianId)
+            ->where('pengguna_id', $penggunaId)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    public function sesiTerakhirPerSlot(string $penggunaId, array $slotUjianIds): array
+    {
+        if ($slotUjianIds === []) {
+            return [];
+        }
+
+        return SesiUjian::query()
+            ->where('pengguna_id', $penggunaId)
+            ->whereIn('slot_ujian_id', $slotUjianIds)
+            ->latest('created_at')
+            ->get(['id', 'slot_ujian_id', 'status'])
+            ->unique('slot_ujian_id')
+            ->mapWithKeys(fn (SesiUjian $sesi): array => [
+                $sesi->slot_ujian_id => [
+                    'id' => $sesi->id,
+                    'status' => $sesi->status->value,
+                    'slot_ujian_id' => $sesi->slot_ujian_id,
+                ],
+            ])
+            ->all();
+    }
+
+    public function sesiTerakhirPerPeriode(string $penggunaId, array $periodeUjianIds): array
+    {
+        if ($periodeUjianIds === []) {
+            return [];
+        }
+
+        return SesiUjian::query()
+            ->where('pengguna_id', $penggunaId)
+            ->whereHas('slotUjian', fn ($query) => $query->whereIn('periode_ujian_id', $periodeUjianIds))
+            ->with('slotUjian:id,periode_ujian_id')
+            ->latest('created_at')
+            ->get()
+            ->unique(fn (SesiUjian $sesi): ?string => $sesi->slotUjian?->periode_ujian_id)
+            ->mapWithKeys(function (SesiUjian $sesi): array {
+                $periodeUjianId = $sesi->slotUjian?->periode_ujian_id;
+
+                if ($periodeUjianId === null) {
+                    return [];
+                }
+
+                return [
+                    $periodeUjianId => [
+                        'id' => $sesi->id,
+                        'status' => $sesi->status->value,
+                        'slot_ujian_id' => $sesi->slot_ujian_id,
+                    ],
+                ];
+            })
+            ->all();
+    }
+
     public function temukanDenganSwafoto(string $path): ?SesiUjian
     {
         return SesiUjian::query()
@@ -247,6 +430,19 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
             ->when($kecualiSesiId, fn (Builder $query) => $query->where('id', '!=', $kecualiSesiId))
             ->whereNotNull('dimulai_pada')
             ->exists();
+    }
+
+    public function nilaiUntukSlotDanPengguna(array $slotUjianIds, array $penggunaIds): Collection
+    {
+        if ($slotUjianIds === [] || $penggunaIds === []) {
+            return new Collection;
+        }
+
+        return SesiUjian::query()
+            ->with(['hasilPenilaian', 'sertifikat'])
+            ->whereIn('slot_ujian_id', $slotUjianIds)
+            ->whereIn('pengguna_id', $penggunaIds)
+            ->get();
     }
 
     public function ringkasanHasilUntukPengguna(string $penggunaId): array
@@ -269,47 +465,6 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
             'ujianResmiSelesai' => (int) ($ringkasan?->getAttribute('ujian_resmi_selesai') ?? 0),
             'rataRataSkor' => $rataRataSkor !== null ? round((float) $rataRataSkor, 1) : null,
         ];
-    }
-
-    public function paginateRiwayatUntukPengguna(
-        string $penggunaId,
-        ModeUjian $mode,
-        ?string $pencarian,
-        int $perHalaman = 10,
-    ): LengthAwarePaginator {
-        return SesiUjian::query()
-            ->with([
-                'ujian.programTes',
-                'slotUjian.periodeUjian.ujian.programTes',
-            ])
-            ->where('pengguna_id', $penggunaId)
-            ->whereIn('status', [StatusSesi::SUBMITTED, StatusSesi::TERMINATED])
-            ->when(
-                $mode === ModeUjian::OFFICIAL,
-                fn (Builder $query) => $query->whereNotNull('slot_ujian_id'),
-            )
-            ->when(
-                $mode === ModeUjian::TRYOUT,
-                fn (Builder $query) => $query
-                    ->whereNull('slot_ujian_id')
-                    ->whereNotNull('ujian_id'),
-            )
-            ->when(filled($pencarian), function (Builder $query) use ($pencarian): void {
-                $query->where(function (Builder $query) use ($pencarian): void {
-                    $query->whereHas('ujian', fn (Builder $ujianQuery) => $ujianQuery
-                        ->where('judul', 'like', "%{$pencarian}%")
-                        ->orWhereHas('programTes', fn (Builder $programQuery) => $programQuery
-                            ->where('nama', 'like', "%{$pencarian}%")))
-                        ->orWhereHas('slotUjian.periodeUjian.ujian', fn (Builder $ujianQuery) => $ujianQuery
-                            ->where('judul', 'like', "%{$pencarian}%")
-                            ->orWhereHas('programTes', fn (Builder $programQuery) => $programQuery
-                                ->where('nama', 'like', "%{$pencarian}%")));
-                });
-            })
-            ->orderByRaw('COALESCE(diserahkan_pada, dihentikan_pada, created_at) DESC')
-            ->orderByDesc('id')
-            ->paginate($perHalaman)
-            ->withQueryString();
     }
 
     public function riwayatUntukPeserta(string $penggunaId): Collection
@@ -343,11 +498,22 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
 
     public function sesiDitandaiTerbaru(int $batas = 5): Collection
     {
-        return SesiUjian::with([
-            'pengguna',
-            'ujian',
-            'slotUjian.periodeUjian.ujian',
-        ])
+        return SesiUjian::query()
+            ->select([
+                'id',
+                'pengguna_id',
+                'ujian_id',
+                'slot_ujian_id',
+                'jumlah_pelanggaran',
+                'created_at',
+            ])
+            ->with([
+                'pengguna:id,name',
+                'ujian:id,judul',
+                'slotUjian:id,periode_ujian_id',
+                'slotUjian.periodeUjian:id,ujian_id',
+                'slotUjian.periodeUjian.ujian:id,judul',
+            ])
             ->whereNotNull('slot_ujian_id')
             ->where('ditandai', true)
             ->whereNull('ditinjau_pada')
@@ -387,15 +553,11 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         ];
     }
 
-    public function hitungKelulusanPerPeriode(int $periode = 6): array
+    public function hitungKelulusanPerPeriode(int $bulan = 6): array
     {
-        $batas = max(1, $periode);
-
-        return SesiUjian::query()
+        return $this->queryKelulusanResmi($bulan)
             ->join('slot_ujian', 'slot_ujian.id', '=', 'sesi_ujian.slot_ujian_id')
             ->join('periode_ujian', 'periode_ujian.id', '=', 'slot_ujian.periode_ujian_id')
-            ->whereIn('sesi_ujian.status', [StatusSesi::SUBMITTED->value, StatusSesi::TERMINATED->value])
-            ->whereNotNull('sesi_ujian.lulus')
             ->select([
                 'periode_ujian.id as periode_id',
                 'periode_ujian.judul as periode_judul',
@@ -404,12 +566,9 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN sesi_ujian.lulus = 1 THEN 1 ELSE 0 END) as jumlah_lulus')
             ->groupBy('periode_ujian.id', 'periode_ujian.judul', 'periode_ujian.tanggal_mulai')
-            ->orderByDesc('periode_ujian.tanggal_mulai')
-            ->orderByDesc('periode_ujian.id')
-            ->limit($batas)
+            ->orderBy('periode_ujian.tanggal_mulai')
+            ->orderBy('periode_ujian.id')
             ->get()
-            ->reverse()
-            ->values()
             ->map(function ($baris): array {
                 $tanggalMulai = data_get($baris, 'periode_tanggal_mulai');
 
@@ -435,6 +594,10 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
             ->whereNotNull('slot_ujian_id')
             ->whereIn('status', [StatusSesi::SUBMITTED, StatusSesi::TERMINATED])
             ->whereNotNull('lulus')
-            ->whereRaw('COALESCE(diserahkan_pada, dihentikan_pada, created_at) >= ?', [$mulai]);
+            ->where(function (Builder $query): void {
+                $query->whereNull('status_tinjauan')
+                    ->orWhere('status_tinjauan', 'sah');
+            })
+            ->whereRaw('COALESCE(sesi_ujian.diserahkan_pada, sesi_ujian.dihentikan_pada, sesi_ujian.created_at) >= ?', [$mulai]);
     }
 }

@@ -65,6 +65,7 @@ class LayananHasilUjian
                     'jumlah_benar' => (int) $hasil->jumlah_benar,
                     'jumlah_soal' => (int) $hasil->jumlah_soal,
                     'skor' => (float) $hasil->skor_skala,
+                    'manual' => (bool) data_get($hasil->rincian, 'manual', false),
                 ])
                 ->values()
                 ->all(),

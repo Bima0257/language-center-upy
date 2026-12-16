@@ -8,6 +8,7 @@ const props = defineProps({
     cancelHref: { type: String, default: null },
     defaultEditing: { type: Boolean, default: false },
     locked: { type: Boolean, default: false },
+    lockedMessage: { type: String, default: 'Program tes dipakai ujian aktif — konfigurasi skor dikunci.' },
 });
 
 const emit = defineEmits(['submit']);
@@ -69,7 +70,7 @@ const skorSkalaMaksimum = computed(() => {
         return Number(props.form.skor_skala_maksimum) || 1;
     }
 
-    return Math.max(Math.max(...nilaiKonversiTerisi.value), 1);
+    return Math.max(...nilaiKonversiTerisi.value);
 });
 
 const adaNilaiKonversi = computed(() => nilaiKonversiTerisi.value.length > 0);
@@ -143,7 +144,7 @@ function nilaiTampil(baris) {
             v-if="locked"
             class="rounded-xl bg-surface-container px-4 py-3 text-label-md text-text-muted"
         >
-            Program tes dipakai ujian aktif — konfigurasi skor dikunci.
+            {{ lockedMessage }}
         </p>
 
         <div>
@@ -172,6 +173,9 @@ function nilaiTampil(baris) {
                         <p class="text-label-md font-semibold text-text-heading">Tentang tabel konversi</p>
                         <p class="mt-1 text-body-md text-text-muted">
                             Raw (skor mentah) adalah jumlah jawaban benar pada section ini. Skor minimum dan maksimum dihitung otomatis dari nilai pada tabel.
+                        </p>
+                        <p class="mt-1 text-label-md text-text-muted">
+                            Semua baris Raw dari 0 sampai maksimum wajib diisi. Nilai skor skala berada pada rentang 0–1000.
                         </p>
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                             <span class="rounded-full bg-pastel-purple px-3 py-1 text-label-md font-medium text-text-heading">
@@ -262,6 +266,9 @@ function nilaiTampil(baris) {
                 </div>
             </div>
             <p v-if="form.errors.tabel_konversi" class="mt-1 text-xs text-error-red">{{ form.errors.tabel_konversi }}</p>
+            <p v-if="form.errors.skor_mentah_maksimum" class="mt-1 text-xs text-error-red">{{ form.errors.skor_mentah_maksimum }}</p>
+            <p v-if="form.errors.skor_skala_minimum" class="mt-1 text-xs text-error-red">{{ form.errors.skor_skala_minimum }}</p>
+            <p v-if="form.errors.skor_skala_maksimum" class="mt-1 text-xs text-error-red">{{ form.errors.skor_skala_maksimum }}</p>
         </div>
 
         <BaseFormActions

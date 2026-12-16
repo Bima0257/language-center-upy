@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { IconLock, IconMail } from '@tabler/icons-vue';
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AuthInputField from '@/Pages/Auth/Components/AuthInputField.vue';
 import AuthPageIntro from '@/Pages/Auth/Components/AuthPageIntro.vue';
 import AuthShell from '@/Pages/Auth/Components/AuthShell.vue';
@@ -14,12 +14,6 @@ const props = defineProps({
     canUseGoogle: Boolean,
     status: String,
     resetPasswordCompleted: Boolean,
-});
-
-onMounted(() => {
-    if (props.resetPasswordCompleted) {
-        broadcastPasswordResetCompleted();
-    }
 });
 
 const form = useForm({
@@ -35,6 +29,22 @@ const showPassword = ref(false);
 const googleLoading = ref(false);
 const turnstile = ref(null);
 const turnstileVerified = ref(!siteKey);
+
+function resetGoogleLoading() {
+    googleLoading.value = false;
+}
+
+onMounted(() => {
+    if (props.resetPasswordCompleted) {
+        broadcastPasswordResetCompleted();
+    }
+
+    window.addEventListener('pageshow', resetGoogleLoading);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('pageshow', resetGoogleLoading);
+});
 
 function onTurnstileVerified(token) {
     form['cf-turnstile-response'] = token;
@@ -82,6 +92,14 @@ const handleGoogleClick = () => {
             description="Selamat datang kembali, silakan masuk untuk melanjutkan."
             spacing-class="mb-4"
         />
+
+        <div
+            v-if="status"
+            class="mb-3 rounded-xl border border-success/30 bg-success-container px-4 py-3 text-label-md text-on-success-container"
+            role="status"
+        >
+            {{ status }}
+        </div>
 
         <form class="auth-form flex flex-col gap-3" @submit.prevent="submit">
             <div
@@ -164,7 +182,7 @@ const handleGoogleClick = () => {
 
         <GoogleAuthButton
             v-if="canUseGoogle"
-            :href="'/auth/google/redirect?action=login&remember=' + (form.remember ? '1' : '0')"
+            :href="route('google.redirect', { action: 'login', remember: form.remember ? '1' : '0' })"
             :loading="googleLoading"
             label="Masuk dengan Google"
             spacing-class="mb-2"

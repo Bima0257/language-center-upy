@@ -23,6 +23,10 @@ class FilterUjianRequest extends FormRequest
                 'uuid',
                 Rule::exists('program_tes', 'id')->where(fn ($query) => $query->where('aktif', true)),
             ],
+            'pelaksanaan' => [
+                'nullable',
+                'in:online,offline',
+            ],
         ];
     }
 }

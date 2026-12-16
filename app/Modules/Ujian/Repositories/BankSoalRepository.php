@@ -13,7 +13,16 @@ class BankSoalRepository implements BankSoalRepositoryInterface
         return BankSoal::with(['programTes' => fn ($query) => $query->withCount([
             'section as section_aktif_count' => fn ($sectionQuery) => $sectionQuery->where('aktif', true),
         ])])
-            ->withCount(['soal', 'partUjian', 'partSoal', 'materiSoal'])
+            ->withCount([
+                'soal',
+                'partUjian',
+                'partSoal',
+                'materiSoal',
+                'partUjian as part_ujian_aktif_count' => fn ($query) => $query->whereHas(
+                    'ujian',
+                    fn ($ujianQuery) => $ujianQuery->where('aktif', true),
+                ),
+            ])
             ->when($programTesId !== null, fn ($query) => $query->where('program_tes_id', $programTesId))
             ->orderBy('nama')
             ->get();
@@ -54,6 +63,13 @@ class BankSoalRepository implements BankSoalRepositoryInterface
     public function digunakanDalamUjian(string $id): bool
     {
         return BankSoal::whereKey($id)->whereHas('partUjian')->exists();
+    }
+
+    public function digunakanDalamUjianAktif(string $id): bool
+    {
+        return BankSoal::whereKey($id)
+            ->whereHas('partUjian.ujian', fn ($query) => $query->where('aktif', true))
+            ->exists();
     }
 
     public function adaAktif(string $id): bool

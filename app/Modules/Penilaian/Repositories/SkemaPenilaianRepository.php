@@ -24,6 +24,13 @@ class SkemaPenilaianRepository implements SkemaPenilaianRepositoryInterface
         ])->find($id);
     }
 
+    public function temukanRingkas(string $id): ?SkemaPenilaian
+    {
+        return SkemaPenilaian::query()
+            ->select(['id', 'program_tes_id', 'skala_total_minimum', 'skala_total_maksimum'])
+            ->find($id);
+    }
+
     public function perbarui(SkemaPenilaian $skema, array $data): SkemaPenilaian
     {
         $skema->update($data);

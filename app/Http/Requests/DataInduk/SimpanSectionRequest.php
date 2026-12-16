@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\DataInduk;
 
+use App\Enums\JenisSection;
 use App\Enums\KetentuanMedia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,7 +32,14 @@ class SimpanSectionRequest extends FormRequest
                 'max:100',
                 Rule::unique('section', 'nama')->where(fn ($query) => $query->where('program_tes_id', $this->input('program_tes_id'))),
             ],
+            'system_key' => [
+                'nullable',
+                Rule::enum(JenisSection::class),
+                Rule::unique('section', 'system_key')
+                    ->where(fn ($query) => $query->where('program_tes_id', $this->input('program_tes_id'))),
+            ],
             'deskripsi' => ['nullable', 'string'],
+            'petunjuk_pengerjaan' => ['nullable', 'string'],
             'urutan' => [
                 'nullable',
                 'integer',

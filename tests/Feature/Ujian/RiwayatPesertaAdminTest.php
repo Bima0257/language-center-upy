@@ -23,7 +23,7 @@ class RiwayatPesertaAdminTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -56,7 +56,7 @@ class RiwayatPesertaAdminTest extends TestCase
     public function test_admin_mendapatkan_riwayat_peserta_dikelompokkan_per_ujian(): void
     {
         $this->masukSebagai('admin');
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $ujianA = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
         $ujianB = Ujian::where('judul', 'Ujian Resmi EPT')->firstOrFail();
 
@@ -88,7 +88,7 @@ class RiwayatPesertaAdminTest extends TestCase
     public function test_peserta_tidak_dapat_mengakses_riwayat_peserta_lain(): void
     {
         $peserta = $this->masukSebagai('peserta');
-        $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+        $pesertaLain = Pengguna::where('email', 'demo-peserta@ept.test')->firstOrFail();
 
         $this->getJson(route('admin.pendaftaran-ujian.riwayat-peserta', $pesertaLain))
             ->assertForbidden();

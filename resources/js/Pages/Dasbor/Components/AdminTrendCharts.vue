@@ -12,6 +12,16 @@ const props = defineProps({
             persentase: [],
         }),
     },
+    ringkasanKelulusan: {
+        type: Object,
+        default: () => ({
+            total: 0,
+            peserta: 0,
+            lulus: 0,
+            tidak_lulus: 0,
+            persentase: null,
+        }),
+    },
 });
 
 const adaTren = computed(() => (props.trenKelulusan.persentase || []).some((value) => value !== null));
@@ -19,6 +29,18 @@ const adaTren = computed(() => (props.trenKelulusan.persentase || []).some((valu
 
 <template>
     <BaseCard>
+        <div
+            v-if="ringkasanKelulusan.total > 0"
+            class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-label-md text-text-muted"
+        >
+            <span>Total sesi: <strong class="text-text-heading">{{ ringkasanKelulusan.total }}</strong></span>
+            <span>Peserta unik: <strong class="text-text-heading">{{ ringkasanKelulusan.peserta }}</strong></span>
+            <span>Lulus: <strong class="text-success">{{ ringkasanKelulusan.lulus }}</strong></span>
+            <span>Tidak lulus: <strong class="text-error-red">{{ ringkasanKelulusan.tidak_lulus }}</strong></span>
+            <span v-if="ringkasanKelulusan.persentase !== null">
+                Persentase: <strong class="text-text-heading">{{ ringkasanKelulusan.persentase }}%</strong>
+            </span>
+        </div>
         <LineChart
             v-if="adaTren"
             :labels="trenKelulusan.labels"

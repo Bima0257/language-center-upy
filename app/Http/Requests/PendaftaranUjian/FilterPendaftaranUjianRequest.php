@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\PendaftaranUjian;
 
+use App\Enums\ModeUjian;
 use App\Enums\StatusPendaftaranUjian;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,8 +27,8 @@ class FilterPendaftaranUjianRequest extends FormRequest
             'tab' => ['nullable', Rule::in(['dibuka', 'riwayat'])],
             'program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'f_program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
-            'ujian_id' => ['nullable', 'uuid', 'exists:ujian,id'],
-            'f_ujian_id' => ['nullable', 'uuid', 'exists:ujian,id'],
+            'ujian_id' => ['nullable', 'uuid', Rule::exists('ujian', 'id')->where('mode', ModeUjian::OFFICIAL->value)],
+            'f_ujian_id' => ['nullable', 'uuid', Rule::exists('ujian', 'id')->where('mode', ModeUjian::OFFICIAL->value)],
             'periode_ujian_id' => ['nullable', 'uuid', 'exists:periode_ujian,id'],
             'slot_ujian_id' => ['nullable', 'uuid', 'exists:slot_ujian,id'],
             'f_slot_ujian_id' => ['nullable', 'uuid', 'exists:slot_ujian,id'],

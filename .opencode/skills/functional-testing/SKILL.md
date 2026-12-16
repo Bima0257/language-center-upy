@@ -67,11 +67,11 @@ Before testing, determine exactly what was touched:
 
 | Email | Role | Password |
 |---|---|---|
-| `superadmin@toefl.test` | superadmin | `password` |
-| `admin@toefl.test` | admin | `password` |
-| `instructor@toefl.test` | instructor | `password` |
-| `proctor@toefl.test` | proctor | `password` |
-| `student@toefl.test` | student | `password` |
+| `superadmin@ept.test` | superadmin | `password` |
+| `admin@ept.test` | admin | `password` |
+| `instructor@ept.test` | instructor | `password` |
+| `proctor@ept.test` | proctor | `password` |
+| `student@ept.test` | student | `password` |
 
 ### Role gate behavior (middleware spatie `role:` — lihat `routes/web.php`)
 
@@ -107,7 +107,7 @@ class ExamIndexTest extends TestCase
 
     private function loginAs(string $role): User
     {
-        $user = User::where('email', $role.'@toefl.test')->first();
+        $user = User::where('email', $role.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $user->email,

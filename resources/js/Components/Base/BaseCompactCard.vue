@@ -86,9 +86,9 @@ const descriptionClass = computed(() => ({
                         <slot name="title">
                             <p class="min-w-0 break-words text-body-md font-semibold text-text-heading">{{ props.title }}</p>
                         </slot>
-                        <div v-if="props.statusLabel || slots.status" class="shrink-0">
+                        <div v-if="props.statusLabel || slots.status" class="min-w-0 max-w-full">
                             <slot name="status">
-                                <BaseBadge v-if="props.statusLabel" :variant="props.statusVariant">
+                                <BaseBadge v-if="props.statusLabel" :variant="props.statusVariant" wrap>
                                     <component :is="props.statusIcon" v-if="props.statusIcon" :size="14" />
                                     {{ props.statusLabel }}
                                 </BaseBadge>
@@ -105,10 +105,10 @@ const descriptionClass = computed(() => ({
                             <span
                                 v-for="(item, index) in props.metaItems"
                                 :key="`${item.label}-${index}`"
-                                class="inline-flex items-center gap-1 whitespace-nowrap"
+                                class="inline-flex min-w-0 max-w-full items-start gap-1"
                             >
-                                <component :is="item.icon" v-if="item.icon" :size="14" class="shrink-0" />
-                                <span>{{ item.label }}</span>
+                                <component :is="item.icon" v-if="item.icon" :size="14" class="mt-0.5 shrink-0" />
+                                <span class="break-words">{{ item.label }}</span>
                             </span>
                         </div>
                     </slot>
@@ -145,7 +145,7 @@ const descriptionClass = computed(() => ({
                 <IconChevronRight v-if="showChevron" :size="16" class="shrink-0 self-center text-text-muted" />
             </component>
 
-            <div v-if="slots.actions" class="flex shrink-0 items-center gap-2 sm:self-center">
+            <div v-if="slots.actions" class="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:self-center">
                 <slot name="actions" />
             </div>
         </template>

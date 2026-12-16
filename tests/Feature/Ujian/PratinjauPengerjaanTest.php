@@ -27,7 +27,7 @@ class PratinjauPengerjaanTest extends TestCase
 
     private function masukSebagaiMahasiswa(): void
     {
-        $pengguna = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -37,7 +37,7 @@ class PratinjauPengerjaanTest extends TestCase
 
     private function masukSebagaiAdmin(): void
     {
-        $pengguna = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -66,7 +66,7 @@ class PratinjauPengerjaanTest extends TestCase
     {
         $this->masukSebagaiMahasiswa();
 
-        $pesertaLain = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+        $pesertaLain = Pengguna::where('email', 'demo-peserta@ept.test')->firstOrFail();
 
         $this->assertTrue(
             SesiUjian::query()
@@ -156,7 +156,7 @@ class PratinjauPengerjaanTest extends TestCase
             ->firstWhere('nama', 'Listening');
         $this->assertNotNull($listeningOverview);
         $listeningPartSatu = collect($listeningOverview['partSoal'])
-            ->firstWhere('nama', 'Listening Part 1');
+            ->firstWhere('nama', 'Part 1');
         $this->assertNotNull($listeningPartSatu);
         $this->assertSame(20, $listeningPartSatu['jumlahSoal']);
 

@@ -19,7 +19,7 @@ class AnalitikRemovalTest extends TestCase
 
     public function test_halaman_analitik_sudah_tidak_tersedia(): void
     {
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $admin->email,

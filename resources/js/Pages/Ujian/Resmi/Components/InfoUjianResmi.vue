@@ -16,11 +16,14 @@ defineProps({
 
         <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-title-lg font-bold leading-snug text-text-heading">
+                <h2 class="break-words text-lg font-bold leading-snug text-text-heading sm:text-title-lg">
                     {{ ujian.judul }}
                 </h2>
-                <BaseBadge v-if="ujian.program_tes?.nama" variant="pastel-blue">
+                <BaseBadge v-if="ujian.program_tes?.nama" variant="pastel-blue" wrap>
                     {{ ujian.program_tes.nama }}
+                </BaseBadge>
+                <BaseBadge v-if="ujian.pelaksanaan === 'offline'" variant="pastel-peach" wrap>
+                    Offline
                 </BaseBadge>
             </div>
 
@@ -28,15 +31,21 @@ defineProps({
                 v-if="ujian.deskripsi"
                 :content="ujian.deskripsi"
                 :clamp="2"
-                class="mt-1.5 text-label-md leading-relaxed text-text-body"
+                class="mt-1.5 break-words text-label-md leading-relaxed text-text-body"
             />
 
             <p
                 v-if="ujian.durasi_menit"
                 class="mt-2 flex items-center gap-1.5 text-label-md text-text-muted"
             >
-                <IconClock :size="14" />
+                <IconClock :size="14" class="shrink-0" />
                 Durasi {{ ujian.durasi_menit }} menit
+            </p>
+            <p
+                v-if="ujian.pelaksanaan === 'offline'"
+                class="mt-2 text-label-md text-text-muted"
+            >
+                Ujian dilaksanakan secara offline.
             </p>
         </div>
     </header>

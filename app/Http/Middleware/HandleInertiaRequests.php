@@ -32,6 +32,9 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $identity = app(IdentityContract::class);
+        $permissions = $user ? $identity->effectivePermissionNames($user) : [];
+        $portal = $user ? $identity->portalPengguna($user, $permissions) : null;
 
         return [
             ...parent::share($request),
@@ -52,9 +55,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
                 'roles' => $user ? $user->getRoleNames()->values()->all() : [],
-                'permissions' => $user
-                    ? app(IdentityContract::class)->effectivePermissionNames($user)
-                    : [],
+                'permissions' => $permissions,
+                'portal' => $portal,
             ],
             'flash' => [
                 'error' => session('error') ?: (function () use ($request) {
@@ -67,6 +69,7 @@ class HandleInertiaRequests extends Middleware
                     return $bag->isNotEmpty() ? $bag->first() : null;
                 })(),
                 'success' => session('success'),
+                'simulasi' => session('simulasi'),
             ],
         ];
     }

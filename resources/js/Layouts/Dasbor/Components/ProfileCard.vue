@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { Link } from "@inertiajs/vue3";
 import BaseAvatar from "@/Components/Base/BaseAvatar.vue";
+import { FOTO_PROFIL_DEFAULT, fotoProfilUrl } from "@/constants/profil";
 
 const props = defineProps({
     user: { type: Object, required: true },
@@ -25,7 +26,8 @@ const cardTitle = computed(() => `${props.user.name} — ${props.user.email}`);
         >
             <BaseAvatar
                 variant="neutral"
-                :src="user.foto ? '/media/' + user.foto : null"
+                :src="fotoProfilUrl(user.foto)"
+                :fallback-src="FOTO_PROFIL_DEFAULT"
                 :name="user.name"
                 :size="collapsed ? 36 : 40"
                 class="border border-on-primary-container/20"

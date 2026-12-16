@@ -3,6 +3,7 @@ import { computed } from "vue";
 
 const props = defineProps({
     variant: { type: String, default: "neutral" },
+    wrap: { type: Boolean, default: false },
 });
 
 const variantClasses = {
@@ -18,12 +19,17 @@ const variantClasses = {
     peach: "bg-pastel-peach text-text-pastel",
 };
 
-const classes = computed(() => variantClasses[props.variant] ?? variantClasses.neutral);
+const classes = computed(() => [
+    variantClasses[props.variant] ?? variantClasses.neutral,
+    props.wrap
+        ? "min-h-6 h-auto max-w-full whitespace-normal break-words py-1 text-center"
+        : "h-6 whitespace-nowrap",
+]);
 </script>
 
 <template>
     <span
-        class="inline-flex h-6 w-fit items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap"
+        class="inline-flex w-fit items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium"
         :class="classes"
     >
         <slot />

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Services;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use App\Exceptions\PesanPenggunaException;
 use App\Models\Pengguna;
@@ -37,7 +38,6 @@ class IdentityService implements IdentityContract
         'admin.pendaftaran-ujian.bulk-setujui-semua',
         'admin.pendaftaran-ujian.bulk-tolak-semua',
         'admin.pendaftaran-ujian.buka-hangus',
-        'admin.pengaturan.perbarui',
         'admin.pengawasan.sesi.koreksi',
         'admin.sertifikat.cabut',
     ];
@@ -93,6 +93,7 @@ class IdentityService implements IdentityContract
     {
         return Role::query()
             ->where('name', '!=', 'superadmin')
+            ->with('parents:id')
             ->orderBy('name')
             ->get(['id', 'name', 'is_default', 'is_system'])
             ->map(fn (Role $role): array => [
@@ -100,7 +101,7 @@ class IdentityService implements IdentityContract
                 'name' => $role->name,
                 'is_default' => $role->is_default,
                 'is_system' => $role->is_system,
-                'parent_ids' => $role->parents()->pluck('roles.id')->all(),
+                'parent_ids' => $role->parents->pluck('id')->all(),
             ])
             ->all();
     }
@@ -129,9 +130,14 @@ class IdentityService implements IdentityContract
 
         $status = (bool) ($data['status'] ?? true);
         $jenisPeserta = JenisPeserta::tryFrom((string) ($data['jenis_peserta'] ?? '')) ?? JenisPeserta::MAHASISWA;
+        $jenisKelamin = JenisKelamin::tryFrom((string) ($data['jenis_kelamin'] ?? ''));
         $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
         $programStudiId = $data['program_studi_id'] ?? null;
         $memilikiRolePeserta = $roles->contains('name', 'peserta');
+
+        if ($memilikiRolePeserta && $jenisKelamin === null) {
+            throw new PesanPenggunaException('Jenis kelamin wajib dipilih untuk peserta.');
+        }
 
         if ($memilikiRolePeserta && blank($data['nomor_identitas'] ?? null)) {
             throw new PesanPenggunaException('Nomor identitas wajib diisi untuk peserta.');
@@ -149,7 +155,7 @@ class IdentityService implements IdentityContract
             ? ProgramStudi::query()->find($programStudiId)
             : null;
 
-        return DB::transaction(function () use ($data, $roles, $status, $jenisPeserta, $programStudi, $memilikiRolePeserta, $memerlukanAkademik, $catatAktivitas): Pengguna {
+        return DB::transaction(function () use ($data, $roles, $status, $jenisPeserta, $jenisKelamin, $programStudi, $memilikiRolePeserta, $memerlukanAkademik, $catatAktivitas): Pengguna {
             $pengguna = Pengguna::create([
                 'name' => $data['name'],
                 'username' => $data['username'],
@@ -171,6 +177,7 @@ class IdentityService implements IdentityContract
             if ($memilikiRolePeserta) {
                 $this->penggunaRepo->buatProfilPeserta($pengguna, [
                     'jenis_peserta' => $jenisPeserta->value,
+                    'jenis_kelamin' => $jenisKelamin->value,
                     'nomor_identitas' => $data['nomor_identitas'] ?? null,
                     'fakultas_id' => $memerlukanAkademik ? $programStudi?->fakultas_id : null,
                     'program_studi_id' => $memerlukanAkademik ? $programStudi?->id : null,
@@ -286,6 +293,12 @@ class IdentityService implements IdentityContract
             $jenisDariRequest = JenisPeserta::tryFrom((string) ($data['jenis_peserta'] ?? ''));
             $jenisPeserta = $jenisDariRequest
                 ?? ($profil !== null ? $profil->jenis_peserta : JenisPeserta::MAHASISWA);
+            $jenisKelamin = $profil?->jenis_kelamin;
+
+            if (array_key_exists('jenis_kelamin', $data)) {
+                $jenisKelamin = JenisKelamin::tryFrom((string) ($data['jenis_kelamin'] ?? ''));
+            }
+
             $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
             $programStudiId = array_key_exists('program_studi_id', $data)
                 ? $data['program_studi_id']
@@ -302,6 +315,14 @@ class IdentityService implements IdentityContract
                     ? $data['tahun_mulai']
                     : $profil?->tahun_mulai;
 
+                if ($profil === null && $jenisKelamin === null) {
+                    throw new PesanPenggunaException('Jenis kelamin wajib dipilih untuk peserta.');
+                }
+
+                if (array_key_exists('jenis_kelamin', $data) && $jenisKelamin === null) {
+                    throw new PesanPenggunaException('Jenis kelamin wajib dipilih untuk peserta.');
+                }
+
                 if (blank($nomorIdentitas)) {
                     throw new PesanPenggunaException('Nomor identitas wajib diisi untuk peserta.');
                 }
@@ -316,6 +337,7 @@ class IdentityService implements IdentityContract
 
                 $dataProfil = [
                     'jenis_peserta' => $jenisPeserta->value,
+                    'jenis_kelamin' => $jenisKelamin?->value,
                     'nomor_identitas' => $nomorIdentitas,
                     'fakultas_id' => $memerlukanAkademik ? $programStudi?->fakultas_id : null,
                     'program_studi_id' => $memerlukanAkademik ? $programStudi?->id : null,
@@ -339,7 +361,7 @@ class IdentityService implements IdentityContract
                 ->performedOn($pengguna)
                 ->event('updated')
                 ->withProperties([
-                    'changed_fields' => array_keys($data),
+                    'changed_fields' => array_values(array_diff(array_keys($data), ['_query'])),
                     'roles' => $pengguna->getRoleNames()->all(),
                     'status' => $pengguna->status,
                 ])
@@ -382,10 +404,12 @@ class IdentityService implements IdentityContract
 
     public function listRolesPaginated(array $params): LengthAwarePaginator
     {
+        $graph = $this->muatGrafRole();
+
         return $this->buildRolesQuery($params)
             ->paginate($this->perPage($params))
             ->withQueryString()
-            ->through(fn (Role $role): array => $this->mapRole($role));
+            ->through(fn (Role $role): array => $this->mapRole($role, $graph));
     }
 
     public function countRolesByTab(array $params): array
@@ -417,18 +441,25 @@ class IdentityService implements IdentityContract
 
     public function listRolesForForm(): array
     {
+        $graph = $this->muatGrafRole();
+
         return Role::query()
             ->where('name', '!=', 'superadmin')
             ->with('parents:id,name')
             ->orderBy('name')
             ->get(['id', 'name', 'is_default', 'is_system'])
-            ->map(fn (Role $role): array => [
-                'id' => $role->id,
-                'name' => $role->name,
-                'is_default' => $role->is_default,
-                'is_system' => $role->is_system,
-                'parent_ids' => $role->parents->pluck('id')->all(),
-            ])
+            ->map(function (Role $role) use ($graph): array {
+                $izin = $this->hitungIzinRole($role, $graph);
+
+                return [
+                    'id' => $role->id,
+                    'name' => $role->name,
+                    'is_default' => $role->is_default,
+                    'is_system' => $role->is_system,
+                    'parent_ids' => $role->parents->pluck('id')->all(),
+                    'effective_permission_ids' => $izin['effective_ids'],
+                ];
+            })
             ->all();
     }
 
@@ -459,8 +490,10 @@ class IdentityService implements IdentityContract
 
     public function getRoleForm(Role $role): array
     {
+        $graph = $this->muatGrafRole();
+
         return [
-            'role' => $this->mapRole($role->load(['parents', 'permissions', 'deniedPermissions'])),
+            'role' => $this->mapRole($role->load(['parents', 'permissions', 'deniedPermissions']), $graph),
             'roles' => $this->listRolesForForm(),
             'permissionCategories' => $this->listPermissionCategoriesForForm(),
         ];
@@ -545,7 +578,7 @@ class IdentityService implements IdentityContract
                 ->performedOn($role)
                 ->event('updated')
                 ->withProperties([
-                    'changed_fields' => array_keys($data),
+                    'changed_fields' => array_values(array_diff(array_keys($data), ['_query'])),
                     'name' => $role->name,
                 ])
                 ->log('Role diperbarui');
@@ -882,6 +915,75 @@ class IdentityService implements IdentityContract
         return array_values(array_unique($names));
     }
 
+    public function portalPengguna(Pengguna $pengguna, ?array $namaPermission = null): string
+    {
+        if ($pengguna->hasAnyRole(['admin', 'superadmin'])) {
+            return 'admin';
+        }
+
+        if ($pengguna->hasRole('peserta')) {
+            return 'peserta';
+        }
+
+        $permissions = $namaPermission ?? $this->effectivePermissionNames($pengguna);
+
+        if (collect($permissions)->contains(fn (string $name): bool => str_starts_with($name, 'admin.')
+            || str_starts_with($name, 'pengawas.')
+            || str_starts_with($name, 'pustaka-soal.'))) {
+            return 'admin';
+        }
+
+        if (collect($permissions)->contains(fn (string $name): bool => str_starts_with($name, 'ujian.'))) {
+            return 'peserta';
+        }
+
+        return 'none';
+    }
+
+    public function jumlahRole(): int
+    {
+        return Role::query()->count();
+    }
+
+    /**
+     * @return Collection<int, Pengguna>
+     */
+    public function penggunaDenganPermission(string $permission): Collection
+    {
+        $permissionId = Permission::query()->where('name', $permission)->value('id');
+
+        if ($permissionId === null) {
+            return new Collection;
+        }
+
+        $graph = $this->muatGrafRole();
+        $roleIds = $graph
+            ->filter(function (Role $role) use ($permissionId, $graph): bool {
+                if ($role->name === 'superadmin') {
+                    return true;
+                }
+
+                return in_array(
+                    $permissionId,
+                    $this->hitungIzinRole($role, $graph)['effective_ids'],
+                    true,
+                );
+            })
+            ->pluck('id')
+            ->all();
+
+        return Pengguna::query()
+            ->where('aktif', true)
+            ->where(function (Builder $query) use ($permission, $roleIds): void {
+                if ($roleIds !== []) {
+                    $query->whereHas('roles', fn (Builder $roleQuery) => $roleQuery->whereIn('roles.id', $roleIds));
+                }
+
+                $query->orWhereHas('permissions', fn (Builder $permissionQuery) => $permissionQuery->where('name', $permission));
+            })
+            ->get();
+    }
+
     public function userHasPermission(Pengguna $pengguna, string $permission): bool
     {
         return in_array($permission, $this->effectivePermissionNames($pengguna), true);
@@ -942,7 +1044,7 @@ class IdentityService implements IdentityContract
             ->with([
                 'roles:id,name',
                 'programStudis:id,nama',
-                'profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas,fakultas_id,program_studi_id,tahun_mulai,identitas_terkunci_pada',
+                'profilPeserta:id,pengguna_id,jenis_peserta,jenis_kelamin,nomor_identitas,fakultas_id,program_studi_id,tahun_mulai,identitas_terkunci_pada,lokasi_ktm',
                 'profilPeserta.fakultas:id,nama',
                 'profilPeserta.programStudi:id,nama',
             ])
@@ -1101,6 +1203,8 @@ class IdentityService implements IdentityContract
             'role_names' => $pengguna->roles->pluck('name')->all(),
             'jenis_peserta' => $pengguna->profilPeserta?->jenis_peserta?->value,
             'jenis_peserta_label' => $pengguna->profilPeserta?->jenis_peserta?->label(),
+            'jenis_kelamin' => $pengguna->profilPeserta?->jenis_kelamin?->value,
+            'jenis_kelamin_label' => $pengguna->profilPeserta?->jenis_kelamin?->label(),
             'nomor_identitas' => $pengguna->profilPeserta?->nomor_identitas,
             'fakultas_id' => $pengguna->profilPeserta?->fakultas_id,
             'fakultas_nama' => $pengguna->profilPeserta?->fakultas?->nama,
@@ -1118,20 +1222,13 @@ class IdentityService implements IdentityContract
     }
 
     /**
+     * @param  Collection<int, Role>|null  $graph
      * @return array<string, mixed>
      */
-    private function mapRole(Role $role): array
+    private function mapRole(Role $role, ?Collection $graph = null): array
     {
-        $effective = $this->effectivePermissions($role);
-        $ancestorIds = $this->ancestorRoles($role)->pluck('id')->all();
-        $inheritedIds = $ancestorIds === []
-            ? []
-            : DB::table('role_has_permissions')
-                ->whereIn('role_id', $ancestorIds)
-                ->pluck('permission_id')
-                ->unique()
-                ->values()
-                ->all();
+        $graph ??= $this->muatGrafRole();
+        $izin = $this->hitungIzinRole($role, $graph);
 
         return [
             'id' => $role->id,
@@ -1143,9 +1240,101 @@ class IdentityService implements IdentityContract
             'parent_ids' => $role->parents->pluck('id')->all(),
             'grant_permission_ids' => $role->permissions->pluck('id')->all(),
             'deny_permission_ids' => $role->deniedPermissions->pluck('id')->all(),
-            'inherited_permission_ids' => $inheritedIds,
-            'effective_permission_ids' => $effective->pluck('id')->values()->all(),
-            'effective_permissions_count' => $effective->count(),
+            'inherited_permission_ids' => $izin['inherited_ids'],
+            'effective_permission_ids' => $izin['effective_ids'],
+            'effective_permissions_count' => count($izin['effective_ids']),
+        ];
+    }
+
+    /**
+     * @return Collection<int, Role>
+     */
+    private function muatGrafRole(): Collection
+    {
+        return Role::query()
+            ->with(['parents:id,name', 'permissions:id,name', 'deniedPermissions:id'])
+            ->get();
+    }
+
+    /**
+     * @param  Collection<int, Role>  $graph
+     * @return array<int, string>
+     */
+    private function idLeluhurRole(Role $role, Collection $graph): array
+    {
+        $map = $graph->keyBy('id');
+        $roleGraph = $map->get($role->id) ?? $role;
+        $visited = [];
+        $frontier = $roleGraph->parents->pluck('id')->all();
+
+        while ($frontier !== []) {
+            $next = [];
+
+            foreach ($frontier as $parentId) {
+                if (isset($visited[$parentId])) {
+                    continue;
+                }
+
+                $parent = $map->get($parentId);
+
+                if ($parent === null || $parent->name === 'superadmin') {
+                    continue;
+                }
+
+                $visited[$parentId] = true;
+                $next = array_merge($next, $parent->parents->pluck('id')->all());
+            }
+
+            $frontier = array_values(array_unique($next));
+        }
+
+        return array_keys($visited);
+    }
+
+    /**
+     * @param  Collection<int, Role>  $graph
+     * @return array{ancestor_ids: array<int, string>, inherited_ids: array<int, string>, effective_ids: array<int, string>}
+     */
+    private function hitungIzinRole(Role $role, Collection $graph): array
+    {
+        if ($role->name === 'superadmin') {
+            return [
+                'ancestor_ids' => [],
+                'inherited_ids' => [],
+                'effective_ids' => Permission::query()->pluck('id')->all(),
+            ];
+        }
+
+        $map = $graph->keyBy('id');
+        $roleGraph = $map->get($role->id) ?? $role;
+        $ancestorIds = $this->idLeluhurRole($role, $graph);
+        $ancestorRoles = collect($ancestorIds)
+            ->map(fn (string $id): ?Role => $map->get($id))
+            ->filter()
+            ->values();
+
+        $inheritedIds = $ancestorRoles
+            ->flatMap(fn (Role $ancestor) => $ancestor->permissions->pluck('id'))
+            ->unique()
+            ->values()
+            ->all();
+
+        $roles = $ancestorRoles->push($roleGraph);
+
+        $permissionIds = $roles
+            ->flatMap(fn (Role $currentRole) => $currentRole->permissions->pluck('id'))
+            ->unique()
+            ->values();
+
+        $deniedIds = $roles
+            ->flatMap(fn (Role $currentRole) => $currentRole->deniedPermissions->pluck('id'))
+            ->unique()
+            ->values();
+
+        return [
+            'ancestor_ids' => $ancestorIds,
+            'inherited_ids' => $inheritedIds,
+            'effective_ids' => $permissionIds->diff($deniedIds)->unique()->values()->all(),
         ];
     }
 

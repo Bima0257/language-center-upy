@@ -8,6 +8,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { FlexRender } from '@tanstack/vue-table-v9';
 import { IconGripVertical } from '@tabler/icons-vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
+import BaseInput from '@/Components/Base/BaseInput.vue';
 import AppDropdown from '@/Components/Ui/AppDropdown.vue';
 import AppFilterDropdown from '@/Components/Ui/AppFilterDropdown.vue';
 import AppIcon from '@/Components/Ui/AppIcon.vue';
@@ -54,6 +55,7 @@ const props = defineProps({
     reloadOnly: { type: Array, default: () => [] },
     toolbarStartAlign: { type: String, default: 'right' },
     variant: { type: String, default: 'default' },
+    headerUppercase: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['row-drop', 'update:activeTab', 'filter-change', 'filters-reset']);
@@ -172,6 +174,10 @@ function sanitizeColumnVisibility(source) {
 
 function filterValueAllowed(definition, value) {
     if (value === null || value === undefined || value === '') return true;
+
+    if (definition?.type === 'date') {
+        return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+    }
 
     const options = Array.isArray(definition?.options) ? definition.options : [];
 
@@ -782,6 +788,8 @@ const headerBackgroundClass = computed(() => (props.variant === 'activity'
     ? 'bg-primary-container'
     : 'bg-surface-container-low'));
 
+const headerCaseClass = computed(() => (props.headerUppercase ? 'uppercase tracking-wider' : ''));
+
 const footerSurfaceClass = computed(() => (props.variant === 'activity'
     ? 'bg-primary-container text-on-primary-container'
     : 'bg-surface-container-low text-text-body'));
@@ -899,16 +907,20 @@ function headerCellClasses(column, subHeader = false) {
         classes.push(
             'w-px min-w-25 px-3 py-3 text-center',
             props.variant === 'activity'
-                ? 'text-xs font-bold uppercase tracking-wider'
-                : 'text-label-md font-semibold uppercase tracking-wider',
+                ? 'text-xs font-bold'
+                : 'text-label-md font-semibold',
         );
     } else {
         classes.push(
             alignClass(column),
             props.variant === 'activity'
-                ? 'px-4 py-3.5 text-xs font-bold uppercase tracking-wider'
-                : 'px-6 py-4 text-label-md font-semibold uppercase tracking-wider',
+                ? 'px-4 py-3.5 text-xs font-bold'
+                : 'px-6 py-4 text-label-md font-semibold',
         );
+    }
+
+    if (headerCaseClass.value) {
+        classes.push(headerCaseClass.value);
     }
 
     if (actionColumn && isHorizontallyScrollable.value) {
@@ -2061,7 +2073,15 @@ onBeforeUnmount(() => {
                                 >
                                     <span class="w-32 shrink-0 text-body-md text-text-body">{{ filter.label }}</span>
                                     <div class="min-w-0 flex-1">
+                                        <BaseInput
+                                            v-if="filter.type === 'date'"
+                                            type="date"
+                                            size="sm"
+                                            :model-value="filterDraft[filter.key] ?? ''"
+                                            @update:model-value="updateFilterDraft(filter.key, $event)"
+                                        />
                                         <AppFilterDropdown
+                                            v-else
                                             :label="filter.label"
                                             :options="filter.options ?? []"
                                             :model-value="filterDraft[filter.key] ?? ''"
@@ -2161,8 +2181,8 @@ onBeforeUnmount(() => {
                                                     :colspan="segment.columns.length"
                                                     class="sticky top-0 z-10 whitespace-nowrap border-b border-surface-container-high text-center"
                                                     :class="[headerBackgroundClass, props.variant === 'activity'
-                                                        ? 'px-4 py-3.5 text-xs font-bold uppercase tracking-wider'
-                                                        : 'px-6 py-4 text-label-md font-semibold uppercase tracking-wider']"
+                                                        ? 'px-4 py-3.5 text-xs font-bold'
+                                                        : 'px-6 py-4 text-label-md font-semibold', headerCaseClass]"
                                                 >
                                                     {{ segment.label }}
                                                 </th>

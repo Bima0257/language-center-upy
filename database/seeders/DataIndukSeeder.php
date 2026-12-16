@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\JenisSection;
 use App\Models\AturanPenilaian;
 use App\Models\Fakultas;
 use App\Models\InterpretasiSkor;
@@ -28,22 +29,28 @@ class DataIndukSeeder extends Seeder
             ]);
         }
 
-        $sectionMenyimak = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->first();
+        $sectionMenyimak = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->first();
         if ($sectionMenyimak === null) {
             $sectionMenyimak = $layananDataInduk->buatSection([
                 'program_tes_id' => $ept->id,
                 'nama' => 'Listening',
+                'system_key' => JenisSection::LISTENING->value,
                 'urutan' => 1,
                 'durasi_menit' => 45,
                 'aktif' => true,
             ]);
         }
 
-        $sectionMembaca = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->first();
+        $sectionMembaca = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::READING->value)
+            ->first();
         if ($sectionMembaca === null) {
             $sectionMembaca = $layananDataInduk->buatSection([
                 'program_tes_id' => $ept->id,
                 'nama' => 'Reading',
+                'system_key' => JenisSection::READING->value,
                 'urutan' => 2,
                 'durasi_menit' => 75,
                 'aktif' => true,
@@ -52,12 +59,7 @@ class DataIndukSeeder extends Seeder
 
         $this->call(BankSoalSeeder::class);
 
-        $fkip = Fakultas::firstOrCreate(['kode' => 'FKIP'], ['nama' => 'Fakultas Keguruan dan Ilmu Pendidikan', 'aktif' => true]);
-        $ft = Fakultas::firstOrCreate(['kode' => 'FT'], ['nama' => 'Fakultas Teknik', 'aktif' => true]);
-
-        ProgramStudi::firstOrCreate(['fakultas_id' => $fkip->id, 'kode' => 'PBI'], ['nama' => 'Pendidikan Bahasa Inggris', 'aktif' => true]);
-        ProgramStudi::firstOrCreate(['fakultas_id' => $fkip->id, 'kode' => 'PMAT'], ['nama' => 'Pendidikan Matematika', 'aktif' => true]);
-        ProgramStudi::firstOrCreate(['fakultas_id' => $ft->id, 'kode' => 'TI'], ['nama' => 'Teknik Informatika', 'aktif' => true]);
+        $this->seedFakultasDanProgramStudi();
 
         $skemaPenilaian = SkemaPenilaian::firstOrCreate(
             ['program_tes_id' => $ept->id],
@@ -121,5 +123,95 @@ class DataIndukSeeder extends Seeder
             'skala_total_minimum' => $aturanTersimpan->sum('skor_skala_minimum'),
             'skala_total_maksimum' => $aturanTersimpan->sum('skor_skala_maksimum'),
         ]);
+    }
+
+    private function seedFakultasDanProgramStudi(): void
+    {
+        /** @var array<string, array{nama: string, program_studi: array<string, string>}> $dataFakultas */
+        $dataFakultas = [
+            'FKIP' => [
+                'nama' => 'Fakultas Keguruan dan Ilmu Pendidikan',
+                'program_studi' => [
+                    'BK' => 'Bimbingan dan Konseling',
+                    'PBSI' => 'Pendidikan Bahasa dan Sastra Indonesia',
+                    'PBI' => 'Pendidikan Bahasa Inggris',
+                    'PGPAUD' => 'Pendidikan Guru Pendidikan Anak Usia Dini',
+                    'PGSD' => 'Pendidikan Guru Sekolah Dasar',
+                    'PMAT' => 'Pendidikan Matematika',
+                    'PLB' => 'Pendidikan Luar Biasa',
+                    'PPKN' => 'Pendidikan Pancasila dan Kewarganegaraan',
+                    'PVTO' => 'Pendidikan Vokasional Teknologi Otomotif',
+                    'PSEJ' => 'Pendidikan Sejarah',
+                    'MPD' => 'Magister Pendidikan Dasar (S2)',
+                    'MPIPS' => 'Magister PIPS (S2)',
+                    'PPG' => 'Pendidikan Profesi Guru',
+                ],
+            ],
+            'FST' => [
+                'nama' => 'Fakultas Sains dan Teknologi',
+                'program_studi' => [
+                    'ARS' => 'Arsitektur',
+                    'FAR' => 'Farmasi',
+                    'GIZ' => 'Gizi',
+                    'IKOR' => 'Ilmu Keolahragaan',
+                    'TI' => 'Informatika',
+                    'TBMD' => 'Teknik Biomedis',
+                    'TIND' => 'Teknik Industri',
+                    'VOKELMED' => 'Vokasi Sarjana Terapan Teknologi Rekayasa Elektro-Medis',
+                    'SI' => 'Sistem Informasi',
+                ],
+            ],
+            'FBH' => [
+                'nama' => 'Fakultas Bisnis dan Hukum',
+                'program_studi' => [
+                    'AKT' => 'Akuntansi',
+                    'MAN' => 'Manajemen',
+                    'BISDIG' => 'Bisnis Digital',
+                    'HKMB' => 'Hukum Bisnis',
+                    'MM' => 'Magister Manajemen (S2)',
+                ],
+            ],
+            'FP' => [
+                'nama' => 'Fakultas Pertanian',
+                'program_studi' => [
+                    'AGRO' => 'Agroteknologi',
+                    'THP' => 'Teknologi Hasil Pertanian',
+                ],
+            ],
+        ];
+
+        $fakultasTeknikLama = Fakultas::where('kode', 'FT')->first();
+
+        if ($fakultasTeknikLama !== null && ! Fakultas::where('kode', 'FST')->exists()) {
+            $fakultasTeknikLama->update([
+                'kode' => 'FST',
+                'nama' => 'Fakultas Sains dan Teknologi',
+                'aktif' => true,
+            ]);
+        }
+
+        foreach ($dataFakultas as $kodeFakultas => $data) {
+            $fakultas = Fakultas::updateOrCreate(
+                ['kode' => $kodeFakultas],
+                ['nama' => $data['nama'], 'aktif' => true],
+            );
+
+            foreach ($data['program_studi'] as $kodeProdi => $namaProdi) {
+                ProgramStudi::updateOrCreate(
+                    ['kode' => $kodeProdi],
+                    [
+                        'fakultas_id' => $fakultas->id,
+                        'nama' => $namaProdi,
+                        'aktif' => true,
+                    ],
+                );
+            }
+        }
+
+        $fakultasTeknikLama = Fakultas::where('kode', 'FT')->first();
+
+        if ($fakultasTeknikLama !== null && ! $fakultasTeknikLama->programStudi()->exists()) {
+            $fakultasTeknikLama->update(['aktif' => false]);
+        }
     }
 }

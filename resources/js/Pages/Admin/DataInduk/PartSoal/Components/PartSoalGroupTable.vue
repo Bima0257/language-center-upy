@@ -46,7 +46,7 @@ const hasLockedPart = computed(() =>
         </div>
 
         <div v-if="group.partSoal.length === 0" class="px-5 py-10 text-center">
-            <p class="text-text-muted text-body-md">Belum ada partSoal untuk {{ group.label }}.</p>
+            <p class="text-text-muted text-body-md">Belum ada part soal untuk {{ group.label }}.</p>
         </div>
 
         <div v-else class="overflow-x-auto">

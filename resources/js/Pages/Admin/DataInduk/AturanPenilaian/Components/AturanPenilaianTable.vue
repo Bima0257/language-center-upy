@@ -8,6 +8,7 @@ const props = defineProps({
     aturanPenilaian: { type: Array, default: () => [] },
     ubahUrl: { type: Function, required: true },
     locked: { type: Boolean, default: false },
+    canEdit: { type: Boolean, default: false },
 });
 
 const columns = [
@@ -36,19 +37,23 @@ const columns = [
         id: 'actions',
         header: 'Aksi',
         meta: { align: 'center' },
-        cell: info => h(
-            BaseButton,
-            {
-                href: props.locked ? undefined : props.ubahUrl(info.row.original),
-                variant: 'secondary',
-                size: 'sm',
-                class: 'p-2!',
-                disabled: props.locked,
-                title: props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah aturan penilaian',
-                'aria-label': props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah aturan penilaian',
-            },
-            () => h(IconEdit, { size: 18 }),
-        ),
+        cell: info => {
+            if (!props.canEdit) return h('span', { class: 'text-text-muted' }, '-');
+
+            return h(
+                BaseButton,
+                {
+                    href: props.locked ? undefined : props.ubahUrl(info.row.original),
+                    variant: 'secondary',
+                    size: 'sm',
+                    class: 'p-2!',
+                    disabled: props.locked,
+                    title: props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah aturan penilaian',
+                    'aria-label': props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah aturan penilaian',
+                },
+                () => h(IconEdit, { size: 18 }),
+            );
+        },
     },
 ];
 </script>

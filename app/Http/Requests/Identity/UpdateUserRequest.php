@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Identity;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use App\Models\Pengguna;
 use App\Models\Role;
@@ -31,6 +32,12 @@ class UpdateUserRequest extends FormRequest
         /** @var Pengguna|null $pengguna */
         $pengguna = $this->route('pengguna');
         $profil = $pengguna?->profilPeserta;
+        $programStudiSaatIni = $profil?->program_studi_id;
+
+        if ($programStudiSaatIni === null) {
+            $programStudiSaatIni = $pengguna?->programStudis()->value('program_studi_id');
+        }
+
         $roleIds = $this->input('role_ids');
         $adalahPeserta = is_array($roleIds) && $roleIds !== []
             ? $this->memilihRolePeserta($roleIds)
@@ -52,6 +59,11 @@ class UpdateUserRequest extends FormRequest
                 $identitasWajib ? 'required' : 'nullable',
                 Rule::enum(JenisPeserta::class),
             ],
+            'jenis_kelamin' => [
+                Rule::requiredIf($identitasWajib),
+                'nullable',
+                Rule::enum(JenisKelamin::class),
+            ],
             'nomor_identitas' => [
                 $identitasWajib ? 'required' : 'nullable',
                 'string',
@@ -62,7 +74,13 @@ class UpdateUserRequest extends FormRequest
                 Rule::requiredIf($adalahPeserta && $memerlukanAkademik && blank($profil?->program_studi_id)),
                 'nullable',
                 'uuid',
-                Rule::exists('program_studi', 'id')->where('aktif', true),
+                Rule::exists('program_studi', 'id')->where(function ($query) use ($programStudiSaatIni): void {
+                    $query->where('aktif', true);
+
+                    if (filled($programStudiSaatIni)) {
+                        $query->orWhere('id', $programStudiSaatIni);
+                    }
+                }),
             ],
             'tahun_mulai' => [
                 Rule::requiredIf($adalahPeserta && $memerlukanTahun && blank($profil?->tahun_mulai)),

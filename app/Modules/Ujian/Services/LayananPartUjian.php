@@ -2,10 +2,12 @@
 
 namespace App\Modules\Ujian\Services;
 
+use App\Enums\JenisSection;
 use App\Exceptions\PesanPenggunaException;
 use App\Models\PartUjian;
 use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\PartSoalRepositoryInterface;
+use App\Modules\DataInduk\Repositories\Contracts\SectionRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\PartUjianRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\SoalRepositoryInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -18,6 +20,7 @@ class LayananPartUjian
         private PartUjianRepositoryInterface $partRepo,
         private SoalRepositoryInterface $soalRepo,
         private PartSoalRepositoryInterface $partSoalRepo,
+        private SectionRepositoryInterface $sectionRepo,
     ) {}
 
     public function buat(Ujian $ujian, array $data): PartUjian
@@ -43,6 +46,16 @@ class LayananPartUjian
         $this->pastikanUjianTidakAktif($ujian);
         $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
 
+        if (array_key_exists('section_id', $data)) {
+            $section = $this->sectionRepo->find($data['section_id']);
+
+            if ($section === null || ! $section->aktif || $section->program_tes_id !== $ujian->program_tes_id) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'Section harus aktif dan berasal dari program tes yang sama.',
+                ]);
+            }
+        }
+
         return $this->partRepo->update($part, $data);
     }
 
@@ -59,6 +72,10 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
+
+        if (! empty($urutanSoal)) {
+            $this->pastikanBolehMengaturUrutanSoal($part);
+        }
 
         DB::transaction(function () use ($part, $urutanPartSoal, $urutanSoal) {
             if (! empty($urutanPartSoal)) {
@@ -80,6 +97,7 @@ class LayananPartUjian
                 $this->pastikanSoalDalamPart($part, $urutanSoal, 'urutan_soal');
                 $this->pastikanSusunanSoalLengkap($part, $urutanSoal);
                 $this->pastikanSoalTetapDalamPartSoal($part, $urutanSoal);
+                $this->pastikanSoalTetapDalamMateriSoal($part, $urutanSoal);
 
                 foreach ($urutanSoal as $soal) {
                     $this->partRepo->perbaruiUrutanSoal($part->id, $soal['soal_id'], $soal['nomor']);
@@ -92,11 +110,13 @@ class LayananPartUjian
     {
         $this->pastikanMilikUjian($ujian, $part);
         $this->pastikanBelumPunyaJadwalAtauSesi($ujian);
+        $this->pastikanBolehMengaturUrutanSoal($part);
 
         $this->pastikanNomorUnik($urutan, 'urutan');
         $this->pastikanSoalDalamPart($part, $urutan, 'urutan');
         $this->pastikanSusunanSoalLengkap($part, $urutan);
         $this->pastikanSoalTetapDalamPartSoal($part, $urutan);
+        $this->pastikanSoalTetapDalamMateriSoal($part, $urutan);
 
         DB::transaction(function () use ($part, $urutan) {
             foreach ($urutan as $soal) {
@@ -183,6 +203,17 @@ class LayananPartUjian
         }
     }
 
+    private function pastikanBolehMengaturUrutanSoal(PartUjian $part): void
+    {
+        $part->loadMissing('section');
+
+        if ($part->section->system_key !== JenisSection::READING) {
+            throw ValidationException::withMessages([
+                'urutan_soal' => 'Urutan soal hanya dapat diubah pada section Reading.',
+            ]);
+        }
+    }
+
     private function pastikanSoalTetapDalamPartSoal(PartUjian $part, array $items): void
     {
         $barisSoal = $this->partRepo->barisSoalDenganSoal($part->id);
@@ -205,6 +236,87 @@ class LayananPartUjian
                 'urutan_soal' => 'Soal tidak boleh dipindahkan ke part soal lain.',
             ]);
         }
+    }
+
+    private function pastikanSoalTetapDalamMateriSoal(PartUjian $part, array $items): void
+    {
+        $barisSoal = $this->partRepo->barisSoalDenganSoal($part->id);
+        $materiPerSoal = $barisSoal->mapWithKeys(
+            fn ($baris): array => [
+                $baris->soal_id => $baris->soal->materi_soal_id,
+            ],
+        );
+
+        $materiDiminta = collect($items)
+            ->map(fn (array $item): ?string => $this->normalisasiMateriSoalId($materiPerSoal->get($item['soal_id'])))
+            ->values()
+            ->all();
+
+        $this->pastikanMateriSoalTidakTerpecah($materiDiminta);
+
+        $part->loadMissing('section');
+
+        if ($part->section->system_key !== JenisSection::READING) {
+            return;
+        }
+
+        $materiSaatIni = $barisSoal
+            ->map(fn ($baris): ?string => $this->normalisasiMateriSoalId($baris->soal->materi_soal_id))
+            ->values()
+            ->all();
+        $materiSaatIniTerisi = array_values(array_filter(
+            $materiSaatIni,
+            fn (?string $materiId): bool => $materiId !== null,
+        ));
+        $materiDimintaTerisi = array_values(array_filter(
+            $materiDiminta,
+            fn (?string $materiId): bool => $materiId !== null,
+        ));
+
+        if ($materiSaatIniTerisi !== $materiDimintaTerisi) {
+            throw ValidationException::withMessages([
+                'urutan_soal' => 'Pada section Reading, soal hanya dapat diurutkan di dalam materi soal yang sama.',
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, string|null>  $materiPerPosisi
+     */
+    private function pastikanMateriSoalTidakTerpecah(array $materiPerPosisi): void
+    {
+        $materiAktif = null;
+        $materiSelesai = [];
+
+        foreach ($materiPerPosisi as $materiId) {
+            if ($materiId === null) {
+                $materiAktif = null;
+
+                continue;
+            }
+
+            if ($materiId === $materiAktif) {
+                continue;
+            }
+
+            if (isset($materiSelesai[$materiId])) {
+                throw ValidationException::withMessages([
+                    'urutan_soal' => 'Soal dalam satu materi soal harus tetap berurutan dalam satu blok.',
+                ]);
+            }
+
+            $materiSelesai[$materiId] = true;
+            $materiAktif = $materiId;
+        }
+    }
+
+    private function normalisasiMateriSoalId(mixed $materiSoalId): ?string
+    {
+        if ($materiSoalId === null || $materiSoalId === '') {
+            return null;
+        }
+
+        return (string) $materiSoalId;
     }
 
     private function nomoriUlangPart(PartUjian $part): void

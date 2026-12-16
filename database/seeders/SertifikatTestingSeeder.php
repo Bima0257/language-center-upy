@@ -12,7 +12,7 @@ class SertifikatTestingSeeder extends Seeder
 {
     public function run(): void
     {
-        $peserta = Pengguna::where('email', 'demo-peserta@toefl.test')->first();
+        $peserta = Pengguna::where('email', 'demo-peserta@ept.test')->first();
 
         if ($peserta === null) {
             $this->command->warn('SertifikatTestingSeeder: jalankan UjianSeeder terlebih dahulu.');

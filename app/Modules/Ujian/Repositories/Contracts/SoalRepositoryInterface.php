@@ -102,6 +102,11 @@ interface SoalRepositoryInterface
      */
     public function bankDenganSectionDanProgramTes(string $sectionId, ?string $programTesId, ?string $bankId = null): Collection;
 
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function bankIdsPerSection(): array;
+
     public function count(): int;
 
     public function hitungDenganSection(): \Illuminate\Support\Collection;

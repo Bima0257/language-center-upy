@@ -38,6 +38,12 @@ const emit = defineEmits(['close', 'submit']);
         </template>
         <template #default>
             <form id="form-part-soal" @submit.prevent="emit('submit')" class="space-y-5 px-8 pb-8 pt-6">
+                <p v-if="form.errors.part_soal" class="rounded-xl bg-error-red/10 px-4 py-3 text-xs text-error-red">
+                    {{ form.errors.part_soal }}
+                </p>
+                <p v-if="form.errors.bank_soal_konteks_id" class="rounded-xl bg-error-red/10 px-4 py-3 text-xs text-error-red">
+                    {{ form.errors.bank_soal_konteks_id }}
+                </p>
                 <BaseFormGrid>
                     <div>
                         <DropDown
@@ -49,6 +55,7 @@ const emit = defineEmits(['close', 'submit']);
                             option-value="id"
                             :disabled="lockBankSoal || (creating && bankFilter !== '')"
                         />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Hanya bank soal aktif pada program tes yang sama.</p>
                         <p v-if="form.errors.bank_soal_id" class="text-error-red text-xs mt-1">{{ form.errors.bank_soal_id }}</p>
                     </div>
                     <div>
@@ -62,24 +69,31 @@ const emit = defineEmits(['close', 'submit']);
                             :disabled="lockSection"
                             empty-message="Belum ada data section."
                         />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Section mengikuti tab yang dipilih.</p>
                         <p v-if="form.errors.section_id" class="text-error-red text-xs mt-1">{{ form.errors.section_id }}</p>
                     </div>
                 </BaseFormGrid>
                 <div>
                     <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Part Soal *</label>
-                    <input type="text" v-model="form.nama" required placeholder="Part 1"
+                    <input type="text" v-model="form.nama" required maxlength="100" placeholder="Part 1"
                            class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                    <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik di bank serta section ini.</p>
                     <p v-if="form.errors.nama" class="text-error-red text-xs mt-1">{{ form.errors.nama }}</p>
                     <p v-if="creating" class="text-label-md text-text-muted mt-1">
-                        Urutan otomatis ditambahkan di akhir daftar partSoal — ubah urutan lewat drag &amp; drop di tabel.
+                        Urutan otomatis ditambahkan di akhir daftar part soal — ubah urutan lewat drag &amp; drop di tabel.
                     </p>
                 </div>
                 <div>
-                    <label class="text-label-md font-medium text-text-heading block mb-1.5">Petunjuk</label>
-                    <RichTextEditor v-model="form.petunjuk" placeholder="Teks arahan untuk partSoal ini..." :min-height="'120px'" />
+                    <label class="text-label-md font-medium text-text-heading block mb-1.5">Petunjuk Pengerjaan</label>
+                    <RichTextEditor v-model="form.petunjuk" placeholder="Teks arahan untuk part soal ini..." :min-height="'120px'" />
+                    <p class="mt-1.5 text-xs leading-snug text-text-muted">Opsional. Ditampilkan sebelum peserta mengerjakan part soal.</p>
                     <p v-if="form.errors.petunjuk" class="text-error-red text-xs mt-1">{{ form.errors.petunjuk }}</p>
                 </div>
                 <BaseToggle v-model="form.aktif" label="Part soal aktif" />
+                <p class="mt-1 text-xs leading-snug text-text-muted">
+                    Part yang dipakai ujian aktif tidak dapat diubah. Perubahan part disinkronkan ke ujian nonaktif tanpa menimpa urutan khusus ujian.
+                </p>
+                <p v-if="form.errors.aktif" class="text-error-red text-xs mt-1">{{ form.errors.aktif }}</p>
             </form>
         </template>
         <template #footer>

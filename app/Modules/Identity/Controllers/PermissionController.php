@@ -32,14 +32,17 @@ class PermissionController extends Controller
     public function showModule(IndexPermissionCategoryRequest $request): Response
     {
         $request->validate(['module' => ['required', 'string', 'max:100']]);
-        $module = $this->identity->getPermissionModule((string) $request->query('module'));
+        $moduleName = (string) $request->query('module');
+        $module = $this->identity->getPermissionModule($moduleName);
 
         abort_if($module === null, 404);
 
+        $filter = [...$request->validated(), 'f_module' => $moduleName];
+
         return Inertia::render('Admin/Identity/Permission/Module', [
             'module' => $module,
-            'permissionCategories' => $this->identity->listPermissionCategoriesPaginated($request->validated()),
-            'filters' => $request->validated(),
+            'permissionCategories' => $this->identity->listPermissionCategoriesPaginated($filter),
+            'filters' => $filter,
             'uncategorizedPermissions' => $this->identity->listUncategorizedPermissions(),
         ]);
     }
@@ -96,7 +99,10 @@ class PermissionController extends Controller
         activity()
             ->performedOn($permissionCategory)
             ->event('updated')
-            ->withProperties(['changed_fields' => array_keys($request->validated())])
+            ->withProperties([
+                'changed_fields' => array_values(array_diff(array_keys($request->validated()), ['_query', 'permission_ids'])),
+                'permission_ids_count' => count($request->validated()['permission_ids'] ?? []),
+            ])
             ->log('Kategori permission diperbarui');
 
         return back()->with('success', 'Kategori permission berhasil diperbarui.');

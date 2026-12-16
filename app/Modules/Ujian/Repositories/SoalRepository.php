@@ -241,6 +241,21 @@ class SoalRepository implements SoalRepositoryInterface
         return BankSoal::whereIn('id', $bankIds)->orderBy('nama')->get();
     }
 
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function bankIdsPerSection(): array
+    {
+        return Soal::query()
+            ->select(['section_id', 'bank_soal_id'])
+            ->whereNotNull('section_id')
+            ->distinct()
+            ->get()
+            ->groupBy('section_id')
+            ->map(fn ($baris): array => $baris->pluck('bank_soal_id')->unique()->values()->all())
+            ->all();
+    }
+
     public function count(): int
     {
         return Soal::count();

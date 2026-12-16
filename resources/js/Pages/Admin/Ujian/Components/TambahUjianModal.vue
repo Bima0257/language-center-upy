@@ -8,6 +8,7 @@ defineProps({
     form: { type: Object, required: true },
     programTes: { type: Array, default: () => [] },
     bankSoalTersaring: { type: Array, default: () => [] },
+    bankDenganSection: { type: Array, default: () => [] },
     programStudi: { type: Array, default: () => [] },
 });
 
@@ -26,7 +27,7 @@ const emit = defineEmits(['close', 'submit']);
                 <div class="px-8 py-4">
                     <div class="flex items-center justify-between">
                         <h2 id="ujian-modal-title" class="text-headline-md font-bold text-text-heading">
-                            {{ creating ? 'Tambah Ujian' : 'Ubah Ujian' }}
+                            {{ creating ? (form.pelaksanaan === 'offline' ? 'Tambah Ujian Offline' : 'Tambah Ujian') : 'Ubah Ujian' }}
                         </h2>
                         <BaseIconButton
                             :size="36"
@@ -41,15 +42,18 @@ const emit = defineEmits(['close', 'submit']);
         </template>
 
         <template #default>
-            <div class="px-8 pb-8 pt-6">
+            <div class="px-8 pb-6 pt-5">
                 <FormUjian
                     form-id="form-ujian-modal"
                     :form="form"
                     :program-tes="programTes"
                     :bank-soal-tersaring="bankSoalTersaring"
+                    :bank-dengan-section="bankDenganSection"
                     :program-studi="programStudi"
                     :creating="creating"
                     :show-actions="false"
+                    :tampilkan-pelaksanaan="false"
+                    :tampilkan-program-tes="!creating"
                     @submit="emit('submit')"
                 />
             </div>

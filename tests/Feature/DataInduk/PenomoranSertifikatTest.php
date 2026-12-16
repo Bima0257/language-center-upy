@@ -30,54 +30,50 @@ class PenomoranSertifikatTest extends TestCase
         return ProgramTes::where('nama', 'EPT')->firstOrFail();
     }
 
-    public function test_format_bawaan_menghasilkan_nomor_empat_digit(): void
+    public function test_nomor_sertifikat_memakai_format_tetap(): void
     {
-        Pengaturan::where('kunci', 'certificate_number_format')->delete();
-
         $nomor = $this->layanan()->buat(
             $this->programTesEpt(),
             Carbon::create(2026, 11, 30),
         );
 
-        $this->assertSame('0001/EPT-S1/PB.UPY/XI/2026', $nomor);
+        $this->assertSame('0001/EPT/PB.UPY/XI/2026', $nomor);
     }
 
-    public function test_nomor_berlanjut_saat_format_diubah(): void
+    public function test_nomor_berlanjut_untuk_penerbitan_berikutnya(): void
     {
         $programTes = $this->programTesEpt();
         $tanggal = Carbon::create(2026, 5, 10);
 
-        Pengaturan::atur('certificate_number_format', '{nomor}/A/{tahun}');
-        $nomorPertama = $this->layanan()->buat($programTes, $tanggal);
-
-        Pengaturan::atur('certificate_number_format', '{nomor}/B/{tahun}');
-        $nomorKedua = $this->layanan()->buat($programTes, $tanggal->copy());
-
-        $this->assertSame('0001/A/2026', $nomorPertama);
-        $this->assertSame('0002/B/2026', $nomorKedua);
+        $this->assertSame(
+            '0001/EPT/PB.UPY/V/2026',
+            $this->layanan()->buat($programTes, $tanggal),
+        );
+        $this->assertSame(
+            '0002/EPT/PB.UPY/V/2026',
+            $this->layanan()->buat($programTes, $tanggal->copy()),
+        );
     }
 
     public function test_nomor_reset_pada_tahun_berikutnya(): void
     {
         $programTes = $this->programTesEpt();
 
-        Pengaturan::atur('certificate_number_format', '{nomor}/{tahun}');
-
         $this->assertSame(
-            '0001/2026',
+            '0001/EPT/PB.UPY/XII/2026',
             $this->layanan()->buat($programTes, Carbon::create(2026, 12, 31)),
         );
         $this->assertSame(
-            '0002/2026',
+            '0002/EPT/PB.UPY/XII/2026',
             $this->layanan()->buat($programTes, Carbon::create(2026, 12, 31)),
         );
         $this->assertSame(
-            '0001/2027',
+            '0001/EPT/PB.UPY/I/2027',
             $this->layanan()->buat($programTes, Carbon::create(2027, 1, 1)),
         );
     }
 
-    public function test_nama_program_panjang_tetap_menghasilkan_nomor_maksimal_lima_puluh_karakter(): void
+    public function test_nama_program_panjang_memakai_kode_dan_tetap_di_bawah_lima_puluh_karakter(): void
     {
         $programTes = ProgramTes::create([
             'kode' => 'LNG',
@@ -86,31 +82,21 @@ class PenomoranSertifikatTest extends TestCase
             'aktif' => true,
         ]);
 
-        Pengaturan::atur(
-            'certificate_number_format',
-            '{nomor}/{program}-S1/PB.UPY/{bulan_romawi}/{tahun}',
-        );
-
         $nomor = $this->layanan()->buat($programTes, Carbon::create(2026, 3, 15));
 
         $this->assertLessThanOrEqual(50, strlen($nomor));
         $this->assertStringContainsString('LNG', $nomor);
     }
 
-    public function test_placeholder_program_kode_dan_bulan_dirender(): void
+    public function test_pengaturan_format_lama_tidak_lagi_memengaruhi_nomor(): void
     {
-        $programTes = $this->programTesEpt();
+        Pengaturan::atur('certificate_number_format', '{nomor}/UJI/{tahun}');
 
-        Pengaturan::atur(
-            'certificate_number_format',
-            '{nomor}-{kode_program}-{program}-{bulan}-{bulan_romawi}-{tahun}',
+        $nomor = $this->layanan()->buat(
+            $this->programTesEpt(),
+            Carbon::create(2026, 11, 30),
         );
 
-        $nomor = $this->layanan()->buat($programTes, Carbon::create(2026, 3, 15));
-
-        $this->assertSame(
-            '0001-'.$programTes->kode.'-EPT-03-III-2026',
-            $nomor,
-        );
+        $this->assertSame('0001/EPT/PB.UPY/XI/2026', $nomor);
     }
 }

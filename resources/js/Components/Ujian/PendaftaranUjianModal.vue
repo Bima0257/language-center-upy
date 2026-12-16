@@ -1,6 +1,7 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { formatTanggalWib } from '@/utils/tanggal';
 import { IconAlertCircle } from '@tabler/icons-vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseFormGrid from '@/Components/Base/BaseFormGrid.vue';
@@ -34,9 +35,7 @@ const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenisP
 const memerlukanTahun = computed(() => jenisPeserta.value === 'mahasiswa');
 
 function formatDate(date) {
-    return date
-        ? new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-        : '-';
+    return formatTanggalWib(date);
 }
 
 function formatTime(time) {
@@ -62,7 +61,10 @@ function submitRegistration() {
     registrationForm.post(route('ujian.pendaftaran.ajukan', props.slotUjian.id), {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => emit('saved'),
+        onSuccess: (page) => {
+            if (page?.props?.flash?.error) return;
+            emit('saved');
+        },
     });
 }
 </script>
@@ -77,38 +79,44 @@ function submitRegistration() {
     >
         <template #header>
             <BaseModalHeader>
-                <div class="px-6 py-4 sm:px-8">
+                <div class="px-4 py-4 sm:px-8">
                     <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <p class="text-label-md font-semibold uppercase tracking-wide text-secondary">Pendaftaran Official</p>
-                            <h2 id="registration-modal-title" class="mt-1 text-headline-md font-bold text-text-heading">
+                        <div class="min-w-0">
+                            <p class="break-words text-label-md font-semibold uppercase tracking-wide text-secondary">Pendaftaran Official</p>
+                            <h2 id="registration-modal-title" class="mt-1 break-words text-title-lg font-bold text-text-heading sm:text-headline-md">
                                 {{ props.slotUjian?.tanggal ? formatDate(props.slotUjian.tanggal) : 'Daftar Ujian' }}
                             </h2>
                             <p id="registration-modal-description" class="mt-1 text-body-md text-text-muted">
                                 {{ formatTime(props.slotUjian?.waktu_mulai) }}–{{ formatTime(props.slotUjian?.waktu_selesai) }} WIB
                             </p>
                         </div>
-                        <button type="button" class="text-text-muted hover:text-text-heading font-semibold" aria-label="Tutup" @click="emit('close')">&times;</button>
+                        <button
+                            type="button"
+                            class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-2xl font-semibold leading-none text-text-muted transition-colors hover:bg-surface-container-low hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
+                            aria-label="Tutup"
+                            @click="emit('close')"
+                        >&times;</button>
                     </div>
                 </div>
             </BaseModalHeader>
         </template>
 
         <template #default>
-            <form id="form-pendaftaran-ujian" class="space-y-5 px-6 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-8" @submit.prevent="submitRegistration">
+            <form id="form-pendaftaran-ujian" class="space-y-4 px-4 pb-5 pt-5 sm:space-y-5 sm:px-8 sm:pb-8 sm:pt-8" @submit.prevent="submitRegistration">
                 <div
                     v-if="!props.profilLengkap"
                     class="flex flex-col gap-3 rounded-2xl border border-error-red/30 bg-error-container px-4 py-3.5 text-on-error-container sm:flex-row sm:items-center sm:justify-between"
                 >
                     <div class="flex items-start gap-2">
                         <IconAlertCircle :size="20" class="mt-0.5 shrink-0" />
-                        <p class="text-body-md">
+                        <p class="break-words text-body-md">
                             Lengkapi data identitas Anda terlebih dahulu sebelum mendaftar ujian.
                         </p>
                     </div>
                     <BaseButton
                         variant="secondary"
                         size="sm"
+                        class="min-h-11 w-full shrink-0 sm:min-h-0 sm:w-auto"
                         :href="route('onboarding.verify-identity')"
                     >
                         Lengkapi Identitas
@@ -161,14 +169,21 @@ function submitRegistration() {
 
         <template #footer>
             <BaseModalFooter>
-                <div class="flex flex-wrap items-center justify-end gap-2 px-6 pb-3 sm:px-8">
-                    <BaseButton variant="secondary" size="sm" type="button" @click="emit('close')">
+                <div class="flex flex-col gap-2 px-4 pb-4 pt-3 sm:flex-row sm:items-center sm:justify-end sm:px-8 sm:pb-3">
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        class="min-h-11 w-full sm:min-h-0 sm:w-auto"
+                        @click="emit('close')"
+                    >
                         Batal
                     </BaseButton>
                     <BaseButton
                         type="submit"
                         form="form-pendaftaran-ujian"
                         size="sm"
+                        class="min-h-11 w-full sm:min-h-0 sm:w-auto"
                         :disabled="!props.profilLengkap || !registrationForm.bukti_pembayaran || registrationForm.processing"
                     >
                         {{ registrationForm.processing ? 'Mengirim...' : 'Kirim Pendaftaran' }}

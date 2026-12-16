@@ -7,16 +7,15 @@ use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
 use App\Models\SesiUjian;
 use App\Models\SlotUjian;
-use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\Identity\Contracts\IdentityContract;
+use App\Modules\Identity\Repositories\Contracts\AktivitasRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use App\Modules\Penjadwalan\Repositories\Contracts\PenjadwalanRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
-use Spatie\Activitylog\Models\Activity;
 
 class LayananDasbor
 {
@@ -29,18 +28,18 @@ class LayananDasbor
         private PenggunaRepositoryInterface $penggunaRepo,
         private IdentityContract $identity,
         private LayananPendaftaranUjian $layananPendaftaranUjian,
+        private AktivitasRepositoryInterface $aktivitasRepo,
     ) {}
 
     public function dataUntuk(Pengguna $pengguna): array
     {
         $data = [];
+        $portal = $this->identity->portalPengguna($pengguna);
 
-        if ($pengguna->hasRole('peserta')) {
+        if ($portal === 'peserta') {
             $programStudiId = $pengguna->loadMissing('profilPeserta')->profilPeserta?->program_studi_id;
-            $tryoutTersedia = $this->ujianRepo->semuaTryoutTersedia($programStudiId);
 
-            $data['sesiTerbaru'] = $this->sesiRepo->terbaruUntukPengguna($pengguna->id);
-            $data['jumlahUjianTersedia'] = $tryoutTersedia->count();
+            $data['jumlahUjianTersedia'] = $this->ujianRepo->hitungTryoutTersedia($programStudiId);
             $data['statistik'] = [
                 ...$this->sesiRepo->ringkasanHasilUntukPengguna($pengguna->id),
                 'jumlahSertifikat' => $this->sertifikatRepo->hitungUntukPengguna($pengguna->id),
@@ -58,82 +57,87 @@ class LayananDasbor
                 ])
                 ->values()
                 ->all();
-            $data['ujianDemo'] = $tryoutTersedia
-                ->filter(fn (Ujian $ujian): bool => (int) ($ujian->total_soal ?? 0) > 0)
-                ->map(fn (Ujian $ujian): array => [
-                    'id' => $ujian->id,
-                    'judul' => $ujian->judul,
-                    'program_tes' => ['nama' => $ujian->programTes->nama],
-                    'total_soal' => (int) $ujian->total_soal,
-                ])
-                ->values()
-                ->all();
             $data['jadwalUjianResmi'] = $this->ringkasanJadwalUjianResmi($pengguna);
         }
 
-        if ($pengguna->hasAnyRole(['admin', 'superadmin'])) {
-            $data['jumlahSesiAktif'] = $this->sesiRepo->hitungAktif();
-            $data['jumlahSesiDitandai'] = $this->sesiRepo->hitungDitandaiMenungguTinjauan();
-            $data['jumlahPendaftaranPending'] = $this->pendaftaranRepo->hitungPending();
-            $data['jumlahSertifikatBulanIni'] = $this->sertifikatRepo->hitungDiterbitkanBulanIni();
-            $data['ringkasanKelulusan'] = $this->sesiRepo->ringkasanKelulusanResmi();
-            $data['trenKelulusan'] = $this->formatTrenKelulusan(
-                $this->sesiRepo->hitungKelulusanPerPeriode(),
-            );
+        if ($portal === 'admin') {
+            $permissions = $this->identity->effectivePermissionNames($pengguna);
+            $can = fn (string $permission): bool => in_array($permission, $permissions, true);
+            $superadmin = $pengguna->hasRole('superadmin');
 
-            if ($pengguna->hasRole('superadmin')) {
+            if ($can('pengawas.dasbor')) {
+                $data['jumlahSesiAktif'] = $this->sesiRepo->hitungAktif();
+            }
+
+            if ($can('pengawas.ditandai')) {
+                $data['jumlahSesiDitandai'] = $this->sesiRepo->hitungDitandaiMenungguTinjauan();
+                $data['sesiDitandaiTerbaru'] = $this->sesiRepo->sesiDitandaiTerbaru(5)
+                    ->map(fn (SesiUjian $sesi): array => [
+                        'id' => $sesi->id,
+                        'pengguna' => (string) (data_get($sesi, 'pengguna.name') ?? '-'),
+                        'ujian' => (string) (data_get($sesi, 'ujian.judul')
+                            ?? data_get($sesi, 'slotUjian.periodeUjian.ujian.judul')
+                            ?? '-'),
+                        'jumlah_pelanggaran' => (int) $sesi->jumlah_pelanggaran,
+                        'created_at' => $sesi->created_at?->toIso8601String(),
+                    ])
+                    ->values()
+                    ->all();
+            }
+
+            if ($can('admin.pendaftaran-ujian.approval')) {
+                $data['jumlahPendaftaranPending'] = $this->pendaftaranRepo->hitungPending();
+            }
+
+            if ($can('admin.sertifikat.daftar')) {
+                $data['jumlahSertifikatBulanIni'] = $this->sertifikatRepo->hitungDiterbitkanBulanIni();
+            }
+
+            if ($can('admin.laporan.hasil')) {
+                $data['ringkasanKelulusan'] = $this->sesiRepo->ringkasanKelulusanResmi();
+                $data['trenKelulusan'] = $this->formatTrenKelulusan(
+                    $this->sesiRepo->hitungKelulusanPerPeriode(),
+                );
+            }
+
+            if ($superadmin) {
                 $data['statistikSistem'] = [
                     'totalPengguna' => $this->penggunaRepo->count(),
                     'penggunaAktif' => $this->penggunaRepo->countAktif(),
-                    'totalRole' => array_sum($this->identity->countRolesByTab([])),
-                    'aktivitasMingguIni' => Activity::query()
-                        ->where('created_at', '>=', now()->subWeek())
-                        ->count(),
+                    'totalRole' => $this->identity->jumlahRole(),
+                    'aktivitasMingguIni' => $this->aktivitasRepo->hitungAktivitasSejak(now()->subWeek()),
                 ];
             }
 
-            $data['jadwalMendatang'] = $this->penjadwalanRepo->slotMendatang(5)
-                ->map(fn (SlotUjian $slot): array => [
-                    'id' => $slot->id,
-                    'periode_ujian_id' => $slot->periode_ujian_id,
-                    'tanggal' => $slot->tanggal->toDateString(),
-                    'waktu_mulai' => $slot->waktu_mulai,
-                    'waktu_selesai' => $slot->waktu_selesai,
-                    'ujian' => (string) (data_get($slot, 'periodeUjian.ujian.judul') ?? '-'),
-                    'program_tes' => (string) (data_get($slot, 'periodeUjian.ujian.programTes.nama') ?? '-'),
-                    'kapasitas' => (int) $slot->kapasitas_peserta,
-                    'pendaftar' => (int) ($slot->getAttribute('pendaftaran_disetujui_count') ?? 0),
-                ])
-                ->values()
-                ->all();
+            if ($can('admin.periode-ujian.daftar') && $can('admin.periode-ujian.detail')) {
+                $data['jadwalMendatang'] = $this->penjadwalanRepo->slotMendatang(5)
+                    ->map(fn (SlotUjian $slot): array => [
+                        'id' => $slot->id,
+                        'periode_ujian_id' => $slot->periode_ujian_id,
+                        'tanggal' => $slot->tanggal->toDateString(),
+                        'waktu_mulai' => $slot->waktu_mulai,
+                        'waktu_selesai' => $slot->waktu_selesai,
+                        'ujian' => (string) (data_get($slot, 'periodeUjian.ujian.judul') ?? '-'),
+                        'program_tes' => (string) (data_get($slot, 'periodeUjian.ujian.programTes.nama') ?? '-'),
+                        'kapasitas' => (int) $slot->kapasitas_peserta,
+                        'pendaftar' => (int) ($slot->getAttribute('pendaftaran_disetujui_count') ?? 0),
+                    ])
+                    ->values()
+                    ->all();
+            }
 
-            $data['sesiDitandaiTerbaru'] = $this->sesiRepo->sesiDitandaiTerbaru(5)
-                ->map(fn (SesiUjian $sesi): array => [
-                    'id' => $sesi->id,
-                    'pengguna' => (string) (data_get($sesi, 'pengguna.name') ?? '-'),
-                    'ujian' => (string) (data_get($sesi, 'ujian.judul')
-                        ?? data_get($sesi, 'slotUjian.periodeUjian.ujian.judul')
-                        ?? '-'),
-                    'jumlah_pelanggaran' => (int) $sesi->jumlah_pelanggaran,
-                    'created_at' => $sesi->created_at?->toIso8601String(),
-                ])
-                ->values()
-                ->all();
-
-            $data['aktivitasTerbaru'] = Activity::query()
-                ->with('causer')
-                ->latest('created_at')
-                ->limit(6)
-                ->get()
-                ->map(fn (Activity $log): array => [
-                    'id' => $log->id,
-                    'causer' => (string) (data_get($log->causer, 'name') ?? 'System'),
-                    'event' => $log->event,
-                    'description' => $log->description,
-                    'created_at' => $log->created_at?->toIso8601String(),
-                ])
-                ->values()
-                ->all();
+            if ($can('admin.catatan-aktivitas.daftar')) {
+                $data['aktivitasTerbaru'] = $this->aktivitasRepo->aktivitasTerbaru(6, $superadmin)
+                    ->map(fn ($log): array => [
+                        'id' => $log->id,
+                        'causer' => (string) (data_get($log->causer, 'name') ?? 'System'),
+                        'event' => $log->event,
+                        'description' => $log->description,
+                        'created_at' => $log->created_at?->toIso8601String(),
+                    ])
+                    ->values()
+                    ->all();
+            }
         }
 
         return $data;
@@ -162,6 +166,10 @@ class LayananDasbor
                 'pendaftaran_terbuka' => (bool) ($slot->getAttribute('pendaftaran_terbuka') ?? false),
                 'pendaftaran_status' => $slot->getAttribute('pendaftaran_status'),
                 'sesi_aktif_id' => $slot->getAttribute('sesi_aktif_id'),
+                'sesi_terakhir_id' => $slot->getAttribute('sesi_terakhir_id'),
+                'sesi_terakhir_status' => $slot->getAttribute('sesi_terakhir_status'),
+                'sesi_periode_id' => $slot->getAttribute('sesi_periode_id'),
+                'sesi_periode_status' => $slot->getAttribute('sesi_periode_status'),
             ]))
             ->values()
             ->all();
@@ -181,9 +189,15 @@ class LayananDasbor
             $total = (int) $data['total'];
             $jumlahLulus = (int) $data['lulus'];
 
-            $labels[] = filled($data['judul'])
+            $label = filled($data['judul'])
                 ? (string) $data['judul']
                 : (string) ($data['tanggal_mulai'] ?? '-');
+
+            if (in_array($label, $labels, true)) {
+                $label .= ' · '.($data['tanggal_mulai'] ?? count($labels) + 1);
+            }
+
+            $labels[] = $label;
             $lulus[] = $jumlahLulus;
             $persentase[] = $total > 0 ? (int) round(($jumlahLulus / $total) * 100) : null;
         }

@@ -12,6 +12,9 @@ class PerbaruiUjianRequest extends FormRequest
     {
         $ujian = $this->route('ujian');
         $currentProgramTesId = $ujian instanceof Ujian ? $ujian->program_tes_id : null;
+        $programStudiSaatIni = $ujian instanceof Ujian
+            ? $ujian->programStudi()->pluck('program_studi.id')->all()
+            : [];
 
         return [
             'program_tes_id' => [
@@ -28,6 +31,14 @@ class PerbaruiUjianRequest extends FormRequest
             'judul' => ['required', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string'],
             'mode' => ['required', 'in:tryout,official'],
+            'pelaksanaan' => [
+                'nullable',
+                'in:online,offline',
+                Rule::when(
+                    $this->input('mode') === 'tryout' && $this->filled('pelaksanaan'),
+                    ['in:online'],
+                ),
+            ],
             'durasi_menit' => ['required', 'integer', 'min:1', 'max:480'],
             'lingkup' => ['required', 'in:umum,prodi'],
             'program_studi_ids' => [
@@ -36,7 +47,16 @@ class PerbaruiUjianRequest extends FormRequest
                 Rule::requiredIf(fn (): bool => $this->input('lingkup') === 'prodi'),
                 'min:1',
             ],
-            'program_studi_ids.*' => ['uuid', 'exists:program_studi,id'],
+            'program_studi_ids.*' => [
+                'uuid',
+                Rule::exists('program_studi', 'id')->where(function ($query) use ($programStudiSaatIni): void {
+                    $query->where('aktif', true);
+
+                    if ($programStudiSaatIni !== []) {
+                        $query->orWhereIn('id', $programStudiSaatIni);
+                    }
+                }),
+            ],
             'aktif' => ['boolean'],
         ];
     }

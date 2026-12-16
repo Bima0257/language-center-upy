@@ -31,7 +31,7 @@ class CmsActivityLogTest extends TestCase
 
     private function masukSebagaiAdmin(): Pengguna
     {
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $admin->email,
@@ -133,6 +133,7 @@ class CmsActivityLogTest extends TestCase
 
         $this->put(route('admin.cms.tentang.perbarui'), [
             'judul' => 'Tentang Baru',
+            'nama' => 'Universitas PGRI Yogyakarta',
             'deskripsi' => 'Deskripsi baru yang tidak boleh masuk log.',
             'aktif' => true,
         ])->assertRedirect();

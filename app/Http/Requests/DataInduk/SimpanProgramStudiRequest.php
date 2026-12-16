@@ -3,6 +3,7 @@
 namespace App\Http\Requests\DataInduk;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class SimpanProgramStudiRequest extends FormRequest
@@ -10,6 +11,13 @@ class SimpanProgramStudiRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('kode')) {
+            $this->merge(['kode' => Str::upper(trim((string) $this->input('kode')))]);
+        }
     }
 
     /**

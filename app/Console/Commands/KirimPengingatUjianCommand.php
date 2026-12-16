@@ -17,7 +17,7 @@ class KirimPengingatUjianCommand extends Command
         $tanggal = (string) ($this->option('tanggal') ?: now()->addDay()->toDateString());
         $jumlah = $kirimPengingat->execute($tanggal);
 
-        $this->info("Pengingat ujian diproses untuk {$jumlah} pendaftaran pada {$tanggal}.");
+        $this->info("{$jumlah} notifikasi pengingat ujian baru dikirim untuk {$tanggal}.");
 
         return self::SUCCESS;
     }

@@ -1,8 +1,9 @@
 <script setup>
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { computed, ref, watch } from 'vue';
 import { IconEdit, IconEye } from '@tabler/icons-vue';
+import { useToast } from '@/Composables/useToast';
 import QuestionArrangement from './Components/QuestionArrangement.vue';
 
 const props = defineProps({
@@ -11,14 +12,26 @@ const props = defineProps({
     partSoal: { type: Array, default: () => [] },
     partSoalPerPart: { type: Object, default: () => ({}) },
     soalPerPart: { type: Object, default: () => ({}) },
+    susunanTerkunci: { type: Boolean, default: false },
 });
 
+const page = usePage();
+const toast = useToast();
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => userPermissions.value.includes(nama);
+const canPreview = computed(() => punyaIzin('admin.ujian.pratinjau'));
+const canArrange = computed(() => punyaIzin('admin.ujian.part.susunan'));
+const canViewDaftar = computed(() => punyaIzin('admin.ujian.daftar'));
+const terkunciSusunan = computed(() => props.susunanTerkunci || !canArrange.value);
+
 const activeSectionId = ref(String(props.ujian.part_ujian?.[0]?.id || ''));
-const activePartId = ref('all');
+const activePartId = ref('');
 const localOrders = ref({});
-const itemsBySection = ref({});
+const blocksBySection = ref({});
 const dirtySections = ref({});
 const arrangementEditing = ref(false);
+
+const isOffline = computed(() => props.ujian.pelaksanaan === 'offline');
 
 const lingkupLabel = computed(() => {
     if (props.ujian.lingkup === 'umum') return 'Semua Prodi';
@@ -47,6 +60,29 @@ const activeSection = computed(() => (props.ujian.part_ujian || []).find(
     (partUjian) => String(partUjian.id) === activeSectionId.value,
 ));
 
+const isReadingSection = computed(() => activeSection.value?.section?.system_key === 'reading');
+const urutanTerkunci = computed(() => terkunciSusunan.value || !isReadingSection.value);
+
+const pesanUrutanTerkunci = computed(() => {
+    if (props.susunanTerkunci) {
+        return 'Ujian sudah memiliki jadwal atau sesi — susunan soal dikunci.';
+    }
+
+    if (!canArrange.value) {
+        return 'Anda tidak memiliki izin mengubah susunan soal.';
+    }
+
+    return 'Urutan soal hanya dapat diubah pada section Reading.';
+});
+
+const aturanUrutanTeks = computed(() => {
+    if (isReadingSection.value) {
+        return 'Pada Reading, urutan soal hanya dapat diubah di dalam materi soal yang sama; soal standalone dapat diurutkan bebas.';
+    }
+
+    return 'Urutan soal pada section ini tidak dapat diubah. Hanya section Reading yang dapat diatur urutannya.';
+});
+
 function questionRowsFor(partUjianId) {
     return props.soalPerPart[partUjianId] || [];
 }
@@ -69,7 +105,7 @@ function partNameFor(partId) {
 }
 
 function firstPartIdFor(partUjianId) {
-    return partIdsFor(partUjianId)[0] || 'all';
+    return partIdsFor(partUjianId)[0] || '';
 }
 
 const partTabs = computed(() => {
@@ -78,16 +114,10 @@ const partTabs = computed(() => {
     const partUjianId = activeSection.value.id;
     const questionRows = questionRowsFor(partUjianId);
 
-    return [
-        {
-            value: 'all',
-            label: `Semua (${questionRows.length})`,
-        },
-        ...partIdsFor(partUjianId).map((partId) => ({
-            value: partId,
-            label: `${partNameFor(partId)} (${questionRows.filter((row) => String(row.soal?.part_soal_id || 'none') === partId).length})`,
-        })),
-    ];
+    return partIdsFor(partUjianId).map((partId) => ({
+        value: partId,
+        label: `${partNameFor(partId)} (${questionRows.filter((row) => String(row.soal?.part_soal_id || 'none') === partId).length})`,
+    }));
 });
 
 function savedOrderFor(partUjianId) {
@@ -107,7 +137,7 @@ function initLocalOrders(partUjianId) {
     localOrders.value[partUjianId] = savedOrderFor(partUjianId);
 }
 
-function buildItems(partUjianId) {
+function buildBlocks(partUjianId) {
     const urutan = localOrders.value[partUjianId] || [];
     const byId = {};
 
@@ -115,57 +145,55 @@ function buildItems(partUjianId) {
         byId[row.soal_id] = row;
     }
 
-    const items = [];
-    let currentPartKey = null;
+    const blocks = [];
+    const blockByKey = new Map();
 
     for (const questionId of urutan) {
         const row = byId[questionId];
         if (!row) continue;
 
         const partSoalId = row.soal?.part_soal_id ? String(row.soal.part_soal_id) : 'none';
-        if (partSoalId !== currentPartKey) {
-            currentPartKey = partSoalId;
-            const partSoal = partSoalId === 'none'
-                ? null
-                : props.partSoal.find((part) => String(part.id) === partSoalId);
+        const materiSoalId = row.soal?.materi_soal_id ? String(row.soal.materi_soal_id) : null;
+        const blockKey = `${partSoalId}|${materiSoalId || 'none'}`;
+        let block = blockByKey.get(blockKey);
 
-            items.push({
-                type: 'partSoal',
-                key: partSoalId === 'none' ? 'partSoal-none' : `partSoal-${partSoalId}`,
+        if (!block) {
+            const materiSoal = row.soal?.materi_soal;
+
+            block = {
+                key: `block-${blockKey}`,
                 partSoalId,
-                nama: partSoal?.nama || (partSoalId === 'none' ? 'Tanpa Part Soal' : 'Part Soal'),
-                jumlahSoal: 0,
-            });
+                materiSoalId,
+                title: materiSoalId
+                    ? (materiSoal?.judul || 'Materi Soal')
+                    : 'Soal Standalone',
+                isStandalone: materiSoalId === null,
+                hasAudio: Boolean(materiSoal?.url_audio),
+                questions: [],
+            };
+            blockByKey.set(blockKey, block);
+            blocks.push(block);
         }
 
-        items.push({ type: 'soal', key: `q-${questionId}`, partSoalId, soalId: questionId, row });
+        block.questions.push({
+            key: `q-${questionId}`,
+            soalId: questionId,
+            row,
+        });
     }
 
-    const counts = {};
-    for (const item of items) {
-        if (item.type !== 'soal') continue;
-        const partId = item.row.soal?.part_soal_id ? String(item.row.soal.part_soal_id) : 'none';
-        counts[partId] = (counts[partId] || 0) + 1;
-    }
-
-    for (const item of items) {
-        if (item.type === 'partSoal') {
-            item.jumlahSoal = counts[item.key.replace('partSoal-', '')] || 0;
-        }
-    }
-
-    return items;
+    return blocks;
 }
 
-function initItems(partUjianId) {
-    itemsBySection.value[partUjianId] = buildItems(partUjianId);
+function initBlocks(partUjianId) {
+    blocksBySection.value[partUjianId] = buildBlocks(partUjianId);
 }
 
 function initializeSection(partUjianId) {
     if (!partUjianId) return;
 
     initLocalOrders(partUjianId);
-    initItems(partUjianId);
+    initBlocks(partUjianId);
     dirtySections.value[partUjianId] = false;
 }
 
@@ -183,28 +211,20 @@ function questionPartId(partUjianId, questionId) {
     return String(row?.soal?.part_soal_id || 'none');
 }
 
-const visibleItems = computed(() => {
-    const items = itemsBySection.value[activeSectionId.value] || [];
-
-    if (activePartId.value === 'all') return items;
-
-    return items.filter((item) => item.type === 'soal'
-        && item.partSoalId === activePartId.value);
-});
+const visibleBlocks = computed(() => (blocksBySection.value[activeSectionId.value] || [])
+    .filter((block) => block.partSoalId === activePartId.value));
 
 function onSectionSort(partUjianId, partId, orderedQuestionIds) {
-    if (partId === 'all') {
-        localOrders.value[partUjianId] = orderedQuestionIds;
-    } else {
-        let questionIndex = 0;
-        localOrders.value[partUjianId] = (localOrders.value[partUjianId] || []).map((questionId) => {
-            if (questionPartId(partUjianId, questionId) !== partId) return questionId;
+    if (urutanTerkunci.value) return;
 
-            return orderedQuestionIds[questionIndex++];
-        });
-    }
+    let questionIndex = 0;
+    localOrders.value[partUjianId] = (localOrders.value[partUjianId] || []).map((questionId) => {
+        if (questionPartId(partUjianId, questionId) !== partId) return questionId;
 
-    initItems(partUjianId);
+        return orderedQuestionIds[questionIndex++];
+    });
+
+    initBlocks(partUjianId);
     updateDirty(partUjianId);
 }
 
@@ -213,6 +233,8 @@ function cancelArrangement(partUjian) {
 }
 
 function saveArrangement(partUjian) {
+    if (urutanTerkunci.value) return;
+
     const urutan = localOrders.value[partUjian.id] || [];
     const soalOrders = urutan.map((soalId, index) => ({
         soal_id: soalId,
@@ -226,6 +248,9 @@ function saveArrangement(partUjian) {
         onSuccess: () => {
             initializeSection(partUjian.id);
         },
+        onError: (errors) => {
+            toast.error(errors.urutan_soal || 'Gagal menyimpan urutan soal.');
+        },
     });
 }
 
@@ -236,7 +261,7 @@ watch(activeSectionId, (value) => {
 
 watch(partTabs, (tabs) => {
     if (!tabs.some((tab) => tab.value === activePartId.value)) {
-        activePartId.value = tabs[0]?.value || 'all';
+        activePartId.value = tabs[0]?.value || '';
     }
 }, { immediate: true });
 </script>
@@ -245,10 +270,10 @@ watch(partTabs, (tabs) => {
     <Head :title="ujian.judul" />
     <TataLetakDasbor
         :title="ujian.judul"
-        :back-href="route('admin.ujian.daftar')"
+        :back-href="canViewDaftar ? route('admin.ujian.daftar') : null"
         back-label="Daftar Ujian"
     >
-        <template #header-actions>
+        <template v-if="!isOffline && canPreview" #header-actions>
             <BaseButton
                 :href="route('admin.ujian.pratinjau', ujian.id)"
                 variant="secondary"
@@ -262,27 +287,37 @@ watch(partTabs, (tabs) => {
         <div>
             <BaseCard padding="p-5" class="mb-4">
                 <p class="text-label-md text-text-muted">
-                    {{ ujian.mode === 'tryout' ? 'Try Out' : 'Ujian Resmi' }} · {{ lingkupLabel }}
+                    {{ ujian.mode === 'tryout' ? 'Try Out' : 'Ujian Resmi' }}
+                    <template v-if="isOffline"> · Offline</template>
+                    · {{ lingkupLabel }}
                 </p>
 
                 <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-label-md text-text-muted">
                     <span>Durasi total ujian: <strong class="text-text-heading">{{ ujian.durasi_menit }} menit</strong></span>
-                    <span>Total durasi section: <strong class="text-text-heading">{{ ringkasanWaktu.totalDurasiSectionMenit ?? '-' }} menit</strong></span>
+                    <span v-if="!isOffline">Total durasi section: <strong class="text-text-heading">{{ ringkasanWaktu.totalDurasiSectionMenit ?? '-' }} menit</strong></span>
                 </div>
 
-                <div v-if="pesanWaktu" class="mt-4 rounded-2xl border border-warning/40 bg-warning-container px-4 py-3">
+                <div v-if="!isOffline && pesanWaktu" class="mt-4 rounded-2xl border border-warning/40 bg-warning-container px-4 py-3">
                     <p class="text-label-md font-semibold text-on-warning-container">Konfigurasi waktu belum valid</p>
                     <p class="mt-1 text-body-md text-on-warning-container">{{ pesanWaktu }}</p>
                 </div>
 
-                <div class="mt-5 border-t border-outline-variant/30 pt-4">
+                <div v-if="!isOffline" class="mt-5 border-t border-outline-variant/30 pt-4">
                     <h2 class="text-title-lg font-semibold text-text-heading">Soal Ujian</h2>
                     <p class="mt-1 text-body-md text-text-muted">
-                        Pilih section dan part soal. Soal hanya dapat diurutkan di dalam part aktif.
+                        Pilih section dan part soal. {{ aturanUrutanTeks }}
+                    </p>
+                </div>
+
+                <div v-else class="mt-5 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3">
+                    <p class="text-label-md font-semibold text-text-heading">Ujian Offline</p>
+                    <p class="mt-1 text-body-md text-text-muted">
+                        Ujian ini tidak menggunakan bank soal. Jadwal, kapasitas, dan pendaftaran dikelola melalui menu penjadwalan.
                     </p>
                 </div>
             </BaseCard>
 
+            <template v-if="!isOffline">
             <div class="relative">
                 <div
                     v-if="sectionTabs.length"
@@ -313,7 +348,7 @@ watch(partTabs, (tabs) => {
                             />
                         </div>
                         <div
-                            v-if="visibleItems.length && !ujian.susunan_terkunci"
+                            v-if="isReadingSection && visibleBlocks.length && !terkunciSusunan"
                             class="flex items-center gap-2"
                         >
                             <BaseButton
@@ -339,14 +374,17 @@ watch(partTabs, (tabs) => {
                     <QuestionArrangement
                         :ujian="ujian"
                         :part-ujian="activeSection"
-                        :soal-per-part="soalPerPart"
-                        :items="visibleItems"
+                        :blocks="visibleBlocks"
                         :part-id="activePartId"
-                        :items-by-section="itemsBySection"
+                        :soal-per-part="soalPerPart"
+                        :orders="localOrders"
                         :dirty-sections="dirtySections"
-                        :locked="Boolean(ujian.susunan_terkunci)"
-                        v-model:editing="arrangementEditing"
+                        :editing="arrangementEditing"
+                        :locked="urutanTerkunci"
+                        :locked-message="pesanUrutanTerkunci"
+                        :is-reading="isReadingSection"
                         embedded
+                        @update:editing="arrangementEditing = $event"
                         @sort="onSectionSort"
                         @save-arrangement="saveArrangement"
                         @cancel-arrangement="cancelArrangement"
@@ -357,6 +395,7 @@ watch(partTabs, (tabs) => {
             <div v-else class="py-10 text-center text-body-md text-text-muted">
                 Belum ada part ujian.
             </div>
+            </template>
         </div>
     </TataLetakDasbor>
 </template>

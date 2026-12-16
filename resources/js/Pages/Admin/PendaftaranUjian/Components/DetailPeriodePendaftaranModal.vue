@@ -10,6 +10,7 @@ import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
 const props = defineProps({
     show: { type: Boolean, default: false },
     periode: { type: Object, default: null },
+    canEdit: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close', 'edit']);
@@ -118,7 +119,7 @@ function statusVariant(value) {
             <BaseButton variant="secondary" size="sm" @click="emit('close')">
                 Tutup
             </BaseButton>
-            <BaseButton variant="primary" size="sm" @click="emit('edit')">
+            <BaseButton v-if="props.canEdit" variant="primary" size="sm" @click="emit('edit')">
                 Edit
             </BaseButton>
         </template>

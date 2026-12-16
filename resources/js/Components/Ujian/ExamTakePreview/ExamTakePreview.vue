@@ -1,6 +1,5 @@
 <script setup>
 import TataLetakUjian from "@/Layouts/TataLetakUjian.vue";
-import TimerDisplay from "@/Layouts/Ujian/Components/TimerDisplay.vue";
 import GridSoalModal from "@/Components/Ujian/GridSoalModal.vue";
 import ExamNavigationCard from "@/Components/Ujian/ExamNavigationCard.vue";
 import ExamIntroState from "@/Components/Ujian/ExamTakePreview/ExamIntroState.vue";
@@ -9,17 +8,12 @@ import SectionSummaryState from "@/Components/Ujian/ExamTakePreview/SectionSumma
 import ReadingQuestionPane from "@/Components/Ujian/ExamTakePreview/ReadingQuestionPane.vue";
 import ListeningQuestionPane from "@/Components/Ujian/ExamTakePreview/ListeningQuestionPane.vue";
 import QuestionPreviewPane from "@/Components/Ujian/ExamTakePreview/QuestionPreviewPane.vue";
-import QuestionNavigation from "@/Components/Ujian/ExamTakePreview/QuestionNavigation.vue";
+import QuestionNavigation from "@/Components/Ujian/QuestionNavigation.vue";
+import QuestionStatusBar from "@/Components/Ujian/QuestionStatusBar.vue";
 import DemoSummaryState from "@/Components/Ujian/ExamTakePreview/DemoSummaryState.vue";
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
 import axios from "axios";
-import {
-    IconArrowLeft,
-    IconMaximize,
-    IconMinimize,
-    IconMoon,
-    IconSun,
-} from "@tabler/icons-vue";
+import { useTheme } from "@/Composables/useTheme";
 
 const props = defineProps({
     sesiUjian: { type: Object, required: true },
@@ -93,15 +87,9 @@ const steps = computed(() => {
 const stepIndex = ref(0);
 const subIndex = ref(0);
 const showGridModal = ref(false);
-const previewTheme = ref("light");
 const isFullscreen = ref(false);
 const answers = ref({});
-let previousDarkTheme = false;
-
-function togglePreviewTheme() {
-    previewTheme.value = previewTheme.value === "dark" ? "light" : "dark";
-    document.documentElement.classList.toggle("dark", previewTheme.value === "dark");
-}
+const { isDark, toggleTheme } = useTheme();
 
 function syncFullscreenState() {
     isFullscreen.value = Boolean(document.fullscreenElement);
@@ -134,17 +122,11 @@ function setInitialQuestion() {
 }
 
 onMounted(() => {
-    previousDarkTheme = document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle(
-        "dark",
-        previewTheme.value === "dark",
-    );
     document.addEventListener("fullscreenchange", syncFullscreenState);
     setInitialQuestion();
 });
 
 onUnmounted(() => {
-    document.documentElement.classList.toggle("dark", previousDarkTheme);
     document.removeEventListener("fullscreenchange", syncFullscreenState);
 
     if (document.fullscreenElement) {
@@ -780,11 +762,33 @@ const isStandaloneQuestion = computed(() => !materiSoal.value);
 // Timer mock statis untuk preview
 const minutes = ref(50);
 const seconds = ref(37);
+
+const previewSectionDurationSeconds = computed(() => {
+    const section = Array.isArray(props.overview?.section)
+        ? props.overview.section[0]
+        : null;
+    const durasi = Number(section?.durasi_menit ?? 0);
+
+    return durasi > 0 ? durasi * 60 : minutes.value * 60 + seconds.value;
+});
+
+const previewTotalDurationSeconds = computed(() => {
+    const totalSection = (props.overview?.section || []).reduce(
+        (total, section) => total + Number(section?.durasi_menit || 0),
+        0,
+    );
+    const durasiTotal = totalSection > 0
+        ? totalSection
+        : Number(props.overview?.durasiMenit || 0);
+
+    return durasiTotal > 0
+        ? durasiTotal * 60
+        : minutes.value * 60 + seconds.value;
+});
 </script>
 
 <template>
     <TataLetakUjian
-        :class="{ 'exam-preview-navy-accent': demo }"
         :sesi-ujian="sesiUjian"
         :title="examTitle"
         :remaining-seconds="minutes * 60 + seconds"
@@ -792,153 +796,22 @@ const seconds = ref(37);
         :seconds="seconds"
         :is-warning="false"
         :is-danger="false"
-        :show-timer="isQuestions"
-        :soft-header="previewTheme === 'light'"
-        :surface-header="previewTheme === 'dark'"
+        :show-timer="true"
+        :show-total-timer="true"
+        :total-remaining-seconds="minutes * 60 + seconds"
+        :total-duration-seconds="previewTotalDurationSeconds"
+        :section-duration-seconds="previewSectionDurationSeconds"
+        :back-url="backUrl"
+        :badge="demo ? 'Mode Demo' : ''"
+        :show-fullscreen="true"
+        :is-fullscreen="isFullscreen"
+        :show-theme-toggle="true"
+        :theme-mode="isDark ? 'dark' : 'light'"
+        soft-header
         compact-header
+        @toggle-theme="toggleTheme"
+        @toggle-fullscreen="toggleFullscreen"
     >
-        <template #header>
-            <div class="flex min-w-0 flex-1 items-center justify-between gap-3">
-                <div class="flex min-w-0 items-center gap-3">
-                    <button
-                        type="button"
-                        class="exam-back-button inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 font-semibold"
-                        :class="
-                            previewTheme === 'dark'
-                                ? 'exam-control-dark'
-                                : 'exam-control-light'
-                        "
-                        aria-label="Kembali"
-                        title="Kembali"
-                        @click="goBackFromPreview"
-                    >
-                        <IconArrowLeft :size="20" />
-                    </button>
-                    <span
-                        class="exam-header-divider h-7 w-px shrink-0"
-                        :class="
-                            previewTheme === 'dark'
-                                ? 'exam-header-divider-dark'
-                                : 'exam-header-divider-light'
-                        "
-                        aria-hidden="true"
-                    ></span>
-                    <div class="min-w-0">
-                        <div class="flex min-w-0 items-center gap-2">
-                            <p
-                                class="truncate text-base font-bold tracking-[-0.02em] sm:text-lg"
-                                :class="
-                                    previewTheme === 'dark'
-                                        ? 'text-text-heading'
-                                        : 'text-text-heading'
-                                "
-                            >
-                                {{ examTitle }}
-                            </p>
-                            <span
-                                v-if="demo"
-                                class="shrink-0 rounded-full bg-pastel-peach px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-text-pastel"
-                            >
-                                Mode Demo
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-                    <div
-                        v-if="isQuestions && !demoSelesai"
-                        class="exam-header-timer flex items-center rounded-xl border px-3 py-1"
-                        :class="
-                            previewTheme === 'dark'
-                                ? 'exam-header-timer-dark'
-                                : 'exam-header-timer-light'
-                        "
-                    >
-                        <TimerDisplay
-                            :remaining="minutes * 60 + seconds"
-                            :minutes="minutes"
-                            :seconds="seconds"
-                            :is-warning="false"
-                            :is-danger="false"
-                            :theme="previewTheme"
-                            class="origin-center scale-90"
-                        />
-                    </div>
-                    <div
-                        class="exam-participant-status flex items-center gap-2 text-xs sm:text-sm"
-                        :class="
-                                previewTheme === 'dark'
-                                    ? 'text-text-heading'
-                                    : 'text-text-heading'
-                        "
-                        :aria-label="`Peserta: ${sesiUjian.pengguna?.name || 'Peserta'}`"
-                        :title="sesiUjian.pengguna?.name || 'Peserta'"
-                    >
-                        <span
-                            class="inline-block h-2 w-2 animate-pulse rounded-full bg-success"
-                        ></span>
-                        <span class="hidden sm:inline">{{ sesiUjian.pengguna?.name || "Peserta" }}</span>
-                    </div>
-                    <span
-                        class="exam-header-divider h-7 w-px shrink-0"
-                        :class="
-                            previewTheme === 'dark'
-                                ? 'exam-header-divider-dark'
-                                : 'exam-header-divider-light'
-                        "
-                        aria-hidden="true"
-                    ></span>
-                    <button
-                        type="button"
-                        class="exam-theme-button inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 sm:h-10 sm:w-10 font-semibold"
-                        :class="
-                                previewTheme === 'dark'
-                                    ? 'text-text-heading hover:bg-surface-container-high'
-                                    : 'text-text-heading hover:bg-surface-container-high'
-                        "
-                        :aria-label="
-                            previewTheme === 'dark'
-                                ? 'Gunakan mode terang'
-                                : 'Gunakan mode gelap'
-                        "
-                        :title="
-                            previewTheme === 'dark'
-                                ? 'Mode terang'
-                                : 'Mode gelap'
-                        "
-                        @click="togglePreviewTheme"
-                    >
-                        <IconSun v-if="previewTheme === 'light'" :size="18" />
-                        <IconMoon v-else :size="18" />
-                    </button>
-                    <button
-                        type="button"
-                        class="exam-theme-button inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 sm:h-10 sm:w-10 font-semibold"
-                        :class="
-                            previewTheme === 'dark'
-                                ? 'text-text-heading hover:bg-surface-container-high'
-                                : 'text-text-heading hover:bg-surface-container-high'
-                        "
-                        :aria-label="
-                            isFullscreen
-                                ? 'Keluar dari layar penuh'
-                                : 'Tampilkan layar penuh'
-                        "
-                        :title="
-                            isFullscreen
-                                ? 'Keluar layar penuh'
-                                : 'Layar penuh'
-                        "
-                        @click="toggleFullscreen"
-                    >
-                        <IconMinimize v-if="isFullscreen" :size="18" />
-                        <IconMaximize v-else :size="18" />
-                    </button>
-                </div>
-            </div>
-        </template>
-
         <div v-if="!demoSelesai" class="flex h-full min-h-0 flex-col bg-canvas">
             <ExamNavigationCard
                 v-if="blocks.length && (demo || phase !== 'intro')"
@@ -1014,6 +887,10 @@ const seconds = ref(37);
                                 isStandaloneQuestion,
                         }"
                     >
+                        <QuestionStatusBar
+                            :answered="answeredCount"
+                            :total="activeSectionTotal"
+                        />
                         <QuestionPreviewPane
                             :current-question="currentQuestion"
                             :current-number="currentSectionQuestionNumber"
@@ -1052,6 +929,7 @@ const seconds = ref(37);
         <template #footer>
             <QuestionNavigation
                 v-if="isQuestions && !demoSelesai"
+                mode="demo"
                 :current-number="globalNumber"
                 :visible-numbers="visibleNumbers"
                 :answered-numbers="answeredNumbers"

@@ -10,6 +10,9 @@ const props = defineProps({
     slots: { type: Array, default: () => [] },
     formatDate: { type: Function, required: true },
     tableKey: { type: String, default: 'admin-daftar-slot-ujian' },
+    canCreate: { type: Boolean, default: false },
+    canEdit: { type: Boolean, default: false },
+    canDelete: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create', 'edit', 'delete']);
@@ -63,9 +66,10 @@ const columns = [
         cell: info => {
             const row = info.row.original;
             const deleteDisabled = row.sesi_ujian_count > 0 || row.pendaftaran_ujian_count > 0;
+            const tombol = [];
 
-            return h('div', { class: 'flex items-center justify-center gap-1' }, [
-                h(
+            if (props.canEdit) {
+                tombol.push(h(
                     BaseButton,
                     {
                         variant: 'secondary',
@@ -75,20 +79,27 @@ const columns = [
                         onClick: () => emit('edit', row),
                     },
                     () => h(IconEdit, { size: 16 }),
-                ),
-                h(
+                ));
+            }
+
+            if (props.canDelete) {
+                tombol.push(h(
                     BaseButton,
                     {
                         variant: 'danger',
                         iconOnly: true,
                         disabled: deleteDisabled,
-                        title: deleteDisabled ? 'Tidak bisa dihapus - sudah memiliki peserta atau pendaftaran' : 'Hapus sesi',
-                        'aria-label': deleteDisabled ? 'Tidak bisa dihapus - sudah memiliki peserta atau pendaftaran' : 'Hapus sesi',
+                        title: deleteDisabled ? 'Tidak bisa dihapus - sudah memiliki sesi atau pendaftaran' : 'Hapus sesi',
+                        'aria-label': deleteDisabled ? 'Tidak bisa dihapus - sudah memiliki sesi atau pendaftaran' : 'Hapus sesi',
                         onClick: () => emit('delete', row),
                     },
                     () => h(IconTrash, { size: 16 }),
-                ),
-            ]);
+                ));
+            }
+
+            if (tombol.length === 0) return h('span', { class: 'text-text-muted' }, '-');
+
+            return h('div', { class: 'flex items-center justify-center gap-1' }, tombol);
         },
     },
 ];
@@ -103,7 +114,7 @@ const columns = [
         searchable
         search-placeholder="Cari sesi ujian..."
     >
-        <template #actions>
+        <template v-if="props.canCreate" #actions>
             <BaseTambahData @click="emit('create')" />
         </template>
     </AppDataTable>

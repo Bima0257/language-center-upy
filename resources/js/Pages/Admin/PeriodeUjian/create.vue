@@ -23,7 +23,7 @@ function submit() {
     <TataLetakDasbor
         title="Buat Periode Ujian"
         subtitle="Buat periode ujian baru beserta slotnya"
-        :back-href="route('admin.periode-ujian.daftar', { program_tes_id: ujian.program_tes_id, ujian_id: ujian.id })"
+        :back-href="route('admin.periode-ujian.daftar', { program_tes_id: ujian.program_tes_id, ujian_id: ujian.id, pelaksanaan: ujian.pelaksanaan })"
         back-label="Penjadwalan"
     >
         <div class="max-w-2xl mx-auto">

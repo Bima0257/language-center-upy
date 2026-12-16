@@ -9,6 +9,7 @@ const props = defineProps({
     columns: { type: Array, required: true },
     tableKey: { type: String, default: 'admin-program-tes-bank-soal' },
     canCreate: { type: Boolean, default: false },
+    canView: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create']);
@@ -22,7 +23,7 @@ const tableColumns = computed(() => [
         cell: info => {
             const row = info.row.original;
 
-            if (!row.id) return h('span', { class: 'text-text-muted' }, '-');
+            if (!row.id || !props.canView) return h('span', { class: 'text-text-muted' }, '-');
 
             return h(
                 BaseButton,

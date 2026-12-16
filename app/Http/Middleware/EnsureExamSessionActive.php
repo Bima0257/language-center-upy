@@ -18,15 +18,27 @@ class EnsureExamSessionActive
         }
 
         if ($sesiUjian->status !== StatusSesi::IN_PROGRESS) {
+            $dihentikan = $sesiUjian->status === StatusSesi::TERMINATED;
+            $pesan = $dihentikan
+                ? 'Sesi ujian dihentikan oleh pengawas.'
+                : 'Sesi ujian sudah tidak aktif.';
+
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => 'Sesi ujian sudah tidak aktif.',
+                    'message' => $pesan,
                     'sesi_aktif' => false,
+                    'status_sesi' => $sesiUjian->status->value,
+                    'dihentikan' => $dihentikan,
+                    'alasan_penghentian' => $dihentikan ? $sesiUjian->alasan_penghentian : null,
                 ], 409);
             }
 
+            $pesanDasbor = $dihentikan && filled($sesiUjian->alasan_penghentian)
+                ? "{$pesan} Alasan: {$sesiUjian->alasan_penghentian}"
+                : $pesan;
+
             return to_route('dasbor')
-                ->with('error', 'Sesi ujian sudah tidak aktif.');
+                ->with('error', $pesanDasbor);
         }
 
         return $next($request);

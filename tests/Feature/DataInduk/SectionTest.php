@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\DataInduk;
 
+use App\Enums\JenisSection;
 use App\Models\BankSoal;
 use App\Models\KebijakanMateriSoal;
 use App\Models\PartSoal;
@@ -25,7 +26,7 @@ class SectionTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -455,5 +456,185 @@ class SectionTest extends TestCase
             'id' => $section->id,
             'nama' => 'Reading Setelah Nonaktif',
         ]);
+    }
+
+    public function test_petunjuk_pengerjaan_section_disimpan_terpisah_dari_deskripsi(): void
+    {
+        $this->masukSebagai('admin');
+        Ujian::query()->update(['aktif' => false]);
+        $section = Section::where('nama', 'Reading')->firstOrFail();
+
+        $this->put("/admin/data-induk/section/{$section->id}", [
+            'nama' => $section->nama,
+            'deskripsi' => '<p>Deskripsi section.</p>',
+            'petunjuk_pengerjaan' => '<p>Kerjakan soal <strong>Reading</strong>.</p><script>alert(1)</script>',
+            'durasi_menit' => $section->durasi_menit,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
+
+        $section->refresh();
+
+        $this->assertStringContainsString('Deskripsi section.', (string) $section->deskripsi);
+        $this->assertStringContainsString('Kerjakan soal', (string) $section->petunjuk_pengerjaan);
+        $this->assertStringNotContainsString('<script', (string) $section->petunjuk_pengerjaan);
+    }
+
+    public function test_section_bawaan_memiliki_system_key(): void
+    {
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $listening = Section::where('program_tes_id', $programTes->id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->firstOrFail();
+        $reading = Section::where('program_tes_id', $programTes->id)
+            ->where('system_key', JenisSection::READING->value)
+            ->firstOrFail();
+
+        $this->assertSame('Listening', $listening->nama);
+        $this->assertSame(JenisSection::LISTENING, $listening->system_key);
+        $this->assertSame('Reading', $reading->nama);
+        $this->assertSame(JenisSection::READING, $reading->system_key);
+    }
+
+    public function test_admin_dapat_membuat_section_dengan_system_key(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/data-induk/section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Speaking',
+            'system_key' => JenisSection::SPEAKING->value,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
+
+        $section = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Speaking')
+            ->firstOrFail();
+
+        $this->assertSame(JenisSection::SPEAKING, $section->system_key);
+    }
+
+    public function test_section_kustom_dapat_dibuat_dengan_system_key_kosong(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/data-induk/section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Section Kustom',
+            'system_key' => '',
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
+
+        $section = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Section Kustom')
+            ->firstOrFail();
+
+        $this->assertNull($section->system_key);
+    }
+
+    public function test_system_key_duplikat_dalam_program_tes_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/data-induk/section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Listening Lain',
+            'system_key' => JenisSection::LISTENING->value,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertSessionHasErrors('system_key');
+
+        $this->assertDatabaseMissing('section', ['nama' => 'Listening Lain']);
+    }
+
+    public function test_system_key_tidak_valid_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/data-induk/section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Grammar',
+            'system_key' => 'grammar',
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertSessionHasErrors('system_key');
+
+        $this->assertDatabaseMissing('section', ['nama' => 'Grammar']);
+    }
+
+    public function test_system_key_sama_diperbolehkan_pada_program_tes_lain(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::create([
+            'kode' => '002',
+            'nama' => 'IELTS',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+
+        $this->post('/admin/data-induk/section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Listening',
+            'system_key' => JenisSection::LISTENING->value,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
+
+        $this->assertDatabaseHas('section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Listening',
+            'system_key' => JenisSection::LISTENING->value,
+        ]);
+    }
+
+    public function test_system_key_dapat_diperbarui_dan_menolak_duplikat(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/data-induk/section', [
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Section Tanpa Jenis',
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $section = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Section Tanpa Jenis')
+            ->firstOrFail();
+
+        $this->put("/admin/data-induk/section/{$section->id}", [
+            'nama' => $section->nama,
+            'system_key' => JenisSection::READING->value,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertSessionHasErrors('system_key');
+
+        $this->assertNull($section->fresh()->system_key);
+
+        $this->put("/admin/data-induk/section/{$section->id}", [
+            'nama' => 'Section Berjenis',
+            'system_key' => JenisSection::SPEAKING->value,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
+
+        $section->refresh();
+
+        $this->assertSame('Section Berjenis', $section->nama);
+        $this->assertSame(JenisSection::SPEAKING, $section->system_key);
+
+        $this->put("/admin/data-induk/section/{$section->id}", [
+            'nama' => $section->nama,
+            'system_key' => JenisSection::SPEAKING->value,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
     }
 }

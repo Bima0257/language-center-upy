@@ -1,6 +1,6 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
-import { computed, h } from 'vue';
+import { computed, h, ref } from 'vue';
 import { IconEye, IconUser } from '@tabler/icons-vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
@@ -8,6 +8,9 @@ import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import BaseIconBadge from '@/Components/Base/BaseIconBadge.vue';
+import BaseModal from '@/Components/Base/BaseModal.vue';
+import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
+import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
 import { aktivitasLabel, formatDateTime } from '@/Pages/Admin/CatatanAktivitas/utils';
 
 const props = defineProps({
@@ -15,7 +18,68 @@ const props = defineProps({
     pengguna: { type: Object, default: () => ({ data: [], total: 0 }) },
     logs: { type: Object, default: () => ({ data: [], total: 0 }) },
     penggunaTerpilih: { type: Object, default: null },
+    filters: { type: Object, default: () => ({}) },
+    opsiFilter: { type: Object, default: () => ({ event: [], subject_type: [] }) },
 });
+
+const showLogDetail = ref(false);
+const selectedLog = ref(null);
+
+function openLogDetail(log) {
+    selectedLog.value = log;
+    showLogDetail.value = true;
+}
+
+function closeLogDetail() {
+    showLogDetail.value = false;
+    selectedLog.value = null;
+}
+
+function labelSubjectType(value) {
+    if (!value) return '-';
+
+    const bagian = String(value).split('\\');
+
+    return bagian[bagian.length - 1] || '-';
+}
+
+function formatProperties(value) {
+    if (value === null || value === undefined) return '-';
+    if (typeof value === 'string') return value;
+    if (typeof value !== 'object') return String(value);
+    if (Object.keys(value).length === 0) return '-';
+
+    try {
+        return JSON.stringify(value, null, 2);
+    } catch {
+        return String(value);
+    }
+}
+
+const logFilters = computed(() => [
+    {
+        key: 'event',
+        label: 'Event',
+        options: (props.opsiFilter?.event ?? []).map(event => ({ value: event, label: event })),
+    },
+    {
+        key: 'subject_type',
+        label: 'Objek',
+        options: (props.opsiFilter?.subject_type ?? []).map(type => ({
+            value: type,
+            label: labelSubjectType(type),
+        })),
+    },
+    { key: 'tanggal_mulai', label: 'Dari Tanggal', type: 'date' },
+    { key: 'tanggal_selesai', label: 'Sampai Tanggal', type: 'date' },
+]);
+
+const initialLogFilters = computed(() => ({
+    event: props.filters?.event || undefined,
+    subject_type: props.filters?.subject_type || undefined,
+    tanggal_mulai: props.filters?.tanggal_mulai || undefined,
+    tanggal_selesai: props.filters?.tanggal_selesai || undefined,
+}));
 
 const isDetail = computed(() => props.mode === 'logs');
 const pageTitle = computed(() => (isDetail.value ? 'Log Aktivitas Pengguna' : 'Log Aktivitas'));
@@ -88,9 +152,37 @@ const logColumns = [
         ),
     },
     {
+        accessorKey: 'subject_type',
+        header: 'Objek',
+        enableSorting: false,
+        cell: (info) => labelSubjectType(info.getValue()),
+    },
+    {
+        accessorKey: 'event',
+        header: 'Event',
+        cell: (info) => info.getValue() || '-',
+    },
+    {
         accessorKey: 'created_at',
         header: 'Waktu',
         cell: (info) => formatDateTime(info.getValue()),
+    },
+    {
+        id: 'actions',
+        header: 'Aksi',
+        enableSorting: false,
+        meta: { align: 'center' },
+        cell: (info) => h(
+            BaseButton,
+            {
+                variant: 'secondary',
+                iconOnly: true,
+                title: 'Lihat detail aktivitas',
+                'aria-label': 'Lihat detail aktivitas',
+                onClick: () => openLogDetail(info.row.original),
+            },
+            () => h(IconEye, { size: 16 }),
+        ),
     },
 ];
 </script>
@@ -149,9 +241,51 @@ const logColumns = [
             server-side
             :server-total-rows="logs.total"
             :reload-only="['logs', 'penggunaTerpilih']"
+            :filters="logFilters"
+            :initial-filters="initialLogFilters"
             :page-size="25"
             :page-size-options="[10, 25, 50, 100]"
             empty-message="Tidak ada log aktivitas untuk pengguna ini."
         />
+
+        <BaseModal :show="showLogDetail" max-width="3xl" @close="closeLogDetail">
+            <BaseModalHeader>
+                <div class="px-6 py-4 text-title-lg font-semibold text-text-heading">
+                    Detail Aktivitas
+                </div>
+            </BaseModalHeader>
+            <div v-if="selectedLog" class="space-y-4 p-6">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <p class="text-label-md text-text-muted">Aktivitas</p>
+                        <p class="mt-1 text-body-md text-text-body">{{ aktivitasLabel(selectedLog) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-label-md text-text-muted">Waktu</p>
+                        <p class="mt-1 text-body-md text-text-body">{{ formatDateTime(selectedLog.created_at) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-label-md text-text-muted">Event</p>
+                        <code class="mt-1 block break-all text-label-md text-text-body">{{ selectedLog.event || '-' }}</code>
+                    </div>
+                    <div>
+                        <p class="text-label-md text-text-muted">Objek</p>
+                        <p class="mt-1 text-body-md text-text-body">{{ labelSubjectType(selectedLog.subject_type) }}</p>
+                        <code v-if="selectedLog.subject_id" class="mt-1 block break-all text-label-md text-text-muted">
+                            {{ selectedLog.subject_id }}
+                        </code>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-label-md text-text-muted">Detail Perubahan</p>
+                    <pre class="mt-1 max-h-72 overflow-auto rounded-xl border border-outline-variant/40 bg-surface-container-low p-3 text-label-md text-text-body">{{ formatProperties(selectedLog.properties) }}</pre>
+                </div>
+            </div>
+            <BaseModalFooter>
+                <div class="flex justify-end border-t border-outline-variant/40 px-6 py-4">
+                    <BaseButton variant="secondary" size="sm" @click="closeLogDetail">Tutup</BaseButton>
+                </div>
+            </BaseModalFooter>
+        </BaseModal>
     </TataLetakDasbor>
 </template>

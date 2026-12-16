@@ -31,6 +31,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
+ * @property Carbon|null $password_set_at
  * @property string|null $nomor_telepon
  * @property string|null $foto
  * @property bool $aktif
@@ -50,8 +51,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read int $jumlah_ujian_diikuti
  * @property-read int $jumlah_hasil_ujian
  */
-#[Fillable(['name', 'username', 'email', 'password', 'nomor_telepon', 'foto', 'aktif', 'status', 'last_login', 'google_id', 'avatar_google', 'email_verified_at'])]
-#[Hidden(['password', 'remember_token', 'session_version'])]
+#[Fillable(['name', 'username', 'email', 'password', 'password_set_at', 'nomor_telepon', 'foto', 'aktif', 'status', 'last_login', 'google_id', 'avatar_google', 'email_verified_at'])]
+#[Hidden(['password', 'password_set_at', 'remember_token', 'session_version'])]
 class Pengguna extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<PenggunaFactory> */
@@ -79,6 +80,7 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'last_login' => 'datetime',
             'password' => 'hashed',
+            'password_set_at' => 'datetime',
             'aktif' => 'boolean',
             'status' => 'boolean',
             'session_version' => 'integer',
@@ -107,6 +109,16 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
         static::saving(function (Pengguna $pengguna): void {
             if ($pengguna->isDirty('email')) {
                 $pengguna->email = Str::lower(trim($pengguna->email));
+            }
+
+            if ($pengguna->isDirty('password')) {
+                $baruDibuatDenganGoogle = ! $pengguna->exists
+                    && filled($pengguna->google_id)
+                    && $pengguna->isDirty('google_id');
+
+                if (! $baruDibuatDenganGoogle) {
+                    $pengguna->password_set_at = now();
+                }
             }
 
             if ($pengguna->isDirty('status')) {
@@ -162,7 +174,7 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
 
         $profil = $this->profilPeserta;
 
-        if ($profil === null) {
+        if ($profil === null || ! filled($this->foto)) {
             return false;
         }
 
@@ -170,7 +182,8 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
             JenisPeserta::MAHASISWA => filled($profil->nomor_identitas)
                 && filled($profil->fakultas_id)
                 && filled($profil->program_studi_id)
-                && filled($profil->tahun_mulai),
+                && filled($profil->tahun_mulai)
+                && filled($profil->lokasi_ktm),
             JenisPeserta::DOSEN => filled($profil->nomor_identitas)
                 && filled($profil->fakultas_id)
                 && filled($profil->program_studi_id),
@@ -180,6 +193,11 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
     public function adalahPesertaUjian(): bool
     {
         return $this->hasRole('peserta');
+    }
+
+    public function perluMembuatPassword(): bool
+    {
+        return filled($this->google_id) && $this->password_set_at === null;
     }
 
     public function sudahMemakaiUjian(): bool

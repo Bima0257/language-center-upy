@@ -41,4 +41,19 @@ class KonfirmasiSandiTest extends TestCase
 
         $response->assertSessionHasErrors(['password' => __('auth.password')]);
     }
+
+    public function test_konfirmasi_password_dibatasi_setelah_enam_percobaan(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        foreach (range(1, 6) as $ignored) {
+            $this->actingAs($pengguna)
+                ->post('/confirm-password', ['password' => 'wrong-password'])
+                ->assertSessionHasErrors('password');
+        }
+
+        $this->actingAs($pengguna)
+            ->post('/confirm-password', ['password' => 'wrong-password'])
+            ->assertStatus(429);
+    }
 }

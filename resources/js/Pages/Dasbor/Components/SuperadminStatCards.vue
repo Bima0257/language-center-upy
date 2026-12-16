@@ -25,41 +25,41 @@ defineProps({
 </script>
 
 <template>
-    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Link
             :href="usersHref"
-            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 text-center shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
+            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 text-center sm:p-5 shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
         >
-            <IconUsers class="mx-auto mb-1 text-secondary" :size="26" stroke="1.5" />
-            <p class="text-headline-md font-bold text-text-heading">{{ statistikSistem.totalPengguna }}</p>
-            <p class="text-label-md text-text-muted">Total Pengguna</p>
+            <IconUsers class="mx-auto mb-1 text-secondary" :size="24" stroke="1.5" />
+            <p class="text-title-lg font-bold sm:text-headline-md text-text-heading">{{ statistikSistem.totalPengguna }}</p>
+            <p class="text-[12px] text-text-muted sm:text-label-md">Total Pengguna</p>
         </Link>
 
         <Link
             :href="activeUsersHref"
-            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 text-center shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
+            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 text-center sm:p-5 shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
         >
-            <IconUserCheck class="mx-auto mb-1 text-success" :size="26" stroke="1.5" />
-            <p class="text-headline-md font-bold text-text-heading">{{ statistikSistem.penggunaAktif }}</p>
-            <p class="text-label-md text-text-muted">Pengguna Aktif</p>
+            <IconUserCheck class="mx-auto mb-1 text-success" :size="24" stroke="1.5" />
+            <p class="text-title-lg font-bold sm:text-headline-md text-text-heading">{{ statistikSistem.penggunaAktif }}</p>
+            <p class="text-[12px] text-text-muted sm:text-label-md">Pengguna Aktif</p>
         </Link>
 
         <Link
             :href="rolesHref"
-            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 text-center shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
+            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 text-center sm:p-5 shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
         >
-            <IconShieldCheck class="mx-auto mb-1 text-primary" :size="26" stroke="1.5" />
-            <p class="text-headline-md font-bold text-text-heading">{{ statistikSistem.totalRole }}</p>
-            <p class="text-label-md text-text-muted">Total Role</p>
+            <IconShieldCheck class="mx-auto mb-1 text-primary" :size="24" stroke="1.5" />
+            <p class="text-title-lg font-bold sm:text-headline-md text-text-heading">{{ statistikSistem.totalRole }}</p>
+            <p class="text-[12px] text-text-muted sm:text-label-md">Total Role</p>
         </Link>
 
         <Link
             :href="activityHref"
-            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 text-center shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
+            class="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 text-center sm:p-5 shadow-soft transition-all hover:border-secondary active:scale-[0.99]"
         >
-            <IconHistory class="mx-auto mb-1 text-info" :size="26" stroke="1.5" />
-            <p class="text-headline-md font-bold text-text-heading">{{ statistikSistem.aktivitasMingguIni }}</p>
-            <p class="text-label-md text-text-muted">Aktivitas 7 Hari</p>
+            <IconHistory class="mx-auto mb-1 text-info" :size="24" stroke="1.5" />
+            <p class="text-title-lg font-bold sm:text-headline-md text-text-heading">{{ statistikSistem.aktivitasMingguIni }}</p>
+            <p class="text-[12px] text-text-muted sm:text-label-md">Aktivitas 7 Hari</p>
         </Link>
     </div>
 </template>

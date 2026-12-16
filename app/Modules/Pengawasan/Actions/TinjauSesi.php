@@ -32,19 +32,20 @@ class TinjauSesi
     public function execute(string $sesiId, DataKeputusanTinjauan $keputusan, bool $koreksi = false): void
     {
         DB::transaction(function () use ($sesiId, $keputusan, $koreksi): void {
-            $sesi = $this->sesiRepo->findOrFail($sesiId);
+            $sesi = $this->sesiRepo->temukanUntukUpdate($sesiId);
             $statusLama = $sesi->status_tinjauan;
             $catatanLama = $sesi->catatan_tinjauan;
+            $catatan = $this->bersihkanCatatan($keputusan->catatan);
 
             $this->pastikanBolehDitinjau($sesi, $koreksi);
 
-            if ($koreksi && $statusLama === 'ujian_ulang' && $keputusan->status !== 'ujian_ulang') {
+            if ($koreksi && $statusLama === 'tidak_sah' && $keputusan->status !== 'tidak_sah') {
                 $this->batalkanPendaftaranUjianUlang($sesi, $keputusan->peninjauId);
             }
 
             $sesi = $this->sesiRepo->update($sesi->id, [
                 'status_tinjauan' => $keputusan->status,
-                'catatan_tinjauan' => $keputusan->catatan,
+                'catatan_tinjauan' => $catatan,
                 'peninjau_id' => $keputusan->peninjauId,
                 'ditinjau_pada' => now(),
             ]);
@@ -64,9 +65,7 @@ class TinjauSesi
                     ]);
                 }
             } else {
-                $alasan = $keputusan->status === 'ujian_ulang'
-                    ? 'Hasil ujian dibatalkan; peserta dapat mendaftar ujian ulang.'
-                    : 'Hasil ujian dibatalkan oleh pengawas.';
+                $alasan = 'Hasil ujian dinyatakan tidak sah; peserta dapat mendaftar ujian ulang.';
 
                 $this->cabutSertifikat->execute($sesi, $alasan, $keputusan->peninjauId);
             }
@@ -78,37 +77,61 @@ class TinjauSesi
                     'keputusan' => $keputusan->status,
                     'koreksi' => $koreksi,
                     'catatan_lama' => $catatanLama,
-                    'catatan' => $keputusan->catatan,
+                    'catatan' => $catatan,
                     'peninjau_id' => $keputusan->peninjauId,
                 ])
                 ->log('review:'.$keputusan->status);
 
             $labelKeputusan = match ($keputusan->status) {
                 'sah' => 'Sah',
-                'ujian_ulang' => 'Ujian ulang',
-                'dibatalkan' => 'Dibatalkan',
+                'tidak_sah' => 'Tidak sah',
                 default => $keputusan->status,
             };
 
             $pesan = "Keputusan tinjauan ujian Anda: {$labelKeputusan}.";
 
-            if (filled($keputusan->catatan)) {
-                $pesan .= ' Catatan: '.Str::limit(strip_tags((string) $keputusan->catatan), 500);
+            if (filled($catatan)) {
+                $pesan .= ' Catatan: '.Str::limit(strip_tags((string) $catatan), 500);
             }
+
+            $versiTinjauan = $sesi->ditinjau_pada?->getTimestamp() ?? now()->getTimestamp();
 
             $this->kirimNotifikasi->execute(new DataNotifikasiBaru(
                 penggunaIds: [$sesi->pengguna_id],
                 tipe: TipeNotifikasi::TINJAUAN_UJIAN_DIPERBARUI,
                 judul: 'Tinjauan ujian diperbarui',
                 pesan: $pesan,
-                url: route('ujian.riwayat'),
+                url: route('dasbor', absolute: false),
                 data: ['sesi_ujian_id' => $sesi->id],
+                kunci: "tinjauan:{$sesi->id}:{$keputusan->status}:{$versiTinjauan}",
             ));
         });
     }
 
+    private function bersihkanCatatan(?string $catatan): ?string
+    {
+        if ($catatan === null) {
+            return null;
+        }
+
+        $bersih = trim(strip_tags($catatan));
+        $teks = (string) preg_replace(
+            '/[\s\x{00A0}]+/u',
+            '',
+            html_entity_decode($bersih, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+        );
+
+        return $teks === '' ? null : Str::limit($bersih, 2000);
+    }
+
     private function pastikanBolehDitinjau(SesiUjian $sesi, bool $koreksi): void
     {
+        if ($sesi->slot_ujian_id === null) {
+            throw ValidationException::withMessages([
+                'status_tinjauan' => 'Hanya sesi ujian resmi yang dapat ditinjau.',
+            ]);
+        }
+
         if ($koreksi) {
             if ($sesi->ditinjau_pada === null) {
                 throw ValidationException::withMessages([

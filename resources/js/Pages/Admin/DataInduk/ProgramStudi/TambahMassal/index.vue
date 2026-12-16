@@ -133,6 +133,10 @@ function submit() {
             @delete="removeDraft"
         />
 
+        <p class="mt-3 text-xs leading-relaxed text-text-muted">
+            Maksimal 10 program studi per sekali simpan. Nama dan kode harus unik di seluruh program studi.
+        </p>
+
         <div v-if="serverErrors.length" class="mt-4 rounded-2xl border border-error-red/30 bg-error-container/30 px-5 py-4 text-error-red text-body-md">
             <p v-for="(error, index) in serverErrors" :key="index">{{ error }}</p>
         </div>

@@ -10,7 +10,6 @@ use App\Models\Ujian;
 use App\Modules\Ujian\Repositories\Contracts\PartUjianRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
-use Illuminate\Support\Str;
 
 class PartUjianRepository implements PartUjianRepositoryInterface
 {
@@ -127,7 +126,7 @@ class PartUjianRepository implements PartUjianRepositoryInterface
     /**
      * @param  Collection<int, PartSoal>  $partSoal
      */
-    public function sinkronkanPartSoalDalamUjianNonaktif(Collection $partSoal): void
+    public function lampirkanPartSoalKeUjianNonaktif(Collection $partSoal): void
     {
         $partSoalAktif = $partSoal
             ->filter(fn (PartSoal $part): bool => $part->aktif === true)
@@ -137,51 +136,29 @@ class PartUjianRepository implements PartUjianRepositoryInterface
             return;
         }
 
-        $pasanganBankDanSection = $partSoalAktif
-            ->mapWithKeys(fn (PartSoal $part): array => [
-                $part->bank_soal_id.'|'.$part->section_id => [
-                    'bank_soal_id' => $part->bank_soal_id,
-                    'section_id' => $part->section_id,
-                ],
-            ])
-            ->values()
-            ->all();
-
-        $partUjian = PartUjian::whereHas('ujian', fn ($query) => $query->where('aktif', false))
-            ->where(function ($query) use ($pasanganBankDanSection): void {
-                foreach ($pasanganBankDanSection as $pasangan) {
-                    $query->orWhere(function ($query) use ($pasangan): void {
-                        $query
-                            ->where('bank_soal_id', $pasangan['bank_soal_id'])
-                            ->where('section_id', $pasangan['section_id']);
-                    });
-                }
-            })
-            ->get(['id', 'bank_soal_id', 'section_id']);
-
-        if ($partUjian->isEmpty()) {
-            return;
-        }
-
-        $barisPivot = [];
         foreach ($partSoalAktif as $part) {
-            foreach ($partUjian as $partUjianItem) {
-                if ($partUjianItem->bank_soal_id !== $part->bank_soal_id
-                    || $partUjianItem->section_id !== $part->section_id) {
+            $daftarPartUjian = PartUjian::whereHas('ujian', fn ($query) => $query->where('aktif', false))
+                ->where('bank_soal_id', $part->bank_soal_id)
+                ->where('section_id', $part->section_id)
+                ->get(['id']);
+
+            foreach ($daftarPartUjian as $partUjian) {
+                $sudahTerpasang = PartSoalUjian::where('part_ujian_id', $partUjian->id)
+                    ->where('part_soal_id', $part->id)
+                    ->exists();
+
+                if ($sudahTerpasang) {
                     continue;
                 }
 
-                $barisPivot[] = [
-                    'id' => (string) Str::uuid(),
-                    'part_ujian_id' => $partUjianItem->id,
-                    'part_soal_id' => $part->id,
-                    'urutan' => $part->urutan,
-                ];
-            }
-        }
+                $urutan = (int) (PartSoalUjian::where('part_ujian_id', $partUjian->id)->max('urutan') ?? 0) + 1;
 
-        if ($barisPivot !== []) {
-            PartSoalUjian::insert($barisPivot);
+                PartSoalUjian::create([
+                    'part_ujian_id' => $partUjian->id,
+                    'part_soal_id' => $part->id,
+                    'urutan' => $urutan,
+                ]);
+            }
         }
     }
 

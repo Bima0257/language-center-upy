@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { IconCircleCheck, IconPencil } from '@tabler/icons-vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
@@ -11,6 +11,7 @@ import BaseFormGrid from '@/Components/Base/BaseFormGrid.vue';
 import BaseInput from '@/Components/Base/BaseInput.vue';
 import BaseInputError from '@/Components/Base/BaseInputError.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
+import { jenisKelaminOptions, labelJenisKelamin } from '@/constants/jenisKelamin';
 
 const props = defineProps({
     user: { type: Object, required: true },
@@ -24,13 +25,29 @@ const props = defineProps({
     embedded: { type: Boolean, default: false },
 });
 
+const page = usePage();
 const isEditing = ref(false);
 const namaInput = ref(null);
+const ktmInput = ref(null);
+const batasGambarMb = computed(() => page.props.image?.uploadMaxMb ?? 5);
+
+function labelFakultas(item) {
+    return `${item.nama}${item.aktif === false ? ' — nonaktif' : ''}`;
+}
+
+function labelProgramStudi(item) {
+    return `${item.nama}${item.aktif === false ? ' — nonaktif' : ''}`;
+}
+
+const ktmForm = useForm({
+    ktm: null,
+});
 
 const form = useForm({
     name: props.user.name,
     email: props.user.email,
     nomor_telepon: props.user.nomor_telepon || '',
+    jenis_kelamin: props.peserta?.jenis_kelamin || '',
     nomor_identitas: props.peserta?.nomor_identitas || '',
     fakultas_id: props.peserta?.fakultas_id || '',
     program_studi_id: props.peserta?.program_studi_id || '',
@@ -40,6 +57,7 @@ const form = useForm({
 const emailBelumTerverifikasi = computed(
     () => props.mustVerifyEmail && !props.user.email_verified_at,
 );
+const dataIdentitasTerkunci = computed(() => props.identitasTerkunci || props.prodiTerkunci);
 
 const jenisPeserta = computed(() => props.peserta?.jenis_peserta || 'mahasiswa');
 const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenisPeserta.value));
@@ -61,6 +79,7 @@ const bisaSimpan = computed(() => {
     if (!form.name || !form.email) return false;
 
     if (props.adalahPeserta && props.peserta) {
+        if (!form.jenis_kelamin) return false;
         if (!form.nomor_identitas) return false;
         if (memerlukanAkademik.value && (!form.fakultas_id || !form.program_studi_id)) return false;
         if (memerlukanTahun.value && !form.tahun_mulai) return false;
@@ -99,6 +118,7 @@ const barisIdentitas = computed(() => {
 
     return [
         { label: 'Jenis Peserta', value: peserta.label_jenis_peserta },
+        { label: 'Jenis Kelamin', value: peserta.label_jenis_kelamin || labelJenisKelamin(peserta.jenis_kelamin) },
         { label: peserta.label_identitas, value: peserta.nomor_identitas },
         { label: 'Program Studi', value: peserta.program_studi },
         { label: 'Fakultas', value: peserta.fakultas },
@@ -118,6 +138,7 @@ function mulaiEdit() {
         name: props.user.name,
         email: props.user.email,
         nomor_telepon: props.user.nomor_telepon || '',
+        jenis_kelamin: props.peserta?.jenis_kelamin || '',
         nomor_identitas: props.peserta?.nomor_identitas || '',
         fakultas_id: props.peserta?.fakultas_id || '',
         program_studi_id: props.peserta?.program_studi_id || '',
@@ -137,6 +158,32 @@ function batalEdit() {
     form.clearErrors();
 }
 
+function bukaPilihKtm() {
+    if (ktmForm.processing) return;
+
+    ktmInput.value?.click();
+}
+
+function pilihKtm(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    ktmForm.ktm = file;
+    ktmForm.post(route('profile.ktm.update'), {
+        forceFormData: true,
+        preserveScroll: true,
+        onFinish: () => {
+            ktmForm.reset();
+            ktmForm.clearErrors();
+
+            if (ktmInput.value) {
+                ktmInput.value.value = '';
+            }
+        },
+    });
+}
+
 function simpan() {
     form.patch(route('profile.update'), {
         preserveScroll: true,
@@ -148,17 +195,18 @@ function simpan() {
 </script>
 
 <template>
-    <component :is="embedded ? 'div' : BaseCard">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+    <component :is="embedded ? 'div' : BaseCard" v-bind="embedded ? {} : { padding: 'p-4 sm:p-6' }">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <h2 class="text-title-lg font-semibold text-text-heading">Informasi Pribadi</h2>
-                <p class="mt-1 text-label-md text-text-muted">{{ subjudul }}</p>
+                <p class="mt-1 break-words text-label-md text-text-muted">{{ subjudul }}</p>
             </div>
 
             <BaseButton
                 v-if="!isEditing"
                 variant="secondary"
                 size="sm"
+                class="min-h-11 w-full sm:min-h-0 sm:w-auto"
                 @click="mulaiEdit"
             >
                 <IconPencil :size="16" />
@@ -178,12 +226,13 @@ function simpan() {
         <form v-if="isEditing" class="mt-4" @submit.prevent="simpan">
             <BaseFormGrid>
                 <div>
-                    <BaseFieldLabel for="profil-nama" value="Nama Lengkap" />
+                    <BaseFieldLabel for="profil-nama" value="Nama Lengkap" required />
                     <BaseInput
                         id="profil-nama"
                         ref="namaInput"
                         v-model="form.name"
                         type="text"
+                        maxlength="255"
                         required
                         autocomplete="name"
                     />
@@ -191,14 +240,18 @@ function simpan() {
                 </div>
 
                 <div>
-                    <BaseFieldLabel for="profil-email" value="Email" />
+                    <BaseFieldLabel for="profil-email" value="Email" required />
                     <BaseInput
                         id="profil-email"
                         v-model="form.email"
                         type="email"
+                        maxlength="255"
                         required
                         autocomplete="email"
                     />
+                    <p class="mt-1 text-label-md text-text-muted">
+                        Mengganti email akan membuat akun perlu verifikasi ulang.
+                    </p>
                     <BaseInputError :message="form.errors.email" class="mt-2" />
                 </div>
 
@@ -208,6 +261,7 @@ function simpan() {
                         id="profil-telepon"
                         v-model="form.nomor_telepon"
                         type="tel"
+                        maxlength="20"
                         autocomplete="tel"
                         placeholder="08xxxxxxxxxx"
                     />
@@ -223,12 +277,24 @@ function simpan() {
                                     Perbarui data identitas Anda. Jenis peserta tidak dapat diubah.
                                 </p>
                             </div>
-                            <BaseBadge variant="pastel">{{ peserta.label_jenis_peserta }}</BaseBadge>
+                            <BaseBadge variant="pastel" wrap>{{ peserta.label_jenis_peserta }}</BaseBadge>
                         </div>
                     </div>
 
+                    <div class="min-w-0">
+                        <BaseFieldLabel value="Jenis Kelamin" required />
+                        <BaseRadio
+                            v-model="form.jenis_kelamin"
+                            name="profil-jenis-kelamin"
+                            :options="jenisKelaminOptions"
+                            inline
+                            :disabled="dataIdentitasTerkunci"
+                        />
+                        <BaseInputError :message="form.errors.jenis_kelamin" class="mt-2" />
+                    </div>
+
                     <div>
-                        <BaseFieldLabel for="profil-nomor-identitas" :value="labelIdentitas" />
+                        <BaseFieldLabel for="profil-nomor-identitas" :value="labelIdentitas" :required="!dataIdentitasTerkunci" />
                         <BaseInput
                             id="profil-nomor-identitas"
                             v-model="nomorIdentitas"
@@ -237,11 +303,11 @@ function simpan() {
                             :pattern="memerlukanNomorAngka ? '[0-9]*' : undefined"
                             maxlength="30"
                             required
-                            :disabled="identitasTerkunci"
+                            :disabled="dataIdentitasTerkunci"
                         />
                         <BaseInputError :message="form.errors.nomor_identitas" class="mt-2" />
-                        <p v-if="identitasTerkunci" class="mt-2 rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container">
-                            Nomor identitas terkunci karena pendaftaran ujian sudah disetujui. Hubungi admin untuk perubahan.
+                        <p v-if="dataIdentitasTerkunci" class="mt-2 break-words rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container">
+                            Data identitas (nomor identitas, jenis kelamin, dan tahun angkatan) terkunci karena pendaftaran ujian sudah disetujui. Hubungi admin untuk perubahan.
                         </p>
                     </div>
 
@@ -252,9 +318,10 @@ function simpan() {
                                 :options="fakultas"
                                 label="Fakultas"
                                 placeholder="Pilih fakultas"
-                                option-label="nama"
+                                :option-label="labelFakultas"
                                 option-value="id"
                                 :disabled="prodiTerkunci"
+                                :required="!dataIdentitasTerkunci"
                             />
                             <BaseInputError :message="form.errors.fakultas_id" class="mt-2" />
                         </div>
@@ -265,21 +332,23 @@ function simpan() {
                                 :options="programStudi"
                                 label="Program Studi"
                                 placeholder="Pilih program studi"
-                                option-label="nama"
+                                :option-label="labelProgramStudi"
                                 option-value="id"
                                 :disabled="prodiTerkunci"
+                                :required="!dataIdentitasTerkunci"
                             />
                             <BaseInputError :message="form.errors.program_studi_id" class="mt-2" />
                         </div>
 
                         <div v-if="memerlukanTahun">
-                            <BaseFieldLabel for="profil-tahun-mulai" :value="labelTahun" />
+                            <BaseFieldLabel for="profil-tahun-mulai" :value="labelTahun" :required="memerlukanTahun" />
                             <BaseInput
                                 id="profil-tahun-mulai"
                                 v-model="form.tahun_mulai"
                                 type="number"
                                 min="2000"
                                 :max="tahunMaksimal"
+                                :disabled="dataIdentitasTerkunci"
                                 :required="memerlukanTahun"
                             />
                             <BaseInputError :message="form.errors.tahun_mulai" class="mt-2" />
@@ -287,7 +356,7 @@ function simpan() {
 
                         <p
                             v-if="prodiTerkunci"
-                            class="rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container sm:col-span-2"
+                            class="break-words rounded-xl bg-info-container px-4 py-3 text-label-md text-on-info-container sm:col-span-2"
                         >
                             Program studi terkunci karena pendaftaran ujian sudah disetujui atau ujian sudah diikuti. Hubungi admin untuk perubahan.
                         </p>
@@ -312,7 +381,7 @@ function simpan() {
                 <dt class="text-label-md text-text-muted">{{ baris.label }}</dt>
                 <dd class="flex min-w-0 flex-wrap items-center gap-2 text-body-md text-text-heading">
                     <span class="min-w-0 break-words">{{ baris.value }}</span>
-                    <BaseBadge v-if="baris.badge" :variant="baris.badgeVariant">
+                    <BaseBadge v-if="baris.badge" :variant="baris.badgeVariant" wrap>
                         {{ baris.badge }}
                     </BaseBadge>
                 </dd>
@@ -338,13 +407,61 @@ function simpan() {
         </div>
 
         <div
+            v-if="!isEditing && adalahPeserta && peserta && jenisPeserta === 'mahasiswa'"
+            class="mt-5 border-t border-outline-variant/40 pt-5"
+        >
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <h3 class="text-label-md font-semibold text-text-heading">Kartu Tanda Mahasiswa (KTM)</h3>
+                    <p class="mt-1 break-words text-label-md text-text-muted">
+                        KTM wajib diunggah untuk peserta mahasiswa. Format JPG, PNG, atau WebP; maks.
+                        {{ batasGambarMb }}MB dan otomatis dikompres.
+                    </p>
+                </div>
+                <BaseBadge :variant="peserta.ktm_url ? 'success' : 'warning'" wrap>
+                    {{ peserta.ktm_url ? 'Sudah diunggah' : 'Belum diunggah' }}
+                </BaseBadge>
+            </div>
+
+            <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <a
+                    v-if="peserta.ktm_url"
+                    :href="peserta.ktm_url"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-outline-variant bg-surface-white px-3.5 py-2 text-center text-label-md font-semibold text-text-heading transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 sm:min-h-0 sm:w-auto"
+                >
+                    Lihat KTM
+                </a>
+                <BaseButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    class="min-h-11 w-full sm:min-h-0 sm:w-auto"
+                    :disabled="ktmForm.processing"
+                    @click="bukaPilihKtm"
+                >
+                    {{ ktmForm.processing ? 'Mengunggah...' : (peserta.ktm_url ? 'Ganti KTM' : 'Unggah KTM') }}
+                </BaseButton>
+                <input
+                    ref="ktmInput"
+                    type="file"
+                    class="hidden"
+                    accept="image/jpeg,image/png,image/webp"
+                    @change="pilihKtm"
+                />
+            </div>
+            <BaseInputError :message="ktmForm.errors.ktm" class="mt-2" />
+        </div>
+
+        <div
             v-if="adalahPeserta && !peserta"
             class="mt-4 rounded-xl bg-warning-container/60 p-4 text-label-md text-on-warning-container"
         >
-            <p>Data identitas peserta belum lengkap. Lengkapi data terlebih dahulu agar dapat mendaftar ujian.</p>
+            <p class="break-words">Data identitas peserta belum lengkap. Lengkapi data terlebih dahulu agar dapat mendaftar ujian.</p>
             <Link
                 :href="route('onboarding.verify-identity')"
-                class="mt-2 inline-flex font-semibold text-secondary hover:underline"
+                class="mt-2 inline-flex min-h-11 items-center font-semibold text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
             >
                 Lengkapi Identitas
             </Link>

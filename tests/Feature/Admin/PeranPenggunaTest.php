@@ -23,7 +23,7 @@ class PeranPenggunaTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -44,7 +44,7 @@ class PeranPenggunaTest extends TestCase
     public function test_admin_tidak_dapat_mengangkat_pengguna_ke_superadmin(): void
     {
         $this->masukSebagai('admin');
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $superadmin = Role::findByName('superadmin');
 
         $this->put(route('admin.identity.users.update', $mahasiswa), [
@@ -57,7 +57,7 @@ class PeranPenggunaTest extends TestCase
     public function test_superadmin_dapat_memberikan_peran_admin(): void
     {
         $this->masukSebagai('superadmin');
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $adminRole = Role::findByName('admin');
 
         $this->put(route('admin.identity.users.update', $mahasiswa), [
@@ -74,6 +74,25 @@ class PeranPenggunaTest extends TestCase
         Permission::query()->where('name', 'admin.ujian.daftar')->delete();
 
         $this->get('/admin/ujian')->assertOk();
+    }
+
+    public function test_halaman_detail_module_hanya_menampilkan_kategori_modul_terpilih(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $page = $this->get(route('admin.identity.permissions.module.show', ['module' => 'Identity']))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('Admin/Identity/Permission/Module', $page['component']);
+        $this->assertSame('Identity', $page['props']['module']['module']);
+
+        $categories = collect($page['props']['permissionCategories']['data']);
+
+        $this->assertNotEmpty($categories);
+        $this->assertTrue($categories->every(
+            fn (array $category): bool => $category['module'] === 'Identity',
+        ));
     }
 
     public function test_update_role_parsial_mempertahankan_parent_dan_permission(): void
@@ -131,29 +150,29 @@ class PeranPenggunaTest extends TestCase
     public function test_admin_default_memiliki_cms_penuh_dan_aksi_operasional_terpilih(): void
     {
         $identity = app(IdentityContract::class);
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->assertTrue($identity->userHasPermission($admin, 'admin.cms.faq.hapus'));
         $this->assertTrue($identity->userHasPermission($admin, 'pustaka-soal.kunci-jawaban'));
         $this->assertTrue($identity->userHasPermission($admin, 'admin.laporan.sesi.ekspor'));
+        $this->assertTrue($identity->userHasPermission($admin, 'admin.laporan.hasil'));
         $this->assertTrue($identity->userHasPermission($admin, 'pengawas.sesi.hentikan'));
     }
 
     public function test_admin_default_tidak_memiliki_aksi_berisiko_di_luar_cms(): void
     {
         $identity = app(IdentityContract::class);
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->assertFalse($identity->userHasPermission($admin, 'admin.data-induk.program-tes.hapus'));
         $this->assertFalse($identity->userHasPermission($admin, 'pustaka-soal.hapus-massal'));
         $this->assertFalse($identity->userHasPermission($admin, 'admin.pendaftaran-ujian.buka-hangus'));
-        $this->assertFalse($identity->userHasPermission($admin, 'admin.pengaturan.perbarui'));
         $this->assertFalse($identity->userHasPermission($admin, 'admin.pengawasan.sesi.koreksi'));
         $this->assertFalse($identity->userHasPermission($admin, 'admin.sertifikat.cabut'));
         $this->assertFalse($identity->userHasPermission($admin, 'admin.komponen.daftar'));
     }
 
-    public function test_admin_dapat_menghapus_faq_tetapi_tidak_dapat_mengubah_pengaturan(): void
+    public function test_admin_dapat_menghapus_faq(): void
     {
         $this->masukSebagai('admin');
         $faq = Faq::create([
@@ -167,8 +186,58 @@ class PeranPenggunaTest extends TestCase
             ->assertRedirect();
 
         $this->assertDatabaseMissing('faq', ['id' => $faq->id]);
+    }
 
-        $this->patch(route('admin.pengaturan.perbarui'), [])
+    public function test_permission_pustaka_soal_dikategorikan_bukan_uncategorized(): void
+    {
+        $bankSoal = Permission::query()->where('name', 'pustaka-soal.bank-soal.daftar')->firstOrFail();
+        $umum = Permission::query()->where('name', 'pustaka-soal.daftar')->firstOrFail();
+
+        $this->assertSame('pustaka-soal.bank-soal', $bankSoal->category?->code);
+        $this->assertSame('Pustaka Soal', $bankSoal->category?->module);
+        $this->assertSame('pustaka-soal.umum', $umum->category?->code);
+        $this->assertNotSame('uncategorized', $bankSoal->category?->code);
+        $this->assertNotSame('uncategorized', $umum->category?->code);
+    }
+
+    public function test_superadmin_tidak_dapat_membuka_form_ubah_role_superadmin(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $superadmin = Role::findByName('superadmin');
+
+        $this->get(route('admin.identity.roles.edit', $superadmin))
             ->assertForbidden();
+    }
+
+    public function test_halaman_role_dan_form_edit_menampilkan_permission_efektif(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $halamanDaftar = $this->get(route('admin.identity.roles.index'))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('Admin/Identity/Role/Index', $halamanDaftar['component']);
+        $this->assertNotEmpty($halamanDaftar['props']['roles']['data']);
+
+        $halamanSystem = $this->get(route('admin.identity.roles.index', ['tab' => 'system']))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('system', $halamanSystem['props']['filters']['tab']);
+
+        $roleAdmin = Role::findByName('admin');
+        $halamanEdit = $this->get(route('admin.identity.roles.edit', $roleAdmin))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('Admin/Identity/Role/Edit', $halamanEdit['component']);
+        $this->assertArrayHasKey('effective_permission_ids', $halamanEdit['props']['role']);
+
+        $adminForm = collect($halamanEdit['props']['roles'])->firstWhere('id', $roleAdmin->id);
+
+        $this->assertNotNull($adminForm);
+        $this->assertArrayHasKey('effective_permission_ids', $adminForm);
     }
 }

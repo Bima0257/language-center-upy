@@ -27,6 +27,13 @@ class HasilPenilaianRepository implements HasilPenilaianRepositoryInterface
         HasilPenilaian::insert($rows);
     }
 
+    public function gantiUntukSesi(string $sesiUjianId, array $rows): void
+    {
+        HasilPenilaian::where('sesi_ujian_id', $sesiUjianId)->delete();
+
+        $this->buatBanyak($rows);
+    }
+
     /**
      * @return Collection<int, HasilPenilaian>
      */

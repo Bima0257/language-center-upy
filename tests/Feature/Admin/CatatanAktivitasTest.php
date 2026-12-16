@@ -20,7 +20,7 @@ class CatatanAktivitasTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -79,7 +79,7 @@ class CatatanAktivitasTest extends TestCase
     public function test_filter_event_dan_causer(): void
     {
         $admin = $this->masukSebagai('admin');
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         activity()->causedBy($peserta)->event('created')->log('Log peserta dibuat');
         activity()->causedBy($admin)->event('deleted')->log('Log admin dihapus');
@@ -98,7 +98,7 @@ class CatatanAktivitasTest extends TestCase
     public function test_filter_subject_type_dan_rentang_tanggal(): void
     {
         $admin = $this->masukSebagai('admin');
-        $subject = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $subject = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $this->travelTo(Carbon::parse('2030-01-10 10:00:00'));
         $this->buatLog('created', ['nama' => 'Log lama'], $subject);
@@ -137,7 +137,7 @@ class CatatanAktivitasTest extends TestCase
     public function test_daftar_pengguna_dapat_dicari_berdasarkan_nama_atau_email(): void
     {
         $this->masukSebagai('admin');
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         activity()->causedBy($peserta)->event('created')->log('Log peserta');
 
@@ -156,7 +156,7 @@ class CatatanAktivitasTest extends TestCase
     public function test_superadmin_tidak_muncul_dalam_daftar_pengguna_aktivitas(): void
     {
         $admin = $this->masukSebagai('admin');
-        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+        $superadmin = Pengguna::where('email', 'superadmin@ept.test')->firstOrFail();
 
         activity()->causedBy($superadmin)->event('superadmin_action')->log('Log superadmin');
         activity()->causedBy($admin)->event('admin_action')->log('Log admin');
@@ -174,7 +174,7 @@ class CatatanAktivitasTest extends TestCase
     public function test_log_superadmin_tidak_tampil_pada_detail_causer(): void
     {
         $this->masukSebagai('admin');
-        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
+        $superadmin = Pengguna::where('email', 'superadmin@ept.test')->firstOrFail();
 
         activity()->causedBy($superadmin)->event('superadmin_action')->log('Log superadmin');
 
@@ -184,5 +184,59 @@ class CatatanAktivitasTest extends TestCase
 
         $this->assertSame('logs', $page['props']['mode']);
         $this->assertSame(0, $page['props']['logs']['total']);
+        $this->assertNull($page['props']['penggunaTerpilih']);
+    }
+
+    public function test_superadmin_dapat_melihat_log_dan_profil_superadmin(): void
+    {
+        $superadmin = $this->masukSebagai('superadmin');
+
+        activity()->causedBy($superadmin)->event('superadmin_action')->log('Log superadmin');
+
+        $halamanDaftar = $this->get('/admin/catatan-aktivitas')
+            ->assertOk()
+            ->inertiaPage();
+
+        $ids = collect($halamanDaftar['props']['pengguna']['data'])->pluck('id');
+        $this->assertTrue($ids->contains($superadmin->id));
+
+        $halamanDetail = $this->get('/admin/catatan-aktivitas?causer_id='.$superadmin->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame($superadmin->id, $halamanDetail['props']['penggunaTerpilih']['id']);
+        $this->assertSame($superadmin->email, $halamanDetail['props']['penggunaTerpilih']['email']);
+        $this->assertSame(1, $halamanDetail['props']['logs']['total']);
+    }
+
+    public function test_filter_dengan_prefix_f_dan_payload_detail_log(): void
+    {
+        $admin = $this->masukSebagai('admin');
+        $subjek = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $hariIni = now()->toDateString();
+
+        activity()
+            ->causedBy($admin)
+            ->performedOn($subjek)
+            ->event('updated')
+            ->withProperties(['nama_field' => 'nilai_baru'])
+            ->log('Log detail aktivitas');
+
+        $url = '/admin/catatan-aktivitas?causer_id='.$admin->id
+            .'&f_event=updated'
+            .'&f_subject_type='.urlencode($subjek::class)
+            .'&f_tanggal_mulai='.$hariIni
+            .'&f_tanggal_selesai='.$hariIni;
+
+        $page = $this->get($url)->assertOk()->inertiaPage();
+
+        $this->assertSame('logs', $page['props']['mode']);
+        $this->assertSame(1, $page['props']['logs']['total']);
+
+        $log = $page['props']['logs']['data'][0];
+
+        $this->assertSame($subjek::class, $log['subject_type']);
+        $this->assertSame($subjek->id, $log['subject_id']);
+        $this->assertSame('nilai_baru', $log['properties']['nama_field']);
     }
 }

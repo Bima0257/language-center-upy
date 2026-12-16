@@ -1,22 +1,11 @@
+import { formatTanggalWib } from '@/utils/tanggal';
+
 export function formatTanggal(value) {
-    return value
-        ? new Date(value).toLocaleDateString('id-ID', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        })
-        : '-';
+    return formatTanggalWib(value);
 }
 
 export function formatHari(value) {
-    return value
-        ? new Date(value).toLocaleDateString('id-ID', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        })
-        : '-';
+    return formatTanggalWib(value, { weekday: 'long' });
 }
 
 export function formatJam(value) {

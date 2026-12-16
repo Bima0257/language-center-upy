@@ -22,6 +22,10 @@ class PendaftaranUjianTestingSeeder extends Seeder
 {
     private const BUKTI_PATH = 'payments/pendaftaran-testing.png';
 
+    private const FOTO_PATH = 'photos/pendaftaran-testing.png';
+
+    private const KTM_PATH = 'ktm/pendaftaran-testing.png';
+
     public function run(): void
     {
         $this->call(RoleSeeder::class);
@@ -34,6 +38,7 @@ class PendaftaranUjianTestingSeeder extends Seeder
         $slot = $this->buatSlot($periode);
         $slotKedaluwarsa = $this->buatSlotKedaluwarsa($periode, $slot);
         $buktiPath = $this->buatBuktiPembayaran();
+        $this->buatDokumenPeserta();
 
         $distribusi = [
             ['status' => StatusPendaftaranUjian::PENDING, 'jumlah' => 16, 'dengan_bukti' => true, 'kedaluwarsa' => false],
@@ -66,7 +71,7 @@ class PendaftaranUjianTestingSeeder extends Seeder
     private function buatAdmin(): Pengguna
     {
         $admin = Pengguna::firstOrCreate(
-            ['email' => 'admin@toefl.test'],
+            ['email' => 'admin@ept.test'],
             [
                 'name' => 'Admin Testing Pendaftaran',
                 'password' => bcrypt('password'),
@@ -194,11 +199,21 @@ class PendaftaranUjianTestingSeeder extends Seeder
         return self::BUKTI_PATH;
     }
 
+    private function buatDokumenPeserta(): void
+    {
+        $binary = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+        );
+
+        Storage::disk('public')->put(self::FOTO_PATH, $binary);
+        Storage::disk('local')->put(self::KTM_PATH, $binary);
+    }
+
     private function buatPeserta(int $index): Pengguna
     {
         $nomor = str_pad((string) $index, 2, '0', STR_PAD_LEFT);
         $peserta = Pengguna::firstOrCreate(
-            ['email' => "testing.peserta{$nomor}@toefl.test"],
+            ['email' => "testing.peserta{$nomor}@ept.test"],
             [
                 'name' => "Peserta Testing {$nomor}",
                 'password' => bcrypt('password'),
@@ -207,6 +222,7 @@ class PendaftaranUjianTestingSeeder extends Seeder
             ],
         );
         $peserta->assignRole('peserta');
+        $peserta->update(['foto' => self::FOTO_PATH]);
 
         $jenis = match ($index % 3) {
             1 => JenisPeserta::MAHASISWA,
@@ -222,6 +238,7 @@ class PendaftaranUjianTestingSeeder extends Seeder
             [
                 'jenis_peserta' => $jenis,
                 'nomor_identitas' => $this->nomorIdentitas($jenis, $index),
+                'lokasi_ktm' => $jenis === JenisPeserta::MAHASISWA ? self::KTM_PATH : null,
                 'fakultas_id' => $fkip?->id,
                 'program_studi_id' => $pbi?->id,
                 'tahun_mulai' => match ($jenis) {
@@ -325,6 +342,6 @@ class PendaftaranUjianTestingSeeder extends Seeder
         $this->command->info('Hangus: '.($jumlahPerStatus[StatusPendaftaranUjian::EXPIRED->value] ?? 0));
         $this->command->info('URL ringkasan: /admin/pendaftaran-ujian/peserta');
         $this->command->info("URL detail: /admin/pendaftaran-ujian/peserta?ujian_id={$ujian->id}");
-        $this->command->info('Login admin: admin@toefl.test / password');
+        $this->command->info('Login admin: admin@ept.test / password');
     }
 }

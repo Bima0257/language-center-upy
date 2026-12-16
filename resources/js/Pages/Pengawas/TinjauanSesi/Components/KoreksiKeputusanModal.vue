@@ -10,8 +10,7 @@ defineEmits(['close', 'submit']);
 
 const reviewOptions = [
     { id: 'sah', name: 'Sah' },
-    { id: 'ujian_ulang', name: 'Ujian Ulang' },
-    { id: 'dibatalkan', name: 'Dibatalkan' },
+    { id: 'tidak_sah', name: 'Tidak Sah' },
 ];
 </script>
 
@@ -40,10 +39,12 @@ const reviewOptions = [
                 <DropDown
                     v-model="form.status_tinjauan"
                     :options="reviewOptions"
-                    label="Keputusan Baru"
+                    label="Keputusan Baru *"
                     placeholder="Pilih keputusan"
                     option-label="name"
                     option-value="id"
+                    required
+                    :invalid="Boolean(form.errors.status_tinjauan)"
                 />
                 <p v-if="form.errors.status_tinjauan" class="mt-1 text-xs text-error-red">
                     {{ form.errors.status_tinjauan }}
@@ -55,9 +56,12 @@ const reviewOptions = [
                 <BaseTextarea
                     v-model="form.catatan_koreksi"
                     rows="4"
+                    maxlength="2000"
                     placeholder="Alasan koreksi keputusan..."
                     required
+                    :error="Boolean(form.errors.catatan_koreksi)"
                 />
+                <p class="mt-1 text-xs text-text-muted">Wajib diisi, maksimal 2000 karakter.</p>
                 <p v-if="form.errors.catatan_koreksi" class="mt-1 text-xs text-error-red">
                     {{ form.errors.catatan_koreksi }}
                 </p>

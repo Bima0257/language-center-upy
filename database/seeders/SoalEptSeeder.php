@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\JenisSection;
 use App\Models\BankSoal;
 use App\Models\PartSoal;
 use App\Models\ProgramTes;
@@ -19,13 +20,19 @@ class SoalEptSeeder extends Seeder
     public function run(): void
     {
         $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
-        $listening = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->firstOrFail();
-        $reading = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->firstOrFail();
+        $listening = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->firstOrFail();
+        $reading = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::READING->value)
+            ->firstOrFail();
         $data = require database_path('seeders/data/ept_questions.php');
         $audioUkuran = $this->pastikanAudioDemo();
 
         foreach (['Bank Soal Ujian Resmi', 'Bank Soal Ujian Tryout'] as $namaBank) {
-            $bank = BankSoal::where('nama', $namaBank)->firstOrFail();
+            $bank = BankSoal::where('program_tes_id', $ept->id)
+                ->where('nama', $namaBank)
+                ->firstOrFail();
 
             if (Soal::where('bank_soal_id', $bank->id)->exists()) {
                 $this->selaraskanMediaAudio($bank, $audioUkuran);
@@ -89,13 +96,14 @@ class SoalEptSeeder extends Seeder
     ): void {
         $partSoal = PartSoal::where('bank_soal_id', $bank->id)->get();
 
-        $part = function (string $sectionId, string $nama) use ($partSoal): string {
+        $part = function (string $sectionId, int $urutan) use ($partSoal): string {
             $hasil = $partSoal->first(
-                fn (PartSoal $item): bool => $item->section_id === $sectionId && $item->nama === $nama,
+                fn (PartSoal $item): bool => $item->section_id === $sectionId
+                    && (int) $item->urutan === $urutan,
             );
 
             if ($hasil === null) {
-                throw new \RuntimeException("Part soal {$nama} tidak ditemukan.");
+                throw new \RuntimeException("Part soal urutan {$urutan} pada section {$sectionId} tidak ditemukan.");
             }
 
             return $hasil->id;
@@ -112,11 +120,11 @@ class SoalEptSeeder extends Seeder
         $urutanMembaca = 1;
         $urutanMenyimak = 1;
 
-        $partMembacaPassage = $part($reading->id, 'Reading Part 1');
-        $partMembacaIndividual = $part($reading->id, 'Reading Part 2');
-        $partMenyimakIndividu = $part($listening->id, 'Listening Part 1');
-        $partMenyimakPercakapan = $part($listening->id, 'Listening Part 2');
-        $partMenyimakTalk = $part($listening->id, 'Listening Part 3');
+        $partMembacaPassage = $part($reading->id, 1);
+        $partMembacaIndividual = $part($reading->id, 2);
+        $partMenyimakIndividu = $part($listening->id, 1);
+        $partMenyimakPercakapan = $part($listening->id, 2);
+        $partMenyimakTalk = $part($listening->id, 3);
 
         $buatMateri = function (string $judul, ?string $isiTeks, bool $denganAudio) use (
             &$materiRows,

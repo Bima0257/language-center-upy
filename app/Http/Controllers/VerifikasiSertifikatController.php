@@ -14,6 +14,11 @@ class VerifikasiSertifikatController extends Controller
         private LayananSertifikat $layananSertifikat,
     ) {}
 
+    public function scan(): Response
+    {
+        return Inertia::render('Sertifikat/Scan/index');
+    }
+
     public function show(string $token): Response
     {
         $sertifikat = $this->sertifikatRepo->temukanDenganToken($token);

@@ -7,6 +7,7 @@ import { computed, watch } from 'vue';
 const props = defineProps({
     programTes: { type: Array, default: () => [] },
     bankSoal: { type: Array, default: () => [] },
+    bankDenganSection: { type: Array, default: () => [] },
     programStudi: { type: Array, default: () => [] },
 });
 
@@ -16,7 +17,8 @@ const form = useForm({
     judul: '',
     deskripsi: '',
     mode: 'tryout',
-    durasi_menit: 160,
+    pelaksanaan: 'online',
+    durasi_menit: 0,
     lingkup: 'umum',
     program_studi_ids: [],
 });
@@ -51,6 +53,7 @@ function submit() {
                     :form="form"
                     :program-tes="programTes"
                     :bank-soal-tersaring="bankSoalTersaring"
+                    :bank-dengan-section="bankDenganSection"
                     :program-studi="programStudi"
                     creating
                     @submit="submit"

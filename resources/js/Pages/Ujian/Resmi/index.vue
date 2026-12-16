@@ -9,6 +9,7 @@ import { IconCalendarEvent } from '@tabler/icons-vue';
 
 const props = defineProps({
     periodeUjian: { type: Array, default: () => [] },
+    ujianDenganPendaftaranAktif: { type: Array, default: () => [] },
 });
 
 const daftarUjian = computed(() => {
@@ -42,12 +43,13 @@ const daftarUjian = computed(() => {
             description="Saat ini belum ada ujian resmi yang berjadwal untuk Anda."
         />
 
-        <div v-else class="space-y-5">
+        <div v-else class="space-y-4 sm:space-y-5">
             <KartuUjianResmi
                 v-for="grup in daftarUjian"
                 :key="grup.ujian.id"
                 :ujian="grup.ujian"
                 :periode="grup.periode"
+                :ada-pendaftaran-aktif-ujian="ujianDenganPendaftaranAktif.includes(grup.ujian.id)"
             />
         </div>
     </TataLetakDasbor>

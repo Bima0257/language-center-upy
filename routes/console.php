@@ -19,3 +19,7 @@ Schedule::command('ujian:selesaikan-kedaluwarsa')
 Schedule::command('ujian:kirim-pengingat')
     ->dailyAt('08:00')
     ->withoutOverlapping();
+
+Schedule::command('notifikasi:bersihkan')
+    ->daily()
+    ->withoutOverlapping();

@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Ujian;
 
+use App\Enums\JenisSection;
+use App\Enums\PelaksanaanUjian;
 use App\Models\BankSoal;
 use App\Models\MateriSoal;
 use App\Models\PartSoal;
 use App\Models\PartUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
+use App\Models\ProgramStudi;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\SesiUjian;
@@ -17,6 +20,7 @@ use App\Models\Ujian;
 use App\Modules\Ujian\Services\LayananUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -33,7 +37,7 @@ class UjianTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -70,6 +74,16 @@ class UjianTest extends TestCase
         return $ujian->partUjian()->where('section_id', $section->id)->firstOrFail();
     }
 
+    private function partMenyimakTanpaJadwal(): PartUjian
+    {
+        $ujian = $this->ujianTanpaJadwal();
+        $section = Section::where('program_tes_id', $ujian->program_tes_id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->firstOrFail();
+
+        return $ujian->partUjian()->where('section_id', $section->id)->firstOrFail();
+    }
+
     /**
      * @return array<int, array{soal_id: string, nomor: int}>
      */
@@ -84,6 +98,24 @@ class UjianTest extends TestCase
                 'nomor' => $indeks + 1,
             ])
             ->all();
+    }
+
+    /**
+     * @param  array<int, string>  $soalIds
+     * @return array<int, array{soal_id: string, nomor: int}>
+     */
+    private function payloadUrutanSoalDariIds(array $soalIds): array
+    {
+        $payload = [];
+
+        foreach (array_values($soalIds) as $indeks => $soalId) {
+            $payload[] = [
+                'soal_id' => $soalId,
+                'nomor' => $indeks + 1,
+            ];
+        }
+
+        return $payload;
     }
 
     public function test_part_ujian_tidak_dapat_dihapus_jika_ujian_sudah_punya_jadwal(): void
@@ -152,6 +184,171 @@ class UjianTest extends TestCase
         $this->assertDatabaseMissing('ujian', ['judul' => 'Ujian Resmi Tanpa Soal']);
     }
 
+    public function test_admin_dapat_membuat_ujian_offline_tanpa_bank_soal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/ujian', [
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Offline Tanpa Bank Soal',
+            'deskripsi' => 'Ujian resmi yang dilaksanakan offline.',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 90,
+        ])->assertRedirect(route('admin.ujian.daftar', [
+            'program_tes_id' => $programTes->id,
+            'pelaksanaan' => 'offline',
+        ]));
+
+        $ujian = Ujian::where('judul', 'Ujian Offline Tanpa Bank Soal')->firstOrFail();
+
+        $this->assertSame(PelaksanaanUjian::OFFLINE, $ujian->pelaksanaan);
+        $this->assertSame(90, $ujian->durasi_menit);
+        $this->assertSame(0, $ujian->partUjian()->count());
+
+        $this->get(route('admin.ujian.detail', $ujian))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Ujian/show')
+                ->where('ujian.pelaksanaan', 'offline')
+                ->where('ujian.durasi_menit', 90));
+    }
+
+    public function test_pembuatan_ujian_offline_mewajibkan_durasi(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/ujian', [
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Offline Tanpa Durasi',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+        ])->assertSessionHasErrors('durasi_menit');
+
+        $this->assertDatabaseMissing('ujian', ['judul' => 'Ujian Offline Tanpa Durasi']);
+    }
+
+    public function test_tryout_tidak_dapat_dibuat_dengan_pelaksanaan_offline(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->post('/admin/ujian', [
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Try Out Offline Ditolak',
+            'mode' => 'tryout',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+        ])->assertSessionHasErrors('pelaksanaan');
+
+        $this->assertDatabaseMissing('ujian', ['judul' => 'Try Out Offline Ditolak']);
+    }
+
+    public function test_layanan_menolak_pembuatan_tryout_offline(): void
+    {
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $this->expectException(ValidationException::class);
+
+        app(LayananUjian::class)->buatDenganPart([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Try Out Offline Lewat Layanan',
+            'mode' => 'tryout',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+        ]);
+    }
+
+    public function test_pelaksanaan_ujian_tidak_dapat_diubah_setelah_dibuat(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::create([
+            'program_tes_id' => ProgramTes::where('nama', 'EPT')->firstOrFail()->id,
+            'judul' => 'Ujian Offline Terkunci',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 90,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('admin.ujian.perbarui', $ujian), [
+            'program_tes_id' => $ujian->program_tes_id,
+            'judul' => $ujian->judul,
+            'mode' => 'official',
+            'pelaksanaan' => 'online',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ])->assertSessionHasErrors('pelaksanaan');
+
+        $this->assertSame(PelaksanaanUjian::OFFLINE, $ujian->fresh()->pelaksanaan);
+        $this->assertSame(90, $ujian->fresh()->durasi_menit);
+    }
+
+    public function test_admin_dapat_memperbarui_durasi_ujian_offline(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::create([
+            'program_tes_id' => ProgramTes::where('nama', 'EPT')->firstOrFail()->id,
+            'judul' => 'Ujian Offline Durasi',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 90,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('admin.ujian.perbarui', $ujian), [
+            'program_tes_id' => $ujian->program_tes_id,
+            'judul' => $ujian->judul,
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 120,
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertSame(120, $ujian->fresh()->durasi_menit);
+    }
+
+    public function test_ujian_offline_dapat_diaktifkan_tanpa_soal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::create([
+            'program_tes_id' => ProgramTes::where('nama', 'EPT')->firstOrFail()->id,
+            'judul' => 'Ujian Offline Nonaktif',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+            'aktif' => false,
+        ]);
+
+        $this->put(route('admin.ujian.perbarui', $ujian), [
+            'program_tes_id' => $ujian->program_tes_id,
+            'judul' => $ujian->judul,
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertTrue($ujian->fresh()->aktif);
+    }
+
     public function test_tamu_diarahkan_ke_login(): void
     {
         $this->get('/admin/ujian')->assertRedirect('/login');
@@ -199,18 +396,97 @@ class UjianTest extends TestCase
         $programTes = ProgramTes::where('aktif', true)
             ->whereHas('ujian')
             ->firstOrFail();
-        $jumlahUjian = Ujian::where('program_tes_id', $programTes->id)->count();
+        $jumlahUjian = Ujian::where('program_tes_id', $programTes->id)
+            ->where('pelaksanaan', 'online')
+            ->count();
 
-        $this->get('/admin/ujian?program_tes_id='.$programTes->id)->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/Ujian/index')
-            ->where('programTesTerpilihId', $programTes->id)
-            ->where('programTesTerpilih.id', $programTes->id)
-            ->has('ujian', $jumlahUjian)
-            ->where('ujian', function (Collection $ujian) use ($programTes): bool {
-                return $ujian->every(
-                    fn (array $item): bool => $item['program_tes_id'] === $programTes->id,
-                );
-            }));
+        $this->get('/admin/ujian?program_tes_id='.$programTes->id.'&pelaksanaan=online')
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Ujian/index')
+                ->where('programTesTerpilihId', $programTes->id)
+                ->where('programTesTerpilih.id', $programTes->id)
+                ->where('pelaksanaanTerpilih', 'online')
+                ->has('ujian', $jumlahUjian)
+                ->where('ujian', function (Collection $ujian) use ($programTes): bool {
+                    return $ujian->every(
+                        fn (array $item): bool => $item['program_tes_id'] === $programTes->id
+                            && $item['pelaksanaan'] === 'online',
+                    );
+                }));
+    }
+
+    public function test_halaman_daftar_memfilter_ujian_berdasarkan_pelaksanaan(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('aktif', true)
+            ->whereHas('ujian')
+            ->firstOrFail();
+        $ujianOnline = Ujian::where('program_tes_id', $programTes->id)
+            ->where('pelaksanaan', 'online')
+            ->firstOrFail();
+        $ujianOffline = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Offline Filter Pelaksanaan',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 0,
+            'aktif' => true,
+        ]);
+
+        $pageOnline = $this->get('/admin/ujian?program_tes_id='.$programTes->id.'&pelaksanaan=online')
+            ->assertOk()
+            ->inertiaPage();
+        $idsOnline = collect($pageOnline['props']['ujian'])->pluck('id');
+
+        $this->assertSame('online', $pageOnline['props']['pelaksanaanTerpilih']);
+        $this->assertTrue($idsOnline->contains($ujianOnline->id));
+        $this->assertFalse($idsOnline->contains($ujianOffline->id));
+
+        $pageOffline = $this->get('/admin/ujian?program_tes_id='.$programTes->id.'&pelaksanaan=offline')
+            ->assertOk()
+            ->inertiaPage();
+        $idsOffline = collect($pageOffline['props']['ujian'])->pluck('id');
+
+        $this->assertSame('offline', $pageOffline['props']['pelaksanaanTerpilih']);
+        $this->assertTrue($idsOffline->contains($ujianOffline->id));
+        $this->assertFalse($idsOffline->contains($ujianOnline->id));
+    }
+
+    public function test_halaman_daftar_secara_default_memfilter_pelaksanaan_online(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('aktif', true)
+            ->whereHas('ujian')
+            ->firstOrFail();
+        $ujianOffline = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Offline Default Filter',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
+            'lingkup' => 'umum',
+            'durasi_menit' => 0,
+            'aktif' => true,
+        ]);
+
+        $page = $this->get('/admin/ujian?program_tes_id='.$programTes->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('online', $page['props']['pelaksanaanTerpilih']);
+        $this->assertFalse(collect($page['props']['ujian'])->pluck('id')->contains($ujianOffline->id));
+    }
+
+    public function test_halaman_daftar_menolak_pelaksanaan_tidak_dikenal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('aktif', true)->firstOrFail();
+
+        $this->get('/admin/ujian?program_tes_id='.$programTes->id.'&pelaksanaan=hybrid')
+            ->assertSessionHasErrors('pelaksanaan');
     }
 
     public function test_admin_dapat_memperbarui_ujian_dari_form_daftar(): void
@@ -306,7 +582,10 @@ class UjianTest extends TestCase
             'mode' => 'tryout',
             'lingkup' => 'umum',
             'durasi_menit' => 120,
-        ])->assertRedirect();
+        ])->assertRedirect(route('admin.ujian.daftar', [
+            'program_tes_id' => $programTes->id,
+            'pelaksanaan' => 'online',
+        ]));
 
         $ujian = Ujian::where('judul', 'Ujian Baru 2026')->first();
 
@@ -587,7 +866,7 @@ class UjianTest extends TestCase
             ->get();
         $soalIds = $barisSoal->pluck('soal_id')->all();
         $kelompok = $barisSoal
-            ->groupBy(fn (SoalPartUjian $baris): string => (string) ($baris->soal->part_soal_id ?? 'none'))
+            ->groupBy(fn (SoalPartUjian $baris): string => (string) ($baris->soal->materi_soal_id ?? 'none'))
             ->first(fn ($items): bool => $items->count() >= 2);
 
         $this->assertNotNull($kelompok);
@@ -622,6 +901,297 @@ class UjianTest extends TestCase
             $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
         );
         $this->assertSame(count($soalIds), $partUjian->soalPartUjian()->count());
+    }
+
+    public function test_admin_tidak_dapat_menukar_soal_antar_materi_soal_reading(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMembacaTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values();
+        $soalIds = $barisSoal->pluck('soal_id')->all();
+        $indeksPerMateri = [];
+
+        foreach ($barisSoal as $indeks => $baris) {
+            $materiId = (string) ($baris->soal->materi_soal_id ?? 'none');
+
+            if ($materiId !== 'none') {
+                $indeksPerMateri[$materiId][] = $indeks;
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(2, count($indeksPerMateri));
+        $kelompok = array_values($indeksPerMateri);
+        $indeksA = $kelompok[0][0];
+        $indeksB = $kelompok[1][0];
+        [$soalIds[$indeksA], $soalIds[$indeksB]] = [$soalIds[$indeksB], $soalIds[$indeksA]];
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoalDariIds($soalIds),
+        ])->assertSessionHasErrors('urutan_soal');
+
+        $this->assertSame(
+            $barisSoal->pluck('soal_id')->all(),
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
+    }
+
+    public function test_admin_tidak_dapat_memindahkan_blok_materi_soal_reading(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMembacaTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values();
+        $soalIds = $barisSoal->pluck('soal_id')->all();
+        $soalPerMateri = [];
+        $soalStandalone = [];
+
+        foreach ($barisSoal as $baris) {
+            $materiId = $baris->soal->materi_soal_id;
+
+            if ($materiId === null) {
+                $soalStandalone[] = $baris->soal_id;
+
+                continue;
+            }
+
+            $soalPerMateri[(string) $materiId][] = $baris->soal_id;
+        }
+
+        $this->assertGreaterThanOrEqual(2, count($soalPerMateri));
+        $soalIdsBaru = [];
+
+        foreach (array_reverse(array_values($soalPerMateri)) as $kelompok) {
+            $soalIdsBaru = array_merge($soalIdsBaru, $kelompok);
+        }
+
+        $soalIdsBaru = array_merge($soalIdsBaru, $soalStandalone);
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoalDariIds($soalIdsBaru),
+        ])->assertSessionHasErrors('urutan_soal');
+
+        $this->assertSame(
+            $soalIds,
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
+    }
+
+    public function test_admin_dapat_mengatur_urutan_soal_standalone_reading(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMembacaTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values();
+        $soalIds = $barisSoal->pluck('soal_id')->all();
+        $posisiStandalone = [];
+
+        foreach ($barisSoal as $indeks => $baris) {
+            if ($baris->soal->materi_soal_id === null) {
+                $posisiStandalone[] = $indeks;
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(2, count($posisiStandalone));
+        $idStandaloneDibalik = array_reverse(array_map(
+            fn (int $indeks): string => (string) $soalIds[$indeks],
+            $posisiStandalone,
+        ));
+
+        foreach ($posisiStandalone as $urutan => $indeks) {
+            $soalIds[$indeks] = $idStandaloneDibalik[$urutan];
+        }
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoalDariIds($soalIds),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            $soalIds,
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
+    }
+
+    public function test_admin_tidak_dapat_mengatur_urutan_soal_listening_part_1(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMenyimakTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values();
+        $soalIds = $barisSoal->pluck('soal_id')->all();
+        $barisPertama = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->firstOrFail();
+        $partSoalPertama = (string) $barisPertama->soal->part_soal_id;
+        $posisi = [];
+
+        foreach ($barisSoal as $indeks => $baris) {
+            if ((string) $baris->soal->part_soal_id === $partSoalPertama) {
+                $posisi[] = $indeks;
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(2, count($posisi));
+        $idDibalik = array_reverse(array_map(
+            fn (int $indeks): string => (string) $soalIds[$indeks],
+            $posisi,
+        ));
+
+        foreach ($posisi as $urutan => $indeks) {
+            $soalIds[$indeks] = $idDibalik[$urutan];
+        }
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoalDariIds($soalIds),
+        ])->assertSessionHasErrors('urutan_soal');
+
+        $this->assertSame(
+            $barisSoal->pluck('soal_id')->all(),
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
+    }
+
+    public function test_admin_tidak_dapat_memindahkan_blok_materi_soal_listening(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMenyimakTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values();
+        $soalIds = $barisSoal->pluck('soal_id')->all();
+        $grupMateriPerPartSoal = [];
+
+        foreach ($barisSoal as $indeks => $baris) {
+            $partSoalId = (string) ($baris->soal->part_soal_id ?? 'none');
+            $materiId = (string) ($baris->soal->materi_soal_id ?? 'none');
+            $grupMateriPerPartSoal[$partSoalId][$materiId][] = $indeks;
+        }
+
+        $grupMateri = collect($grupMateriPerPartSoal)
+            ->first(fn (array $materi): bool => collect($materi)
+                ->filter(fn (array $indeks): bool => count($indeks) >= 2)
+                ->count() >= 2);
+        $this->assertNotNull($grupMateri);
+
+        $idMateri = array_values(array_filter(
+            array_keys($grupMateri),
+            fn (string $id): bool => $id !== 'none',
+        ));
+        $posisi = [];
+
+        foreach ($grupMateri as $daftarIndeks) {
+            foreach ($daftarIndeks as $indeks) {
+                $posisi[] = $indeks;
+            }
+        }
+
+        sort($posisi);
+        $idBaru = [];
+
+        foreach (array_reverse($idMateri) as $materiId) {
+            foreach ($grupMateri[$materiId] as $indeks) {
+                $idBaru[] = $soalIds[$indeks];
+            }
+        }
+
+        foreach ($posisi as $urutan => $indeks) {
+            $soalIds[$indeks] = $idBaru[$urutan];
+        }
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoalDariIds($soalIds),
+        ])->assertSessionHasErrors('urutan_soal');
+
+        $this->assertSame(
+            $barisSoal->pluck('soal_id')->all(),
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
+    }
+
+    public function test_admin_tidak_dapat_memecah_blok_materi_soal_listening(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMenyimakTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $barisSoal = SoalPartUjian::with('soal')
+            ->where('part_ujian_id', $partUjian->id)
+            ->orderBy('urutan')
+            ->get()
+            ->values();
+        $soalIds = $barisSoal->pluck('soal_id')->all();
+        $indeksPerPartSoal = [];
+
+        foreach ($barisSoal as $indeks => $baris) {
+            $partSoalId = (string) ($baris->soal->part_soal_id ?? 'none');
+            $materiId = (string) ($baris->soal->materi_soal_id ?? 'none');
+
+            if ($materiId !== 'none') {
+                $indeksPerPartSoal[$partSoalId][$materiId][] = $indeks;
+            }
+        }
+
+        $kelompokMateri = collect($indeksPerPartSoal)
+            ->first(fn (array $materi): bool => collect($materi)
+                ->filter(fn (array $indeks): bool => count($indeks) >= 2)
+                ->count() >= 2);
+        $this->assertNotNull($kelompokMateri);
+        $materiIds = array_keys($kelompokMateri);
+        $indeksA = $kelompokMateri[$materiIds[0]][0];
+        $indeksB = $kelompokMateri[$materiIds[1]][0];
+        [$soalIds[$indeksA], $soalIds[$indeksB]] = [$soalIds[$indeksB], $soalIds[$indeksA]];
+
+        $this->patch(route('admin.ujian.part.susunan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan_soal' => $this->payloadUrutanSoalDariIds($soalIds),
+        ])->assertSessionHasErrors('urutan_soal');
+
+        $this->assertSame(
+            $barisSoal->pluck('soal_id')->all(),
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
+    }
+
+    public function test_admin_tidak_dapat_mengatur_urutan_soal_listening_lewat_endpoint_urutan(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partUjian = $this->partMenyimakTanpaJadwal();
+        $partUjian->ujian->update(['aktif' => false]);
+        $soalAwal = $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all();
+
+        $this->patch(route('admin.ujian.part.soal.urutan', [$partUjian->ujian_id, $partUjian->id]), [
+            'urutan' => $this->payloadUrutanSoal($partUjian),
+        ])->assertSessionHasErrors('urutan_soal');
+
+        $this->assertSame(
+            $soalAwal,
+            $partUjian->soalPartUjian()->orderBy('urutan')->pluck('soal_id')->all(),
+        );
     }
 
     public function test_admin_tidak_dapat_memindahkan_soal_ke_part_lain(): void
@@ -707,7 +1277,7 @@ class UjianTest extends TestCase
 
         SesiUjian::create([
             'ujian_id' => $partUjian->ujian_id,
-            'pengguna_id' => Pengguna::where('email', 'peserta@toefl.test')->firstOrFail()->id,
+            'pengguna_id' => Pengguna::where('email', 'peserta@ept.test')->firstOrFail()->id,
             'dimulai_pada' => now(),
         ]);
 
@@ -771,6 +1341,56 @@ class UjianTest extends TestCase
             'id' => $ujian->id,
             'program_tes_id' => $programTes->id,
         ]);
+    }
+
+    public function test_ujian_dengan_prodi_nonaktif_dapat_diperbarui_tanpa_menambah_prodi_nonaktif_baru(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $prodiAktif = ProgramStudi::where('kode', 'PBI')->firstOrFail();
+        $prodiNonaktif = ProgramStudi::where('kode', 'TI')->firstOrFail();
+        $prodiNonaktif->update(['aktif' => false]);
+
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Prodi Nonaktif',
+            'mode' => 'tryout',
+            'lingkup' => 'prodi',
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+        $ujian->programStudi()->sync([$prodiAktif->id, $prodiNonaktif->id]);
+
+        $this->put("/admin/ujian/{$ujian->id}", [
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Prodi Nonaktif Diperbarui',
+            'mode' => 'tryout',
+            'lingkup' => 'prodi',
+            'program_studi_ids' => [$prodiAktif->id, $prodiNonaktif->id],
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('Ujian Prodi Nonaktif Diperbarui', $ujian->fresh()->judul);
+        $this->assertTrue($ujian->fresh()->programStudi()->where('program_studi.id', $prodiNonaktif->id)->exists());
+
+        $prodiNonaktifBaru = ProgramStudi::create([
+            'fakultas_id' => $prodiNonaktif->fakultas_id,
+            'kode' => 'TINON',
+            'nama' => 'Prodi Nonaktif Baru',
+            'aktif' => false,
+        ]);
+
+        $this->put("/admin/ujian/{$ujian->id}", [
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Prodi Nonaktif Diperbarui',
+            'mode' => 'tryout',
+            'lingkup' => 'prodi',
+            'program_studi_ids' => [$prodiAktif->id, $prodiNonaktifBaru->id],
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ])->assertSessionHasErrors('program_studi_ids.1');
     }
 
     public function test_part_ujian_dari_parent_lain_tidak_dapat_diakses(): void
@@ -879,6 +1499,92 @@ class UjianTest extends TestCase
         $this->post("/admin/ujian/{$ujian->id}/sinkronkan-part")->assertRedirect();
 
         $this->assertEquals($before, $ujian->fresh()->partUjian()->count());
+    }
+
+    public function test_pembuatan_ujian_tryout_tanpa_soal_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Soal Tryout Tanpa Soal',
+            'aktif' => true,
+        ]);
+
+        $this->post('/admin/ujian', [
+            'program_tes_id' => $programTes->id,
+            'bank_soal_id' => $bankSoal->id,
+            'judul' => 'Try Out Tanpa Soal',
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->assertDatabaseMissing('ujian', ['judul' => 'Try Out Tanpa Soal']);
+    }
+
+    public function test_part_ujian_tidak_dapat_dipindah_ke_section_program_tes_lain_atau_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $bankSoal = BankSoal::where('program_tes_id', $programTes->id)->firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)->firstOrFail();
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Part Section Uji',
+            'mode' => 'tryout',
+            'lingkup' => 'umum',
+            'durasi_menit' => 60,
+            'aktif' => false,
+        ]);
+        $part = PartUjian::create([
+            'ujian_id' => $ujian->id,
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'judul' => 'Part Asal',
+            'urutan' => 1,
+            'jumlah_soal' => 0,
+        ]);
+        $programTesLain = ProgramTes::create([
+            'kode' => '780',
+            'nama' => 'Program Tes Lain Part Ujian',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+        $sectionLain = Section::create([
+            'program_tes_id' => $programTesLain->id,
+            'kode' => '780001',
+            'nama' => 'Section Program Tes Lain',
+            'urutan' => 1,
+            'durasi_menit' => 30,
+            'aktif' => true,
+        ]);
+        $sectionNonaktif = Section::create([
+            'program_tes_id' => $programTes->id,
+            'kode' => '780002',
+            'nama' => 'Section Nonaktif Part Ujian',
+            'urutan' => 99,
+            'durasi_menit' => 30,
+            'aktif' => false,
+        ]);
+
+        $this->put(route('admin.ujian.part.perbarui', [$ujian->id, $part->id]), [
+            'section_id' => $sectionLain->id,
+            'judul' => 'Part Pindah Program Lain',
+        ])->assertSessionHasErrors('section_id');
+
+        $this->put(route('admin.ujian.part.perbarui', [$ujian->id, $part->id]), [
+            'section_id' => $sectionNonaktif->id,
+            'judul' => 'Part Pindah Section Nonaktif',
+        ])->assertSessionHasErrors('section_id');
+
+        $this->assertDatabaseHas('part_ujian', [
+            'id' => $part->id,
+            'section_id' => $section->id,
+            'judul' => 'Part Asal',
+        ]);
     }
 
     public function test_sinkronisasi_ujian_aktif_ditolak(): void

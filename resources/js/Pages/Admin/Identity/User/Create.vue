@@ -8,17 +8,20 @@ import BaseCard from '@/Components/Base/BaseCard.vue';
 import BaseCheckboxGroup from '@/Components/Base/BaseCheckboxGroup.vue';
 import BaseFieldLabel from '@/Components/Base/BaseFieldLabel.vue';
 import BaseInput from '@/Components/Base/BaseInput.vue';
+import BaseInputError from '@/Components/Base/BaseInputError.vue';
 import BaseModal from '@/Components/Base/BaseModal.vue';
 import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
 import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
 import BaseToggle from '@/Components/Base/BaseToggle.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
+import PasswordStrengthCheck from '@/Components/Shared/PasswordStrengthCheck.vue';
 import {
     jenisPesertaIdentitasLabel,
     jenisPesertaLabel,
     jenisPesertaOptions,
     labelIdentitasPeserta,
 } from '@/constants/jenisPeserta';
+import { jenisKelaminOptions, labelJenisKelamin } from '@/constants/jenisKelamin';
 import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-vue';
 
 const props = defineProps({
@@ -40,6 +43,51 @@ const rowMemerlukanAkademik = computed(() => isPesertaRow.value && ['mahasiswa',
 const rowMemerlukanTahun = computed(() => isPesertaRow.value && rowJenisPeserta.value === 'mahasiswa');
 const rowLabelIdentitas = computed(() => labelIdentitasPeserta(rowJenisPeserta.value));
 
+const labelField = {
+    name: 'Nama',
+    username: 'Username',
+    email: 'Email',
+    password: 'Password',
+    status: 'Status',
+    role_ids: 'Role',
+    jenis_peserta: 'Jenis Peserta',
+    jenis_kelamin: 'Jenis Kelamin',
+    nomor_identitas: 'Nomor Identitas',
+    program_studi_id: 'Program Studi',
+    tahun_mulai: 'Tahun Angkatan',
+};
+
+const daftarErrorValidasi = computed(() => {
+    const errors = bulkForm.errors || {};
+    const daftar = [];
+
+    if (errors.users) daftar.push(errors.users);
+
+    for (const [key, message] of Object.entries(errors)) {
+        const match = key.match(/^users\.(\d+)(?:\.(.+))?$/);
+
+        if (!match) continue;
+
+        const rowNumber = Number(match[1]) + 1;
+        const field = match[2] ? match[2].split('.')[0] : null;
+        const label = field ? (labelField[field] ?? field) : 'Data';
+
+        daftar.push(`Baris ${rowNumber} (${label}): ${message}`);
+    }
+
+    return daftar;
+});
+
+function currentFieldError(field) {
+    if (editingIndex.value === null) return null;
+
+    const prefix = `users.${editingIndex.value}.${field}`;
+    const key = Object.keys(bulkForm.errors || {})
+        .find((errorKey) => errorKey === prefix || errorKey.startsWith(`${prefix}.`));
+
+    return key ? bulkForm.errors[key] : null;
+}
+
 const rowForm = ref(emptyRow());
 
 watch(() => rowForm.value.jenis_peserta, (jenisBaru) => {
@@ -57,6 +105,7 @@ function emptyRow() {
         status: true,
         role_ids: [],
         jenis_peserta: 'mahasiswa',
+        jenis_kelamin: '',
         nomor_identitas: '',
         program_studi_id: null,
         tahun_mulai: '',
@@ -79,6 +128,7 @@ function openEdit(index) {
 
 function closeModal() {
     showModal.value = false;
+    localError.value = '';
 }
 
 function commitRow() {
@@ -94,6 +144,13 @@ function commitRow() {
         return;
     }
 
+    const passwordValid = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(rowForm.value.password || '');
+
+    if (!passwordValid) {
+        localError.value = 'Password minimal 8 karakter dan harus mengandung huruf besar, huruf kecil, angka, dan simbol.';
+        return;
+    }
+
     if (!rowForm.value.role_ids.length) {
         localError.value = 'Minimal satu role harus dipilih.';
         return;
@@ -101,7 +158,10 @@ function commitRow() {
 
     const duplicate = rows.value.some((row, index) =>
         index !== editingIndex.value
-        && (row.username === rowForm.value.username || row.email === rowForm.value.email),
+        && (
+            row.username === rowForm.value.username
+            || String(row.email).trim().toLowerCase() === String(rowForm.value.email).trim().toLowerCase()
+        ),
     );
 
     if (duplicate) {
@@ -111,6 +171,11 @@ function commitRow() {
 
     const jenisPeserta = rowForm.value.jenis_peserta || 'mahasiswa';
     const isPeserta = rowForm.value.role_ids.some(id => roleNames.value[id] === 'peserta');
+
+    if (isPeserta && !rowForm.value.jenis_kelamin) {
+        localError.value = 'Jenis kelamin wajib dipilih untuk peserta.';
+        return;
+    }
 
     if (isPeserta && !rowForm.value.nomor_identitas) {
         localError.value = 'Nomor identitas wajib diisi untuk peserta.';
@@ -149,6 +214,7 @@ function submit() {
     bulkForm.users = rows.value;
     bulkForm.post(route('admin.identity.users.bulk.store'), {
         preserveScroll: true,
+        preserveState: true,
     });
 }
 </script>
@@ -196,6 +262,7 @@ function submit() {
                                 <p class="text-body-md font-medium text-text-heading">{{ row.name }}</p>
                                 <p v-if="row.role_ids.some(id => roleNames[id] === 'peserta')" class="text-label-md text-text-muted">
                                     {{ jenisPesertaLabel[row.jenis_peserta] }}
+                                    · {{ labelJenisKelamin(row.jenis_kelamin) }}
                                     · {{ jenisPesertaIdentitasLabel[row.jenis_peserta] }}: {{ row.nomor_identitas || '-' }}
                                 </p>
                             </td>
@@ -241,11 +308,16 @@ function submit() {
             </div>
         </BaseCard>
 
-        <div v-if="localError" class="mt-3 rounded-xl bg-error-container px-4 py-3 text-body-md text-on-error-container">
+        <div v-if="localError && !showModal" class="mt-3 rounded-xl bg-error-container px-4 py-3 text-body-md text-on-error-container">
             {{ localError }}
         </div>
-        <div v-if="bulkForm.errors.users" class="mt-3 rounded-xl bg-error-container px-4 py-3 text-body-md text-on-error-container">
-            {{ bulkForm.errors.users }}
+        <div v-if="daftarErrorValidasi.length" class="mt-3 rounded-xl bg-error-container px-4 py-3 text-body-md text-on-error-container">
+            <p class="font-semibold">Periksa kembali data berikut:</p>
+            <ul class="mt-1 list-disc space-y-1 pl-5">
+                <li v-for="message in daftarErrorValidasi" :key="message">
+                    {{ message }}
+                </li>
+            </ul>
         </div>
 
         <BaseModal :show="showModal" max-width="3xl" @close="closeModal">
@@ -255,27 +327,39 @@ function submit() {
                 </div>
             </BaseModalHeader>
             <div class="space-y-4 p-6">
+                <div v-if="localError" class="rounded-xl bg-error-container px-4 py-3 text-body-md text-on-error-container">
+                    {{ localError }}
+                </div>
                 <div>
                     <BaseFieldLabel required>Nama</BaseFieldLabel>
-                    <BaseInput v-model="rowForm.name" />
+                    <BaseInput v-model="rowForm.name" :error="Boolean(currentFieldError('name'))" />
+                    <BaseInputError :message="currentFieldError('name')" />
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <BaseFieldLabel required>Username</BaseFieldLabel>
-                        <BaseInput v-model="rowForm.username" />
+                        <BaseInput v-model="rowForm.username" :error="Boolean(currentFieldError('username'))" />
+                        <BaseInputError :message="currentFieldError('username')" />
                     </div>
                     <div>
                         <BaseFieldLabel required>Email</BaseFieldLabel>
-                        <BaseInput v-model="rowForm.email" type="email" />
+                        <BaseInput v-model="rowForm.email" type="email" :error="Boolean(currentFieldError('email'))" />
+                        <BaseInputError :message="currentFieldError('email')" />
                     </div>
                 </div>
                 <div>
                     <BaseFieldLabel required>Password</BaseFieldLabel>
-                    <BaseInput v-model="rowForm.password" type="password" />
+                    <BaseInput v-model="rowForm.password" type="password" :error="Boolean(currentFieldError('password'))" />
+                    <BaseInputError :message="currentFieldError('password')" />
+                    <p class="mt-1 text-label-md text-text-muted">
+                        Minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.
+                    </p>
+                    <PasswordStrengthCheck :password="rowForm.password" />
                 </div>
                 <div>
                     <BaseFieldLabel required>Role</BaseFieldLabel>
                     <BaseCheckboxGroup v-model="rowForm.role_ids" :options="roleOptions" inline />
+                    <BaseInputError :message="currentFieldError('role_ids')" />
                 </div>
                 <template v-if="isPesertaRow">
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -288,11 +372,23 @@ function submit() {
                                 option-value="value"
                                 placeholder="Pilih jenis peserta"
                             />
+                            <BaseInputError :message="currentFieldError('jenis_peserta')" />
                         </div>
                         <div>
                             <BaseFieldLabel required>{{ rowLabelIdentitas }}</BaseFieldLabel>
-                            <BaseInput v-model="rowForm.nomor_identitas" />
+                            <BaseInput v-model="rowForm.nomor_identitas" maxlength="30" :error="Boolean(currentFieldError('nomor_identitas'))" />
+                            <BaseInputError :message="currentFieldError('nomor_identitas')" />
                         </div>
+                    </div>
+                    <div>
+                        <BaseFieldLabel required>Jenis Kelamin</BaseFieldLabel>
+                        <BaseRadio
+                            v-model="rowForm.jenis_kelamin"
+                            name="jenis-kelamin-bulk"
+                            :options="jenisKelaminOptions"
+                            inline
+                        />
+                        <BaseInputError :message="currentFieldError('jenis_kelamin')" />
                     </div>
                     <div v-if="rowMemerlukanAkademik">
                         <BaseFieldLabel required>Program Studi</BaseFieldLabel>
@@ -304,10 +400,12 @@ function submit() {
                             placeholder="Pilih program studi"
                             clearable
                         />
+                        <BaseInputError :message="currentFieldError('program_studi_id')" />
                     </div>
                     <div v-if="rowMemerlukanTahun">
                         <BaseFieldLabel required>Tahun Angkatan</BaseFieldLabel>
-                        <BaseInput v-model="rowForm.tahun_mulai" type="number" />
+                        <BaseInput v-model="rowForm.tahun_mulai" type="number" :error="Boolean(currentFieldError('tahun_mulai'))" />
+                        <BaseInputError :message="currentFieldError('tahun_mulai')" />
                     </div>
                 </template>
                 <BaseToggle v-model="rowForm.status" label="Status aktif" />

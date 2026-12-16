@@ -23,11 +23,15 @@ class UjianController extends Controller
 
     public function daftar(FilterUjianRequest $request): Response
     {
+        $filter = $request->validated();
+
         return Inertia::render('Admin/Ujian/index', $this->layananUjian->dataDaftar(
-            $request->validated()['program_tes_id'] ?? null,
+            $filter['program_tes_id'] ?? null,
+            $filter['pelaksanaan'] ?? null,
         ) + [
             'bankSoal' => $this->layananUjian->bankSoalAktif(),
-            'programStudi' => $this->layananDataInduk->programStudiAktif(),
+            'bankDenganSection' => $this->layananUjian->bankDenganSection(),
+            'programStudi' => $this->layananDataInduk->programStudiUntukFormUjian(),
         ]);
     }
 
@@ -36,16 +40,21 @@ class UjianController extends Controller
         return Inertia::render('Admin/Ujian/create', $this->layananUjian->dataTambah() + [
             'programTes' => $this->layananDataInduk->programTesAktif(),
             'bankSoal' => $this->layananUjian->bankSoalAktif(),
-            'programStudi' => $this->layananDataInduk->programStudiAktif(),
+            'programStudi' => $this->layananDataInduk->programStudiUntukFormUjian(),
         ]);
     }
 
     public function simpan(SimpanUjianRequest $request): RedirectResponse
     {
         $ujian = $this->layananUjian->buatDenganPart($request->validated());
+        $pesan = $ujian->adalahOffline()
+            ? 'Ujian offline berhasil dibuat tanpa bank soal.'
+            : "Ujian berhasil dibuat. {$ujian->partUjian->count()} part otomatis dibuat.";
 
-        return to_route('admin.ujian.detail', $ujian)
-            ->with('success', "Ujian berhasil dibuat. {$ujian->partUjian->count()} part otomatis dibuat.");
+        return to_route('admin.ujian.daftar', [
+            'program_tes_id' => $ujian->program_tes_id,
+            'pelaksanaan' => $ujian->pelaksanaan->value,
+        ])->with('success', $pesan);
     }
 
     public function detail(Ujian $ujian): Response

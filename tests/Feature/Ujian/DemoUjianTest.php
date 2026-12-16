@@ -4,7 +4,6 @@ namespace Tests\Feature\Ujian;
 
 use App\Models\Jawaban;
 use App\Models\Pengguna;
-use App\Models\ProgramStudi;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\SesiUjian;
@@ -26,7 +25,7 @@ class DemoUjianTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -73,7 +72,6 @@ class DemoUjianTest extends TestCase
         $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
 
         $this->get(route('admin.demo-ujian.mulai', $ujian))->assertRedirect('/login');
-        $this->get(route('ujian.demo.mulai', $ujian))->assertRedirect('/login');
     }
 
     public function test_peran_tanpa_izin_ditolak(): void
@@ -137,6 +135,31 @@ class DemoUjianTest extends TestCase
         $this->assertSame($ujian->judul, $page['props']['overview']['judulUjian']);
         $this->assertNotEmpty($page['props']['blocks']);
         $this->assertArrayNotHasKey('kunci_jawaban', $page['props']['blocks'][0]['soal'][0]);
+    }
+
+    public function test_blok_demo_memuat_petunjuk_pengerjaan_section(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Listening')
+            ->firstOrFail();
+        $section->update(['petunjuk_pengerjaan' => '<p>Petunjuk Listening.</p>']);
+
+        $page = $this->get(route('admin.demo-ujian.mulai', $ujian))
+            ->assertOk()
+            ->inertiaPage();
+
+        $block = collect($page['props']['blocks'])
+            ->firstWhere('section.kode', $section->kode);
+
+        $this->assertNotNull($block);
+        $this->assertSame(
+            '<p>Petunjuk Listening.</p>',
+            $block['section']['petunjuk_pengerjaan'],
+        );
     }
 
     public function test_data_demo_tersusun_berurutan_per_section(): void
@@ -299,68 +322,59 @@ class DemoUjianTest extends TestCase
             ->assertSessionHas('error');
     }
 
-    public function test_peserta_dapat_memulai_demo_tryout_tersedia(): void
+    public function test_daftar_demo_tidak_menampilkan_ujian_offline(): void
     {
-        $this->masukSebagai('peserta');
+        $this->masukSebagai('admin');
 
-        $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
-
-        $page = $this->get(route('ujian.demo.mulai', $ujian))
-            ->assertOk()
-            ->inertiaPage();
-
-        $this->assertSame('Ujian/DemoKerjakan/index', $page['component']);
-        $this->assertSame(route('dasbor'), $page['props']['backUrl']);
-        $this->assertSame($ujian->judul, $page['props']['sesiUjian']['ujian']['judul']);
-        $this->assertSame('Peserta Demo', $page['props']['sesiUjian']['pengguna']['name']);
-        $this->assertCount(2, $page['props']['demoParts']);
-        $this->assertNotEmpty($page['props']['soalBank']);
-        $this->assertNotEmpty($page['props']['demoParts'][0]['section']['deskripsi']);
-        $this->assertNotEmpty($page['props']['soalBank'][0]['part_soal']['petunjuk']);
-        $this->assertGreaterThan(0, $page['props']['waktu']['section']['sisa_detik']);
-        $this->assertGreaterThan(0, $page['props']['waktu']['total']['sisa_detik']);
-        $this->assertArrayNotHasKey('kunci_jawaban', $page['props']['soalBank'][0]);
-    }
-
-    public function test_peserta_tidak_dapat_memulai_demo_ujian_resmi(): void
-    {
-        $this->masukSebagai('peserta');
-
-        $ujian = Ujian::where('judul', 'Ujian Resmi EPT')->firstOrFail();
-
-        $this->get(route('ujian.demo.mulai', $ujian))->assertForbidden();
-    }
-
-    public function test_peserta_tidak_dapat_memulai_demo_tryout_prodi_lain(): void
-    {
-        $this->masukSebagai('peserta');
-
-        $prodiLain = ProgramStudi::where('kode', 'TI')->firstOrFail();
-
-        $ujian = Ujian::create([
-            'program_tes_id' => ProgramTes::where('nama', 'EPT')->value('id'),
-            'judul' => 'Tryout Prodi Lain',
-            'mode' => 'tryout',
-            'lingkup' => 'prodi',
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $ujianOffline = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Offline Tidak Masuk Demo',
+            'mode' => 'official',
+            'pelaksanaan' => 'offline',
             'durasi_menit' => 60,
             'aktif' => true,
         ]);
-        $ujian->programStudi()->sync([$prodiLain->id]);
 
-        $this->get(route('ujian.demo.mulai', $ujian))->assertForbidden();
+        $page = $this->get(route('admin.demo-ujian.daftar'))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertFalse(
+            collect($page['props']['ujian'])->pluck('id')->contains($ujianOffline->id),
+        );
     }
 
-    public function test_demo_peserta_tidak_membuat_sesi_atau_jawaban(): void
+    public function test_demo_ditolak_jika_section_skema_tidak_memiliki_soal(): void
     {
-        $this->masukSebagai('peserta');
+        $this->masukSebagai('admin');
 
         $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
-        $jumlahSesi = SesiUjian::count();
-        $jumlahJawaban = Jawaban::count();
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $sectionReading = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Reading')
+            ->firstOrFail();
+        $partReading = $ujian->partUjian()
+            ->where('section_id', $sectionReading->id)
+            ->firstOrFail();
+        $partReading->soalPartUjian()->delete();
 
-        $this->get(route('ujian.demo.mulai', $ujian))->assertOk();
+        $this->get(route('admin.demo-ujian.mulai', $ujian))
+            ->assertRedirect(route('admin.demo-ujian.daftar'))
+            ->assertSessionHas('error');
+    }
 
-        $this->assertSame($jumlahSesi, SesiUjian::count());
-        $this->assertSame($jumlahJawaban, Jawaban::count());
+    public function test_skor_demo_menolak_jawaban_tanpa_field_jawaban(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
+        $soal = Soal::whereHas('partUjian', fn ($query) => $query->where('ujian_id', $ujian->id))->firstOrFail();
+
+        $this->postJson(route('admin.demo-ujian.skor', $ujian), [
+            'jawaban' => [
+                ['soal_id' => $soal->id],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('jawaban.0.jawaban');
     }
 }

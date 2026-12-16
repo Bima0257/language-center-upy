@@ -6,6 +6,7 @@ const props = defineProps({
     modelValue: { type: [String, Number], default: "" },
     grouped: { type: Boolean, default: true },
     variant: { type: String, default: "pills" },
+    size: { type: String, default: "md" },
     ariaLabel: { type: String, default: "Tab navigasi" },
     activeAction: { type: Boolean, default: false },
 });
@@ -91,11 +92,17 @@ const containerClass = computed(() => (
         ]
 ));
 
-const buttonBaseClass = computed(() => (
-    isUnderline.value
-        ? "relative -mb-px inline-flex min-h-10 w-auto shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-1 pb-3 pt-2 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
-        : "inline-flex min-h-10 w-auto shrink-0 items-center justify-center whitespace-nowrap rounded-full px-5 py-2.5 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
-));
+const buttonBaseClass = computed(() => {
+    const heightClass = props.size === "lg" ? "min-h-11" : "min-h-10";
+
+    if (isUnderline.value) {
+        const spacingClass = props.size === "lg" ? "px-4" : "px-1";
+
+        return `relative -mb-px inline-flex ${heightClass} w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap border-b-2 ${spacingClass} pb-3 pt-2 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50`;
+    }
+
+    return `inline-flex ${heightClass} w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-label-md font-semibold transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50`;
+});
 </script>
 
 <template>
@@ -129,6 +136,12 @@ const buttonBaseClass = computed(() => (
                 @click="emit('update:modelValue', item.value)"
                 @keydown="onKeydown($event, index)"
             >
+                <component
+                    :is="item.icon"
+                    v-if="item.icon"
+                    :size="16"
+                    aria-hidden="true"
+                />
                 {{ item.label }}
             </button>
             <div

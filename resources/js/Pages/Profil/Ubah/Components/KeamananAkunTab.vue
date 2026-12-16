@@ -10,6 +10,8 @@ defineProps({
     mustVerifyEmail: { type: Boolean, default: false },
     status: { type: String, default: '' },
     embedded: { type: Boolean, default: false },
+    showPassword: { type: Boolean, default: true },
+    showVerification: { type: Boolean, default: true },
 });
 
 const page = usePage();
@@ -23,10 +25,14 @@ const emailTerverifikasi = computed(() => {
 
 <template>
     <div class="space-y-6">
-        <component :is="embedded ? 'section' : BaseCard">
+        <component
+            v-if="showPassword"
+            :is="embedded ? 'section' : BaseCard"
+            v-bind="embedded ? {} : { padding: 'p-4 sm:p-6' }"
+        >
             <div>
                 <h2 class="text-title-lg font-semibold text-text-heading">Kata Sandi</h2>
-                <p class="mt-1 text-label-md text-text-muted">
+                <p class="mt-1 break-words text-label-md text-text-muted">
                     Perbarui kata sandi akun Anda secara berkala.
                 </p>
             </div>
@@ -36,18 +42,19 @@ const emailTerverifikasi = computed(() => {
 
         <component
             :is="embedded ? 'section' : BaseCard"
-            v-if="mustVerifyEmail"
+            v-if="mustVerifyEmail && showVerification"
+            v-bind="embedded ? {} : { padding: 'p-4 sm:p-6' }"
             :class="embedded ? 'border-t border-outline-variant/40 pt-6' : ''"
         >
-            <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <h2 class="text-title-lg font-semibold text-text-heading">Verifikasi Email</h2>
-                    <p class="mt-1 text-label-md text-text-muted">
+                    <p class="mt-1 break-words text-label-md text-text-muted">
                         Status verifikasi alamat email akun.
                     </p>
                 </div>
 
-                <BaseBadge :variant="emailTerverifikasi ? 'success' : 'warning'">
+                <BaseBadge :variant="emailTerverifikasi ? 'success' : 'warning'" wrap>
                     {{ emailTerverifikasi ? 'Terverifikasi' : 'Belum diverifikasi' }}
                 </BaseBadge>
             </div>
@@ -63,7 +70,7 @@ const emailTerverifikasi = computed(() => {
                     <IconMail v-else :size="20" class="mt-0.5 shrink-0 text-warning" />
 
                     <div class="min-w-0">
-                        <p class="font-semibold">
+                        <p class="break-words font-semibold">
                             {{ emailTerverifikasi ? 'Email sudah terverifikasi' : 'Email belum diverifikasi' }}
                         </p>
                         <p class="mt-1 break-words">
@@ -75,14 +82,14 @@ const emailTerverifikasi = computed(() => {
                                 :href="route('verification.send')"
                                 method="post"
                                 as="button"
-                                class="mt-2 inline-flex font-semibold text-secondary hover:underline"
+                                class="mt-2 inline-flex min-h-11 items-center font-semibold text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
                             >
                                 Kirim Ulang Email Verifikasi
                             </Link>
 
                             <p
                                 v-if="status === 'verification-link-sent'"
-                                class="mt-2 font-medium text-success"
+                                class="mt-2 break-words font-medium text-success"
                                 role="status"
                             >
                                 Tautan verifikasi baru telah dikirim ke email Anda.

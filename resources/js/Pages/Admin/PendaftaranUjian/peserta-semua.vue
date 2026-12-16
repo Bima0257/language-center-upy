@@ -17,7 +17,7 @@ const props = defineProps({
 const programTesFilter = computed(() => props.programTesTerpilihId || '');
 
 const tableFilters = [
-    { key: 'status', label: 'Approval Pendaftaran', options: statusPendaftaranOptions },
+    { key: 'status', label: 'Status Pendaftaran', options: statusPendaftaranOptions },
 ];
 
 const pageTitle = computed(() => (

@@ -13,6 +13,11 @@ interface ProgramStudiRepositoryInterface
 
     public function semuaAktifBerurutan(): Collection;
 
+    /**
+     * @return Collection<int, ProgramStudi>
+     */
+    public function semuaBerurutan(): Collection;
+
     public function create(array $data): ProgramStudi;
 
     public function createMany(array $data): void;

@@ -1,13 +1,39 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 const props = defineProps({
     src: { type: String, default: null },
+    fallbackSrc: { type: String, default: null },
     name: { type: String, default: "" },
     size: { type: [String, Number], default: 40 },
     variant: { type: String, default: "pastel" },
     initialsClass: { type: String, default: "text-body-md" },
 });
+
+const gambarGagal = ref(false);
+const gambarSrc = computed(() => {
+    if (!props.src || gambarGagal.value) return props.fallbackSrc || null;
+
+    return props.src;
+});
+
+watch(() => props.src, () => {
+    gambarGagal.value = false;
+});
+
+function tanganiError() {
+    if (props.fallbackSrc) {
+        gambarGagal.value = true;
+    }
+}
+
+function tanganiLoad(event) {
+    const gambar = event.target;
+
+    if (props.fallbackSrc && (gambar.naturalWidth <= 1 || gambar.naturalHeight <= 1)) {
+        gambarGagal.value = true;
+    }
+}
 
 const variantClasses = {
     pastel: "bg-pastel-purple text-text-heading",
@@ -31,10 +57,12 @@ const initials = computed(() =>
         :style="{ width: `${size}px`, height: `${size}px` }"
     >
         <img
-            v-if="src"
-            :src="src"
+            v-if="gambarSrc"
+            :src="gambarSrc"
             :alt="name"
             class="w-full h-full object-cover"
+            @load="tanganiLoad"
+            @error="tanganiError"
         />
         <span v-else :class="initialsClass">{{ initials }}</span>
     </span>

@@ -3,6 +3,7 @@
 namespace App\Modules\PendaftaranUjian\Repositories;
 
 use App\Enums\ModeUjian;
+use App\Enums\PelaksanaanUjian;
 use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSesi;
 use App\Models\PendaftaranUjian;
@@ -89,7 +90,14 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
                 'slotUjian.periodeUjian.ujian:id,judul',
             ])
             ->where('status', StatusPendaftaranUjian::APPROVED)
-            ->whereHas('slotUjian', fn (Builder $query) => $query->whereDate('tanggal', $tanggal))
+            ->whereHas('slotUjian', function (Builder $query) use ($tanggal): void {
+                $query->whereDate('tanggal', $tanggal)
+                    ->where('aktif', true)
+                    ->whereHas('periodeUjian', function (Builder $periodeQuery): void {
+                        $periodeQuery->where('aktif', true)
+                            ->whereHas('ujian', fn (Builder $ujianQuery) => $ujianQuery->where('aktif', true));
+                    });
+            })
             ->get();
     }
 
@@ -135,7 +143,31 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
 
     public function paginate(array $filters, int $perPage = 15): LengthAwarePaginator
     {
-        return $this->queryDenganRelasi()
+        return PendaftaranUjian::query()
+            ->select([
+                'id',
+                'slot_ujian_id',
+                'pengguna_id',
+                'status',
+                'lokasi_bukti_pembayaran',
+                'nama_asli_bukti_pembayaran',
+                'tipe_mime_bukti_pembayaran',
+                'ukuran_bukti_pembayaran',
+                'catatan_admin',
+                'diproses_oleh_id',
+                'diproses_pada',
+                'created_at',
+                'updated_at',
+            ])
+            ->with([
+                'pengguna:id,name,email',
+                'pengguna.profilPeserta:id,pengguna_id,jenis_peserta,nomor_identitas',
+                'slotUjian:id,periode_ujian_id,tanggal,waktu_mulai,waktu_selesai',
+                'slotUjian.periodeUjian:id,ujian_id,judul',
+                'slotUjian.periodeUjian.ujian:id,judul,mode,program_tes_id',
+                'slotUjian.periodeUjian.ujian.programTes:id,nama',
+                'diprosesOleh:id,name',
+            ])
             ->whereHas(
                 'slotUjian.periodeUjian.ujian',
                 fn (Builder $query) => $query->where('mode', ModeUjian::OFFICIAL),
@@ -167,6 +199,77 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
             ->latest('created_at')
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    public function paginateNilaiOffline(array $filters, int $perPage = 15): \Illuminate\Pagination\LengthAwarePaginator
+    {
+        return PendaftaranUjian::query()
+            ->with([
+                'pengguna.profilPeserta.fakultas',
+                'pengguna.profilPeserta.programStudi',
+                'slotUjian.periodeUjian.ujian.programTes',
+            ])
+            ->where('status', StatusPendaftaranUjian::APPROVED)
+            ->whereHas('slotUjian.periodeUjian.ujian', function (Builder $query): void {
+                $query->where('mode', ModeUjian::OFFICIAL)
+                    ->where('pelaksanaan', PelaksanaanUjian::OFFLINE);
+            })
+            ->when($filters['program_tes_id'] ?? $filters['f_program_tes_id'] ?? null, fn (Builder $query, string $programTesId) => $query->whereHas(
+                'slotUjian.periodeUjian.ujian',
+                fn (Builder $ujianQuery) => $ujianQuery->where('program_tes_id', $programTesId),
+            ))
+            ->when($filters['f_ujian_id'] ?? null, fn (Builder $query, string $ujianId) => $query->whereHas(
+                'slotUjian.periodeUjian',
+                fn (Builder $periodeQuery) => $periodeQuery->where('ujian_id', $ujianId),
+            ))
+            ->when($filters['q'] ?? null, function (Builder $query, string $search): void {
+                $query->whereHas('pengguna', function (Builder $penggunaQuery) use ($search): void {
+                    $penggunaQuery->where(function (Builder $query) use ($search): void {
+                        $query->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhereHas('profilPeserta', fn (Builder $profileQuery) => $profileQuery
+                                ->where('nomor_identitas', 'like', "%{$search}%"));
+                    });
+                });
+            })
+            ->when($filters['status_nilai'] ?? null, function (Builder $query, string $status): void {
+                if ($status === 'belum') {
+                    $query->whereNotExists(function (\Illuminate\Database\Query\Builder $subquery): void {
+                        $subquery->selectRaw('1')
+                            ->from('sesi_ujian')
+                            ->whereColumn('sesi_ujian.slot_ujian_id', 'pendaftaran_ujian.slot_ujian_id')
+                            ->whereColumn('sesi_ujian.pengguna_id', 'pendaftaran_ujian.pengguna_id');
+                    });
+
+                    return;
+                }
+
+                if ($status === 'sudah') {
+                    $query->whereExists(function (\Illuminate\Database\Query\Builder $subquery): void {
+                        $subquery->selectRaw('1')
+                            ->from('sesi_ujian')
+                            ->whereColumn('sesi_ujian.slot_ujian_id', 'pendaftaran_ujian.slot_ujian_id')
+                            ->whereColumn('sesi_ujian.pengguna_id', 'pendaftaran_ujian.pengguna_id');
+                    });
+                }
+            })
+            ->latest('created_at')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function jumlahPesertaOfflinePerProgramTes(): SupportCollection
+    {
+        return PendaftaranUjian::query()
+            ->join('slot_ujian', 'slot_ujian.id', '=', 'pendaftaran_ujian.slot_ujian_id')
+            ->join('periode_ujian', 'periode_ujian.id', '=', 'slot_ujian.periode_ujian_id')
+            ->join('ujian', 'ujian.id', '=', 'periode_ujian.ujian_id')
+            ->where('pendaftaran_ujian.status', StatusPendaftaranUjian::APPROVED)
+            ->where('ujian.mode', ModeUjian::OFFICIAL)
+            ->where('ujian.pelaksanaan', PelaksanaanUjian::OFFLINE)
+            ->selectRaw('ujian.program_tes_id, COUNT(DISTINCT pendaftaran_ujian.pengguna_id) as jumlah')
+            ->groupBy('ujian.program_tes_id')
+            ->pluck('jumlah', 'ujian.program_tes_id');
     }
 
     public function ringkasanStatusPerUjian(array $filters, int $perPage = 15): LengthAwarePaginator
@@ -243,8 +346,10 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
             ->with('pengguna:id,name')
             ->where('status', StatusPendaftaranUjian::PENDING)
             ->whereHas(
-                'slotUjian.periodeUjian',
-                fn (Builder $query) => $query->where('ujian_id', $ujianId),
+                'slotUjian.periodeUjian.ujian',
+                fn (Builder $query) => $query
+                    ->where('id', $ujianId)
+                    ->where('mode', ModeUjian::OFFICIAL),
             )
             ->orderBy('id')
             ->get();
@@ -254,6 +359,10 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
     {
         return PendaftaranUjian::query()
             ->where('status', StatusPendaftaranUjian::PENDING)
+            ->whereHas(
+                'slotUjian.periodeUjian.ujian',
+                fn (Builder $query) => $query->where('mode', ModeUjian::OFFICIAL),
+            )
             ->count();
     }
 
@@ -346,6 +455,19 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
                                         StatusSesi::SUBMITTED->value,
                                         StatusSesi::TERMINATED->value,
                                     ]);
+                            })
+                            ->where(function (Builder $query): void {
+                                $query->whereHas(
+                                    'slotUjian.periodeUjian.ujian',
+                                    fn (Builder $ujianQuery) => $ujianQuery
+                                        ->where('pelaksanaan', PelaksanaanUjian::ONLINE),
+                                )->orWhereHas('slotUjian', function (Builder $slotQuery): void {
+                                    $slotQuery->whereDate('tanggal', '>', now()->toDateString())
+                                        ->orWhere(function (Builder $slotQuery): void {
+                                            $slotQuery->whereDate('tanggal', now()->toDateString())
+                                                ->whereTime('waktu_selesai', '>', now()->format('H:i:s'));
+                                        });
+                                });
                             });
                     });
             })
@@ -392,6 +514,10 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
             ->join('slot_ujian', 'slot_ujian.id', '=', 'pendaftaran_ujian.slot_ujian_id')
             ->with(['slotUjian.periodeUjian.ujian', 'pengguna'])
             ->where('pendaftaran_ujian.status', StatusPendaftaranUjian::APPROVED)
+            ->whereHas(
+                'slotUjian.periodeUjian.ujian',
+                fn (Builder $query) => $query->where('pelaksanaan', PelaksanaanUjian::ONLINE),
+            )
             ->where(function (Builder $query): void {
                 $query->whereDate('slot_ujian.tanggal', '<', now()->toDateString())
                     ->orWhere(function (Builder $query): void {
@@ -476,6 +602,8 @@ class PendaftaranUjianRepository implements PendaftaranUjianRepositoryInterface
 
     public function memilikiAktifDalamPeriode(string $penggunaId, string $periodeUjianId, ?string $kecualiId = null): bool
     {
+        // Status APPROVED tetap dihitung meski sesinya sudah selesai; aturannya
+        // hanya boleh satu pendaftaran per periode.
         return PendaftaranUjian::query()
             ->where('pengguna_id', $penggunaId)
             ->whereIn('status', [

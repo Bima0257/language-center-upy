@@ -4,6 +4,7 @@ namespace App\Modules\DataInduk\Actions;
 
 use App\Enums\StatusSertifikat;
 use App\Enums\TipeNotifikasi;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
@@ -20,7 +21,13 @@ class CabutSertifikat
 
     public function execute(SesiUjian $sesi, string $alasan, ?string $dicabutOlehId = null): ?Sertifikat
     {
-        $alasan = Str::limit(strip_tags(trim($alasan)), 500);
+        $alasan = trim(strip_tags($alasan));
+
+        if ($alasan === '') {
+            throw new PesanPenggunaException('Alasan pencabutan wajib diisi.');
+        }
+
+        $alasan = Str::limit($alasan, 500);
 
         $sertifikat = $this->sertifikatRepo->temukanUntukSesi($sesi->id);
 
@@ -53,8 +60,9 @@ class CabutSertifikat
             tipe: TipeNotifikasi::SERTIFIKAT_DICABUT,
             judul: 'Sertifikat dicabut',
             pesan: "Sertifikat Anda telah dicabut. Alasan: {$alasan}",
-            url: route('ujian.sertifikat'),
+            url: route('ujian.sertifikat', absolute: false),
             data: ['sertifikat_id' => $sertifikat->id],
+            kunci: "sertifikat-dicabut:{$sertifikat->id}:".($sertifikat->dicabut_pada?->getTimestamp() ?? now()->getTimestamp()),
         ));
 
         return $sertifikat;

@@ -39,20 +39,23 @@ const emit = defineEmits(['close', 'submit']);
                 <BaseFormGrid>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Program Tes *</label>
-                        <input type="text" v-model="props.form.nama" required placeholder="Tes Bahasa"
+                        <input type="text" v-model="props.form.nama" required maxlength="100" placeholder="Tes Bahasa"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik.</p>
                         <p v-if="props.form.errors.nama" class="text-error-red text-xs mt-1">{{ props.form.errors.nama }}</p>
                     </div>
                     <div>
-                        <label class="text-label-md font-medium text-text-heading block mb-1.5">Maksimum Strikes</label>
-                        <input type="number" v-model="props.form.batas_pelanggaran" min="0" max="10"
+                        <label class="text-label-md font-medium text-text-heading block mb-1.5">Batas Pelanggaran *</label>
+                        <input type="number" v-model="props.form.batas_pelanggaran" required step="1" min="0" max="10"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Jumlah pelanggaran maksimum sebelum sesi ujian dihentikan (0–10).</p>
                         <p v-if="props.form.errors.batas_pelanggaran" class="text-error-red text-xs mt-1">{{ props.form.errors.batas_pelanggaran }}</p>
                     </div>
                 </BaseFormGrid>
                 <div>
                     <label class="text-label-md font-medium text-text-heading block mb-1.5">Deskripsi</label>
                     <RichTextEditor v-model="props.form.deskripsi" placeholder="Jelaskan program tes ini..." :min-height="'120px'" />
+                    <p class="mt-1.5 text-xs leading-snug text-text-muted">Opsional. Ditampilkan sebagai deskripsi program tes.</p>
                     <p v-if="props.form.errors.deskripsi" class="text-error-red text-xs mt-1">{{ props.form.errors.deskripsi }}</p>
                 </div>
                 <BaseToggle v-model="props.form.aktif" label="Program tes aktif" />

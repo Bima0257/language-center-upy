@@ -90,11 +90,14 @@ class SlotUjianRepository implements SlotUjianRepositoryInterface
 
     public function memilikiWaktuTumpangTindih(string $periodeUjianId, Carbon $tanggal, string $waktuMulai, string $waktuSelesai, ?string $kecualiId = null): bool
     {
-        return SlotUjian::where('periode_ujian_id', $periodeUjianId)
+        return SlotUjian::query()
+            ->where('periode_ujian_id', $periodeUjianId)
             ->whereDate('tanggal', $tanggal->toDateString())
+            ->where('aktif', true)
             ->when($kecualiId, fn ($q) => $q->where('id', '!=', $kecualiId))
             ->where('waktu_mulai', '<', $waktuSelesai)
             ->where('waktu_selesai', '>', $waktuMulai)
-            ->exists();
+            ->lockForUpdate()
+            ->first(['id']) !== null;
     }
 }

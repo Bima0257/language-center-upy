@@ -14,6 +14,7 @@ use App\Modules\Penjadwalan\Repositories\Contracts\PenjadwalanRepositoryInterfac
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Mews\Purifier\Facades\Purifier;
 
 class LayananPeriodePendaftaranUjian
 {
@@ -89,6 +90,7 @@ class LayananPeriodePendaftaranUjian
 
     public function buat(array $data): PeriodePendaftaranUjian
     {
+        $data = $this->bersihkanCatatan($data);
         $periodeUjian = $this->penjadwalanRepo->findOrFail($data['periode_ujian_id']);
 
         if ($periodeUjian->ujian->mode !== ModeUjian::OFFICIAL) {
@@ -99,7 +101,7 @@ class LayananPeriodePendaftaranUjian
             throw new PesanPenggunaException('Periode ujian dan ujian harus aktif sebelum membuat periode pendaftaran.');
         }
 
-        if (! $this->ujianRepo->memilikiSoal($periodeUjian->ujian)) {
+        if (! $periodeUjian->ujian->adalahOffline() && ! $this->ujianRepo->memilikiSoal($periodeUjian->ujian)) {
             throw new PesanPenggunaException('Ujian belum memiliki soal sehingga periode pendaftaran tidak dapat dibuat.');
         }
 
@@ -112,6 +114,7 @@ class LayananPeriodePendaftaranUjian
 
     public function perbarui(PeriodePendaftaranUjian $periodePendaftaran, array $data): PeriodePendaftaranUjian
     {
+        $data = $this->bersihkanCatatan($data);
         $tanggalBerubah = $data['tanggal_dibuka'] !== $periodePendaftaran->tanggal_dibuka->toDateString()
             || $data['jam_dibuka'] !== substr((string) $periodePendaftaran->jam_dibuka, 0, 5)
             || $data['tanggal_ditutup'] !== $periodePendaftaran->tanggal_ditutup->toDateString()
@@ -138,6 +141,31 @@ class LayananPeriodePendaftaranUjian
         }
 
         $this->periodePendaftaranRepo->hapus($periodePendaftaran);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function bersihkanCatatan(array $data): array
+    {
+        if (! array_key_exists('catatan', $data)) {
+            return $data;
+        }
+
+        $catatan = $data['catatan'];
+
+        if (! is_string($catatan)) {
+            $data['catatan'] = null;
+
+            return $data;
+        }
+
+        $bersih = Purifier::clean($catatan);
+        $teks = trim(html_entity_decode(strip_tags($bersih), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $data['catatan'] = $teks === '' ? null : $bersih;
+
+        return $data;
     }
 
     private function tambahkanStatus(LengthAwarePaginator $periodePendaftaran): void

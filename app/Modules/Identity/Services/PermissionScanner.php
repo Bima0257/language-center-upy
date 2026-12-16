@@ -125,6 +125,16 @@ class PermissionScanner
             ];
         }
 
+        if ($prefix === 'pustaka-soal') {
+            $slug = count($parts) >= 3 ? Str::slug($parts[1], '-') : 'umum';
+
+            return [
+                'code' => 'pustaka-soal.'.$slug,
+                'name' => $slug === 'umum' ? 'Pustaka Soal' : Str::headline($parts[1]),
+                'module' => 'Pustaka Soal',
+            ];
+        }
+
         return [
             'code' => 'uncategorized',
             'name' => 'Uncategorized',
@@ -142,9 +152,8 @@ class PermissionScanner
             'pendaftaran-ujian' => 'Pendaftaran Ujian',
             'laporan' => 'Laporan',
             'catatan-aktivitas' => 'Audit',
+            'pustaka-soal' => 'Pustaka Soal',
             'sertifikat' => 'Sertifikat',
-            'pengaturan' => 'Pengaturan',
-            'analitik' => 'Analitik',
             'komponen' => 'Komponen',
             'cms' => 'CMS',
             default => Str::headline($slug),

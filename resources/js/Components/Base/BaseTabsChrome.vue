@@ -90,7 +90,13 @@ function tabClasses(item) {
                         @click="emit('update:modelValue', item.value)"
                         @keydown="onKeydown($event, index)"
                     >
-                        {{ item.label }}
+                        <template v-if="item.mobileLabel">
+                            <span class="sm:hidden">{{ item.mobileLabel }}</span>
+                            <span class="hidden sm:inline">{{ item.label }}</span>
+                        </template>
+                        <template v-else>
+                            {{ item.label }}
+                        </template>
                     </button>
                     <div
                         v-if="activeAction && isActiveTab(item) && $slots['active-action']"

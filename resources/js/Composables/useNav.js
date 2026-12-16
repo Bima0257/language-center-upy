@@ -3,6 +3,7 @@ import {
     IconClipboardCheck,
     IconCircleCheck,
     IconFileDescription,
+    IconEdit,
     IconEyeCheck,
     IconUsers,
     IconReport,
@@ -14,6 +15,7 @@ import {
     IconSparkles,
     IconInfoCircle,
     IconCalendarEvent,
+    IconCalendarTime,
     IconHistory,
     IconSettings,
     IconBuilding,
@@ -24,12 +26,83 @@ import {
     IconTarget,
     IconMapPin,
     IconMailbox,
+    IconQrcode,
+    IconUser,
 } from "@tabler/icons-vue";
 
-export function getNav(roles, permissions = []) {
-    const isPeserta = roles.includes("peserta");
+const MENU_PESERTA = {
+    dasbor: { label: "Dasbor", icon: IconChartPie, route: "dasbor" },
+    tryout: {
+        label: "Tryout",
+        icon: IconClipboardCheck,
+        route: "ujian.tersedia",
+        permission: "ujian.tersedia",
+    },
+    ujianResmi: {
+        label: "Ujian Resmi",
+        icon: IconCalendarEvent,
+        route: "ujian.resmi",
+        permission: "ujian.resmi",
+    },
+    pendaftaranUjian: {
+        label: "Pendaftaran Ujian",
+        icon: IconFileDescription,
+        route: "ujian.pendaftaran.daftar",
+        permission: "ujian.pendaftaran.daftar",
+    },
+    jadwalUjian: {
+        label: "Jadwal Ujian",
+        icon: IconCalendarTime,
+        route: "ujian.jadwal",
+        permission: "ujian.jadwal",
+    },
+    sertifikat: {
+        label: "Sertifikat",
+        icon: IconCertificate,
+        route: "ujian.sertifikat",
+        permission: "ujian.sertifikat",
+    },
+    profilSaya: {
+        label: "Profil Saya",
+        icon: IconUser,
+        route: "profile.edit",
+    },
+};
+
+const MENU_UTAMA_PESERTA = [
+    { ...MENU_PESERTA.pendaftaranUjian, id: "pendaftaran-ujian" },
+    { ...MENU_PESERTA.tryout, id: "latihan-soal", label: "Latihan Soal" },
+    { ...MENU_PESERTA.ujianResmi, id: "ujian-resmi" },
+    { ...MENU_PESERTA.sertifikat, id: "sertifikat" },
+    { ...MENU_PESERTA.jadwalUjian, id: "jadwal-ujian" },
+    { ...MENU_PESERTA.profilSaya, id: "profil-saya" },
+];
+
+export function getMenuUtamaPeserta(roles = [], permissions = [], portal = null) {
+    const portalAktif = portal || (
+        roles.includes("peserta")
+            ? "peserta"
+            : (roles.includes("admin") || roles.includes("superadmin") ? "admin" : "none")
+    );
+
+    if (portalAktif !== "peserta") return [];
+
     const isSuperadmin = roles.includes("superadmin");
-    const isAdmin = roles.includes("admin") || roles.includes("superadmin");
+
+    return MENU_UTAMA_PESERTA.filter(
+        (item) => !item.permission || isSuperadmin || permissions.includes(item.permission),
+    );
+}
+
+export function getNav(roles, permissions = [], portal = null) {
+    const portalAktif = portal || (
+        roles.includes("peserta")
+            ? "peserta"
+            : (roles.includes("admin") || roles.includes("superadmin") ? "admin" : "none")
+    );
+    const isPeserta = portalAktif === "peserta";
+    const isSuperadmin = roles.includes("superadmin");
+    const isAdmin = portalAktif === "admin";
     const can = (permission) =>
         isSuperadmin || permissions.includes(permission);
 
@@ -37,37 +110,11 @@ export function getNav(roles, permissions = []) {
 
     if (isPeserta) {
         nav.push(
-            { label: "Dasbor", icon: IconChartPie, route: "dasbor" },
-            {
-                label: "Tryout",
-                icon: IconClipboardCheck,
-                route: "ujian.tersedia",
-                permission: "ujian.tersedia",
-            },
-            {
-                label: "Ujian Resmi",
-                icon: IconCalendarEvent,
-                route: "ujian.resmi",
-                permission: "ujian.resmi",
-            },
-            {
-                label: "Pendaftaran Ujian",
-                icon: IconFileDescription,
-                route: "ujian.pendaftaran.daftar",
-                permission: "ujian.pendaftaran.daftar",
-            },
-            {
-                label: "Riwayat Ujian",
-                icon: IconHistory,
-                route: "ujian.riwayat",
-                permission: "ujian.riwayat",
-            },
-            {
-                label: "Sertifikat",
-                icon: IconCertificate,
-                route: "ujian.sertifikat",
-                permission: "ujian.sertifikat",
-            },
+            MENU_PESERTA.dasbor,
+            MENU_PESERTA.tryout,
+            MENU_PESERTA.ujianResmi,
+            MENU_PESERTA.pendaftaranUjian,
+            MENU_PESERTA.sertifikat,
         );
     }
 
@@ -159,12 +206,6 @@ export function getNav(roles, permissions = []) {
                         permission: "admin.pendaftaran-ujian.approval",
                     },
                     {
-                        label: "Peserta Ujian",
-                        icon: IconUsers,
-                        route: "admin.pendaftaran-ujian.peserta-semua",
-                        permission: "admin.pendaftaran-ujian.peserta-semua",
-                    },
-                    {
                         label: "Monitoring Ujian",
                         icon: IconEyeCheck,
                         route: "pengawas.dasbor",
@@ -182,6 +223,24 @@ export function getNav(roles, permissions = []) {
                         icon: IconCertificate,
                         route: "admin.sertifikat.daftar",
                         permission: "admin.sertifikat.daftar",
+                    },
+                    {
+                        label: "Nilai Offline",
+                        icon: IconEdit,
+                        route: "admin.nilai-offline.daftar",
+                        permission: "admin.nilai-offline.daftar",
+                    },
+                    {
+                        label: "Cek Sertifikat",
+                        icon: IconQrcode,
+                        route: "admin.sertifikat.scan",
+                        permission: "admin.sertifikat.scan",
+                    },
+                    {
+                        label: "Rekap Hasil Ujian",
+                        icon: IconReport,
+                        route: "admin.laporan.hasil",
+                        permission: "admin.laporan.hasil",
                     },
                     {
                         label: "Laporan Sesi",
@@ -266,12 +325,6 @@ export function getNav(roles, permissions = []) {
                         icon: IconUsers,
                         route: "admin.identity.users.index",
                         permission: "admin.identity.users.index",
-                    },
-                    {
-                        label: "Pengaturan",
-                        icon: IconSettings,
-                        route: "admin.pengaturan.daftar",
-                        permission: "admin.pengaturan.daftar",
                     },
                     {
                         label: "Catatan Aktivitas",
@@ -367,9 +420,70 @@ export function findActiveNavItem(nav, currentRouteName) {
     return best;
 }
 
+export function flattenNavMenus(nav) {
+    const hasil = [];
+
+    for (const item of nav) {
+        if (item.children?.length) {
+            for (const child of item.children) {
+                if (!child.route || child.route === "#") continue;
+
+                hasil.push({
+                    label: child.label,
+                    route: child.route,
+                    icon: child.icon || item.icon,
+                    group: item.label,
+                });
+            }
+
+            continue;
+        }
+
+        if (item.route && item.route !== "#") {
+            hasil.push({
+                label: item.label,
+                route: item.route,
+                icon: item.icon,
+                group: null,
+            });
+        }
+    }
+
+    return hasil;
+}
+
+export function searchNavMenus(nav, query) {
+    const kataKunci = String(query || "").trim().toLowerCase();
+
+    if (!kataKunci) return [];
+
+    const kata = kataKunci.split(/\s+/).filter(Boolean);
+    const hasil = [];
+
+    flattenNavMenus(nav).forEach((menu, urutan) => {
+        const label = menu.label.toLowerCase();
+        const teks = `${label} ${(menu.group || "").toLowerCase()}`;
+
+        if (!kata.every((bagian) => teks.includes(bagian))) return;
+
+        const skor = label.startsWith(kataKunci)
+            ? 0
+            : label.includes(kataKunci)
+                ? 1
+                : 2;
+
+        hasil.push({ menu, skor, urutan });
+    });
+
+    return hasil
+        .sort((a, b) => a.skor - b.skor || a.urutan - b.urutan)
+        .map(({ menu }) => menu);
+}
+
 export function getBreadcrumbs(title) {
     const roles = window.__inertia_page?.props?.auth?.roles || [];
     const permissions = window.__inertia_page?.props?.auth?.permissions || [];
+    const portal = window.__inertia_page?.props?.auth?.portal || null;
 
     let routeName = null;
     try {
@@ -418,7 +532,7 @@ export function getBreadcrumbs(title) {
         }
     };
 
-    for (const item of getNav(roles, permissions)) {
+    for (const item of getNav(roles, permissions, portal)) {
         if (item.children) {
             for (const child of item.children) {
                 consider(child, item);

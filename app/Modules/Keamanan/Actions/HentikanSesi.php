@@ -60,7 +60,8 @@ class HentikanSesi
                 tipe: TipeNotifikasi::SESI_DIHENTIKAN,
                 judul: 'Sesi ujian dihentikan',
                 pesan: "Sesi ujian Anda dihentikan oleh pengawas. Alasan: {$alasan}",
-                url: route('ujian.riwayat'),
+                url: route('dasbor', absolute: false),
+                kunci: "sesi-dihentikan:{$sesi->id}",
                 data: ['sesi_ujian_id' => $sesi->id],
             ));
         });

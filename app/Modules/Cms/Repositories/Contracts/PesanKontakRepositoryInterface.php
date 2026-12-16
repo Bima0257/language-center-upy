@@ -7,7 +7,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 interface PesanKontakRepositoryInterface
 {
-    public function paginate(int $perPage = 15): LengthAwarePaginator;
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function paginate(array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
     /**
      * @param  array<string, mixed>  $data

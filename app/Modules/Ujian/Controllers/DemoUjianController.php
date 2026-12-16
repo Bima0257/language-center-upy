@@ -5,14 +5,12 @@ namespace App\Modules\Ujian\Controllers;
 use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ujian\SimpanJawabanDemoRequest;
-use App\Models\Pengguna;
 use App\Models\Ujian;
 use App\Modules\Penilaian\Actions\HitungPenilaianDemo;
 use App\Modules\Penilaian\DTOs\HasilPenilaianSesi;
 use App\Modules\Ujian\Services\LayananUjian;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,11 +25,18 @@ class DemoUjianController extends Controller
         return Inertia::render('Admin/DemoUjian/index', $this->layananUjian->dataDemo());
     }
 
-    public function mulai(Ujian $ujian): Response|RedirectResponse
+    public function mulai(Ujian $ujian, HitungPenilaianDemo $hitungPenilaianDemo): Response|RedirectResponse
     {
         if (! $this->layananUjian->memilikiSoal($ujian)) {
             return to_route('admin.demo-ujian.daftar')
                 ->with('error', 'Ujian ini belum memiliki soal untuk didemokan.');
+        }
+
+        try {
+            $hitungPenilaianDemo->execute($ujian, []);
+        } catch (PesanPenggunaException $exception) {
+            return to_route('admin.demo-ujian.daftar')
+                ->with('error', 'Demo belum dapat dimulai: '.$exception->getMessage());
         }
 
         return Inertia::render('Ujian/PratinjauPengerjaan/index', $this->layananUjian->dataPratinjau($ujian) + [
@@ -41,29 +46,6 @@ class DemoUjianController extends Controller
             'skorUrl' => route('admin.demo-ujian.skor', $ujian),
             'judulHalaman' => 'Demo Ujian',
         ]);
-    }
-
-    public function mulaiPeserta(Request $request, Ujian $ujian): Response|RedirectResponse
-    {
-        $pengguna = $request->user();
-
-        abort_unless(
-            $pengguna instanceof Pengguna
-                && $this->layananUjian->bolehDemoPeserta($pengguna, $ujian),
-            403,
-        );
-
-        if (! $this->layananUjian->memilikiSoal($ujian)) {
-            return to_route('dasbor')
-                ->with('error', 'Ujian ini belum memiliki soal untuk didemokan.');
-        }
-
-        return Inertia::render(
-            'Ujian/DemoKerjakan/index',
-            $this->layananUjian->dataDemoKerjakan($ujian, $pengguna->name) + [
-                'backUrl' => route('dasbor'),
-            ],
-        );
     }
 
     public function skor(

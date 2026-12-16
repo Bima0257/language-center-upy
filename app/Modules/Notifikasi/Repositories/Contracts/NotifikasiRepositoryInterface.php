@@ -5,6 +5,7 @@ namespace App\Modules\Notifikasi\Repositories\Contracts;
 use App\Models\Notifikasi;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 
 interface NotifikasiRepositoryInterface
 {
@@ -30,5 +31,7 @@ interface NotifikasiRepositoryInterface
     /**
      * @param  array<int, array<string, mixed>>  $baris
      */
-    public function buatBanyak(array $baris): void;
+    public function buatBanyak(array $baris): int;
+
+    public function hapusDibacaSebelum(Carbon $waktu): int;
 }

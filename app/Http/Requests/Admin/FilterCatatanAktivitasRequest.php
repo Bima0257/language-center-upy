@@ -22,6 +22,8 @@ class FilterCatatanAktivitasRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:100'],
             'event' => ['nullable', 'string', 'max:100'],
             'subject_type' => ['nullable', 'string', 'max:255'],
+            'f_event' => ['nullable', 'string', 'max:100'],
+            'f_subject_type' => ['nullable', 'string', 'max:255'],
             'causer_id' => ['nullable', 'uuid', 'exists:users,id'],
             'tanggal_mulai' => ['nullable', 'date'],
             'tanggal_selesai' => [
@@ -30,6 +32,15 @@ class FilterCatatanAktivitasRequest extends FormRequest
                 Rule::when(
                     $this->filled('tanggal_mulai'),
                     ['after_or_equal:tanggal_mulai'],
+                ),
+            ],
+            'f_tanggal_mulai' => ['nullable', 'date'],
+            'f_tanggal_selesai' => [
+                'nullable',
+                'date',
+                Rule::when(
+                    $this->filled('f_tanggal_mulai'),
+                    ['after_or_equal:f_tanggal_mulai'],
                 ),
             ],
             'page' => ['nullable', 'integer', 'min:1'],

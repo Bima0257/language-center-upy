@@ -23,6 +23,9 @@ const props = defineProps({
     sections: { type: Array, default: () => [] },
     review: { type: Array, default: () => [] },
     sertifikat: { type: Object, default: null },
+    backUrl: { type: String, default: null },
+    backLabel: { type: String, default: 'Dasbor' },
+    adminPreview: { type: Boolean, default: false },
 });
 
 const lulus = computed(() => props.skor.lulus);
@@ -179,12 +182,12 @@ function statusReviewVariant(item) {
 </script>
 
 <template>
-    <Head title="Hasil Ujian" />
+    <Head :title="adminPreview ? 'Pratinjau Hasil Ujian' : 'Hasil Ujian'" />
 
     <TataLetakDasbor
-        title="Hasil Ujian"
-        :back-href="route('dasbor')"
-        back-label="Dasbor"
+        :title="adminPreview ? 'Pratinjau Hasil Ujian' : 'Hasil Ujian'"
+        :back-href="backUrl || route('dasbor')"
+        :back-label="backLabel"
     >
         <div class="w-full space-y-3">
             <BaseCard padding="p-5">
@@ -238,7 +241,7 @@ function statusReviewVariant(item) {
                                     {{ section.nama }}
                                 </p>
                                 <p class="text-label-md text-text-muted">
-                                    {{ section.jumlah_benar }}/{{ section.jumlah_soal }} benar
+                                    {{ section.manual ? 'Nilai manual' : `${section.jumlah_benar}/${section.jumlah_soal} benar` }}
                                 </p>
                             </div>
                         </div>
@@ -263,6 +266,7 @@ function statusReviewVariant(item) {
                             </div>
                         </div>
                         <BaseButton
+                            v-if="!adminPreview"
                             :href="route('ujian.sertifikat.detail', sertifikat.id)"
                             variant="secondary"
                             size="xs"

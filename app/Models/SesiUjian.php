@@ -171,9 +171,9 @@ class SesiUjian extends Model
         return $this->hasMany(PendaftaranUjian::class, 'retake_dari_sesi_id', 'id');
     }
 
-    public function hasilDibatalkan(): bool
+    public function hasilTidakSah(): bool
     {
-        return in_array($this->status_tinjauan, ['ujian_ulang', 'dibatalkan'], true);
+        return $this->status_tinjauan === 'tidak_sah';
     }
 
     public function batasPelanggaranMaksimum(): int

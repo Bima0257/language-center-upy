@@ -61,7 +61,7 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
     }
 
     async function kirim(soalId, answerText) {
-        const response = await axios.post(`/ujian/sesi/${sesiUjianId}/jawaban`, {
+        const response = await axios.post(route('ujian.simpan-jawaban', sesiUjianId), {
             soal_id: soalId,
             teks_jawaban: answerText,
         });

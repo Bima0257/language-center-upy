@@ -1,6 +1,6 @@
 <script setup>
-import { Head } from "@inertiajs/vue3";
-import { h } from "vue";
+import { Head, usePage } from "@inertiajs/vue3";
+import { computed, h } from "vue";
 import {
     IconInfoCircle,
     IconPlayerPlay,
@@ -14,6 +14,11 @@ import BaseCard from "@/Components/Base/BaseCard.vue";
 const props = defineProps({
     ujian: { type: Array, default: () => [] },
 });
+
+const page = usePage();
+const canStart = computed(() =>
+    (page.props.auth?.permissions || []).includes("admin.demo-ujian.mulai"),
+);
 
 function totalSoal(item) {
     return Number(item.total_soal || 0);
@@ -82,6 +87,10 @@ const columns = [
             const row = info.row.original;
             const bisaDemo = totalSoal(row) > 0;
 
+            if (!canStart.value) {
+                return h("span", { class: "text-text-muted" }, "-");
+            }
+
             return h(
                 BaseButton,
                 {
@@ -122,9 +131,10 @@ const columns = [
                     </p>
                     <p class="mt-1 text-body-md text-text-muted">
                         Demo memakai soal dari ujian yang dipilih. Jawaban dan
-                        ringkasan tersimpan di browser. Skor dihitung saat demo
-                        selesai tanpa membuat sesi atau menyimpan jawaban ke
-                        database.
+                        ringkasan hanya tersimpan sementara di memori browser
+                        selama halaman terbuka dan tidak disimpan ke database.
+                        Skor dihitung saat demo selesai tanpa membuat sesi atau
+                        menyimpan jawaban.
                     </p>
                 </div>
             </div>

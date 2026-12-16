@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\JenisSection;
 use App\Models\BankSoal;
 use App\Models\PartSoal;
 use App\Models\ProgramTes;
@@ -18,8 +19,12 @@ class BankSoalSeeder extends Seeder
             throw new \RuntimeException('Program Tes EPT tidak ditemukan. Buat program tes terlebih dahulu.');
         }
 
-        $listening = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->first();
-        $reading = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->first();
+        $listening = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->first();
+        $reading = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::READING->value)
+            ->first();
 
         if ($listening === null || $reading === null) {
             throw new \RuntimeException('Section Listening dan Reading untuk EPT harus tersedia terlebih dahulu.');
@@ -43,31 +48,31 @@ class BankSoalSeeder extends Seeder
         $definisiPart = [
             [
                 $listening->id,
-                'Listening Part 1',
+                'Part 1',
                 1,
                 'Listen to each short conversation and choose the best answer.',
             ],
             [
                 $listening->id,
-                'Listening Part 2',
+                'Part 2',
                 2,
                 'Listen to each longer conversation and answer the questions.',
             ],
             [
                 $listening->id,
-                'Listening Part 3',
+                'Part 3',
                 3,
                 'Listen to each talk and answer the questions.',
             ],
             [
                 $reading->id,
-                'Reading Part 1',
+                'Part 1',
                 1,
                 'Read each passage carefully and answer the questions.',
             ],
             [
                 $reading->id,
-                'Reading Part 2',
+                'Part 2',
                 2,
                 'Choose the best answer to complete each sentence.',
             ],
@@ -75,9 +80,11 @@ class BankSoalSeeder extends Seeder
 
         foreach ($bankSoal as $dataBank) {
             $bank = BankSoal::firstOrCreate(
-                ['nama' => $dataBank['nama']],
                 [
                     'program_tes_id' => $ept->id,
+                    'nama' => $dataBank['nama'],
+                ],
+                [
                     'deskripsi' => $dataBank['deskripsi'],
                     'aktif' => true,
                 ],

@@ -10,6 +10,7 @@ import BaseTextarea from '@/Components/Base/BaseTextarea.vue';
 const props = defineProps({
     show: { type: Boolean, default: false },
     sertifikat: { type: Object, default: null },
+    canRevoke: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close']);
@@ -29,7 +30,7 @@ watch(
 );
 
 function submit() {
-    if (!props.sertifikat) return;
+    if (!props.sertifikat || !props.canRevoke) return;
 
     form.post(route('admin.sertifikat.cabut', props.sertifikat.id), {
         preserveScroll: true,
@@ -70,9 +71,14 @@ function submit() {
                 <BaseTextarea
                     v-model="form.alasan"
                     rows="4"
+                    maxlength="500"
                     placeholder="Jelaskan alasan sertifikat dicabut..."
                     required
+                    :error="Boolean(form.errors.alasan)"
                 />
+                <p class="mt-1 text-xs text-text-muted">
+                    Wajib diisi, maksimal 500 karakter, dan akan ditampilkan pada verifikasi sertifikat.
+                </p>
                 <p v-if="form.errors.alasan" class="mt-1 text-xs text-error-red">
                     {{ form.errors.alasan }}
                 </p>

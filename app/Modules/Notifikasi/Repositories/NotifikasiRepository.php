@@ -6,6 +6,7 @@ use App\Models\Notifikasi;
 use App\Modules\Notifikasi\Repositories\Contracts\NotifikasiRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 
 class NotifikasiRepository implements NotifikasiRepositoryInterface
 {
@@ -67,12 +68,20 @@ class NotifikasiRepository implements NotifikasiRepositoryInterface
     /**
      * @param  array<int, array<string, mixed>>  $baris
      */
-    public function buatBanyak(array $baris): void
+    public function buatBanyak(array $baris): int
     {
         if ($baris === []) {
-            return;
+            return 0;
         }
 
-        Notifikasi::query()->insertOrIgnore($baris);
+        return Notifikasi::query()->insertOrIgnore($baris);
+    }
+
+    public function hapusDibacaSebelum(Carbon $waktu): int
+    {
+        return Notifikasi::query()
+            ->whereNotNull('dibaca_pada')
+            ->where('dibaca_pada', '<', $waktu)
+            ->delete();
     }
 }

@@ -22,7 +22,7 @@ class CmsOrderingTest extends TestCase
 
     public function test_counter_urutan_menghasilkan_nilai_monoton(): void
     {
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $admin->email,

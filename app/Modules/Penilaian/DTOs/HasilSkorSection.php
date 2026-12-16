@@ -15,5 +15,6 @@ class HasilSkorSection
         public readonly int $jumlahSoal,
         public readonly float $skorSkala,
         public readonly array $rincian,
+        public readonly ?string $systemKey = null,
     ) {}
 }

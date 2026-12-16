@@ -2,7 +2,6 @@
 
 namespace App\Modules\PelaksanaanUjian\Repositories\Contracts;
 
-use App\Enums\ModeUjian;
 use App\Models\SesiUjian;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -33,7 +32,17 @@ interface SesiUjianRepositoryInterface
 
     public function ambilSesiDitandai(bool $sertakanDitinjau = false): Collection;
 
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function paginateSesiDitandai(bool $sertakanDitinjau = false, array $filters = [], int $perPage = 10): LengthAwarePaginator;
+
     public function ambilSesiAktif(): Collection;
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function paginateSesiAktif(array $filters = [], int $perPage = 10): LengthAwarePaginator;
 
     public function ambilSesiBerjalan(): Collection;
 
@@ -42,6 +51,20 @@ interface SesiUjianRepositoryInterface
     public function sesiUjianUlangUntukPendaftaran(string $penggunaId, string $programTesId): ?SesiUjian;
 
     public function sesiUntukSlotDanPengguna(string $slotUjianId, string $penggunaId): ?SesiUjian;
+
+    public function sesiUntukSlotDanPenggunaUntukUpdate(string $slotUjianId, string $penggunaId): ?SesiUjian;
+
+    /**
+     * @param  array<int, string>  $slotUjianIds
+     * @return array<string, array{id: string, status: string, slot_ujian_id: string}>
+     */
+    public function sesiTerakhirPerSlot(string $penggunaId, array $slotUjianIds): array;
+
+    /**
+     * @param  array<int, string>  $periodeUjianIds
+     * @return array<string, array{id: string, status: string, slot_ujian_id: string}>
+     */
+    public function sesiTerakhirPerPeriode(string $penggunaId, array $periodeUjianIds): array;
 
     public function temukanDenganSwafoto(string $path): ?SesiUjian;
 
@@ -54,12 +77,12 @@ interface SesiUjianRepositoryInterface
      */
     public function ringkasanHasilUntukPengguna(string $penggunaId): array;
 
-    public function paginateRiwayatUntukPengguna(
-        string $penggunaId,
-        ModeUjian $mode,
-        ?string $pencarian,
-        int $perHalaman = 10,
-    ): LengthAwarePaginator;
+    /**
+     * @param  array<int, string>  $slotUjianIds
+     * @param  array<int, string>  $penggunaIds
+     * @return Collection<int, SesiUjian>
+     */
+    public function nilaiUntukSlotDanPengguna(array $slotUjianIds, array $penggunaIds): Collection;
 
     public function riwayatUntukPeserta(string $penggunaId): Collection;
 
@@ -85,5 +108,5 @@ interface SesiUjianRepositoryInterface
     /**
      * @return array<int, array{id: string, judul: string, tanggal_mulai: string|null, total: int, lulus: int}>
      */
-    public function hitungKelulusanPerPeriode(int $periode = 6): array;
+    public function hitungKelulusanPerPeriode(int $bulan = 6): array;
 }

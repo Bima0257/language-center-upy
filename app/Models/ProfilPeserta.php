@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -15,7 +16,9 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $pengguna_id
  * @property JenisPeserta $jenis_peserta
+ * @property JenisKelamin|null $jenis_kelamin
  * @property string|null $nomor_identitas
+ * @property string|null $lokasi_ktm
  * @property string|null $fakultas_id
  * @property string|null $program_studi_id
  * @property int|null $tahun_mulai
@@ -29,7 +32,9 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'pengguna_id',
     'jenis_peserta',
+    'jenis_kelamin',
     'nomor_identitas',
+    'lokasi_ktm',
     'fakultas_id',
     'program_studi_id',
     'tahun_mulai',
@@ -45,6 +50,7 @@ class ProfilPeserta extends Model
     {
         return [
             'jenis_peserta' => JenisPeserta::class,
+            'jenis_kelamin' => JenisKelamin::class,
             'tahun_mulai' => 'integer',
             'identitas_terkunci_pada' => 'datetime',
         ];

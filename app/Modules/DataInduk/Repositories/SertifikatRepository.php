@@ -62,6 +62,11 @@ class SertifikatRepository implements SertifikatRepositoryInterface
         return $this->queryDenganRelasi()->where('verifikasi_token', $token)->first();
     }
 
+    public function temukanDenganNomor(string $nomor): ?Sertifikat
+    {
+        return $this->queryDenganRelasi()->where('nomor_sertifikat', $nomor)->first();
+    }
+
     public function temukanUntukSesi(string $sesiUjianId): ?Sertifikat
     {
         return Sertifikat::where('sesi_ujian_id', $sesiUjianId)->first();
@@ -112,10 +117,21 @@ class SertifikatRepository implements SertifikatRepositoryInterface
         $ujianId = $filter['f_ujian_id'] ?? null;
 
         return Sertifikat::query()
+            ->select([
+                'id',
+                'sesi_ujian_id',
+                'nomor_sertifikat',
+                'diterbitkan_pada',
+                'berlaku_hingga',
+                'status',
+            ])
             ->with([
-                'sesiUjian.pengguna',
-                'sesiUjian.ujian.programTes',
-                'sesiUjian.slotUjian.periodeUjian.ujian.programTes',
+                'sesiUjian:id,pengguna_id,ujian_id,slot_ujian_id',
+                'sesiUjian.pengguna:id,name,email',
+                'sesiUjian.ujian:id,judul',
+                'sesiUjian.slotUjian:id,periode_ujian_id',
+                'sesiUjian.slotUjian.periodeUjian:id,ujian_id',
+                'sesiUjian.slotUjian.periodeUjian.ujian:id,judul',
             ])
             ->when($search, function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
@@ -158,8 +174,9 @@ class SertifikatRepository implements SertifikatRepositoryInterface
      */
     private function queryDenganRelasi(): Builder
     {
-        return Sertifikat::with([
-            'sesiUjian.pengguna.profilPeserta',
+        return Sertifikat::query()->with([
+            'sesiUjian.pengguna.profilPeserta.programStudi',
+            'sesiUjian.pengguna.profilPeserta.fakultas',
             'sesiUjian.ujian.programTes',
             'sesiUjian.slotUjian.periodeUjian.ujian.programTes',
         ]);

@@ -24,4 +24,9 @@ interface KebijakanMateriSoalRepositoryInterface
      * @return Collection<int, KebijakanMateriSoal>
      */
     public function all(): Collection;
+
+    /**
+     * @return Collection<int, KebijakanMateriSoal>
+     */
+    public function untukProgramTes(string $programTesId): Collection;
 }

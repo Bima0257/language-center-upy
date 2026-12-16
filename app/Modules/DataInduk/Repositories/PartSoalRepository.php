@@ -13,10 +13,11 @@ class PartSoalRepository implements PartSoalRepositoryInterface
         return PartSoal::find($id);
     }
 
-    public function semuaDenganJumlahSoal(): Collection
+    public function semuaDenganJumlahSoal(?array $bankIds = null): Collection
     {
         return PartSoal::with(['bankSoal', 'section'])
             ->withCount('soal')
+            ->when($bankIds !== null, fn ($query) => $query->whereIn('bank_soal_id', $bankIds))
             ->orderBy('bank_soal_id')
             ->orderBy('section_id')
             ->orderBy('urutan')

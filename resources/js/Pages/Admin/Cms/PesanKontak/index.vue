@@ -6,11 +6,26 @@ import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
-import Pagination from '@/Components/Shared/Pagination.vue';
 
 const props = defineProps({
     pesanKontak: { type: Object, required: true },
+    filters: { type: Object, default: () => ({}) },
 });
+
+const tableFilters = [
+    {
+        key: 'status',
+        label: 'Status',
+        options: [
+            { value: 'baru', label: 'Baru' },
+            { value: 'dibaca', label: 'Dibaca' },
+        ],
+    },
+];
+
+const initialFilters = {
+    status: props.filters.status || undefined,
+};
 
 const page = usePage();
 const selected = ref(null);
@@ -123,18 +138,18 @@ const columns = [
             :data="props.pesanKontak.data"
             :columns="columns"
             title="Daftar Pesan"
-            :searchable="false"
-            :show-pagination="false"
-            :show-page-size="false"
+            searchable
+            search-placeholder="Cari nama, email, atau isi pesan..."
+            server-side
+            :server-total-rows="props.pesanKontak.total"
+            :reload-only="['pesanKontak', 'filters']"
+            :filters="tableFilters"
+            :initial-filters="initialFilters"
+            :page-size="Number(props.pesanKontak.per_page) || 15"
+            :page-size-options="[15, 25, 50, 100]"
             :column-toggle="false"
             :persist-state="false"
             empty-message="Belum ada pesan kontak."
-        />
-
-        <Pagination
-            :links="props.pesanKontak.links"
-            :total="props.pesanKontak.total"
-            :per-page="props.pesanKontak.per_page"
         />
 
         <BaseModal

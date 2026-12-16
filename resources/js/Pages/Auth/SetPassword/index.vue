@@ -30,7 +30,7 @@ const submit = () => {
                         Atur Password
                     </h1>
                     <p class="mt-2 text-[14px] leading-relaxed text-text-muted">
-                        Akun Google Anda berhasil dibuat. Buat password untuk login manual menggunakan email.
+                        Akun Google Anda terhubung. Buat password untuk login manual menggunakan email.
                     </p>
                 </div>
 

@@ -35,7 +35,7 @@ const jamTutupError = computed(() => {
             v-if="props.creating"
             v-model="props.form.periode_ujian_id"
             :options="props.periodeUjian"
-            label="Periode Ujian"
+            label="Periode Ujian *"
             placeholder="Pilih periode ujian"
             option-label="judul"
             option-value="id"
@@ -43,13 +43,16 @@ const jamTutupError = computed(() => {
         <p v-if="props.form.errors.periode_ujian_id" class="text-xs text-error-red">{{ props.form.errors.periode_ujian_id }}</p>
 
         <div>
-            <label class="mb-2 block text-label-md font-medium text-text-heading">Nama Periode Pendaftaran</label>
+            <label class="mb-2 block text-label-md font-medium text-text-heading">Nama Periode Pendaftaran *</label>
             <input
                 v-model="props.form.nama"
                 type="text"
+                required
+                maxlength="255"
                 placeholder="Gelombang Pendaftaran Agustus 2026"
                 class="w-full rounded-2xl border border-outline-variant bg-surface-container-lowest px-4 py-3.5 text-body-md text-text-body focus:border-secondary focus:outline-none"
             />
+            <p class="mt-1 text-xs text-text-muted">Maksimal 255 karakter.</p>
             <p v-if="props.form.errors.nama" class="mt-1 text-xs text-error-red">{{ props.form.errors.nama }}</p>
         </div>
 
@@ -62,7 +65,7 @@ const jamTutupError = computed(() => {
 
         <BaseFormGrid>
             <div>
-                <label class="mb-2 block text-label-md font-medium text-text-heading">Tanggal Dibuka</label>
+                <label class="mb-2 block text-label-md font-medium text-text-heading">Tanggal Dibuka *</label>
                 <BaseDatePicker
                     v-model="props.form.tanggal_dibuka"
                     placeholder="Tanggal dibuka"
@@ -74,7 +77,7 @@ const jamTutupError = computed(() => {
                 </p>
             </div>
             <div>
-                <label for="jam-dibuka" class="mb-2 block text-label-md font-medium text-text-heading">Jam Buka</label>
+                <label for="jam-dibuka" class="mb-2 block text-label-md font-medium text-text-heading">Jam Buka *</label>
                 <BaseTimeInput
                     v-model="props.form.jam_dibuka"
                     input-id="jam-dibuka"
@@ -92,7 +95,7 @@ const jamTutupError = computed(() => {
                 </p>
             </div>
             <div>
-                <label class="mb-2 block text-label-md font-medium text-text-heading">Tanggal Ditutup</label>
+                <label class="mb-2 block text-label-md font-medium text-text-heading">Tanggal Ditutup *</label>
                 <BaseDatePicker
                     v-model="props.form.tanggal_ditutup"
                     placeholder="Tanggal ditutup"
@@ -105,7 +108,7 @@ const jamTutupError = computed(() => {
                 </p>
             </div>
             <div>
-                <label for="jam-ditutup" class="mb-2 block text-label-md font-medium text-text-heading">Jam Tutup</label>
+                <label for="jam-ditutup" class="mb-2 block text-label-md font-medium text-text-heading">Jam Tutup *</label>
                 <BaseTimeInput
                     v-model="props.form.jam_ditutup"
                     input-id="jam-ditutup"
@@ -128,16 +131,18 @@ const jamTutupError = computed(() => {
         </BaseFormGrid>
 
         <div>
-            <label class="mb-2 block text-label-md font-medium text-text-heading">Catatan</label>
+            <label class="mb-2 block text-label-md font-medium text-text-heading">Catatan (Opsional)</label>
             <RichTextEditor
                 v-model="props.form.catatan"
                 placeholder="Informasi pembayaran atau ketentuan pendaftaran..."
                 :min-height="'120px'"
             />
+            <p class="mt-1 text-xs text-text-muted">Opsional. Ditampilkan sebagai informasi tambahan pendaftaran.</p>
             <p v-if="props.form.errors.catatan" class="mt-1 text-xs text-error-red">{{ props.form.errors.catatan }}</p>
         </div>
 
         <BaseToggle v-model="props.form.aktif" label="Periode aktif" />
+        <p v-if="props.form.errors.aktif" class="mt-1 text-xs text-error-red">{{ props.form.errors.aktif }}</p>
         <BaseButton v-if="props.showSubmit" type="submit" :disabled="props.form.processing" size="xl" class="w-full">
             {{ props.form.processing ? 'Menyimpan...' : (props.creating ? 'Buat Periode Pendaftaran' : 'Simpan Perubahan') }}
         </BaseButton>

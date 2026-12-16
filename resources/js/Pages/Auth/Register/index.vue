@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { IconLock, IconMail, IconUser } from '@tabler/icons-vue';
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AuthInputField from '@/Pages/Auth/Components/AuthInputField.vue';
 import AuthPageIntro from '@/Pages/Auth/Components/AuthPageIntro.vue';
 import AuthShell from '@/Pages/Auth/Components/AuthShell.vue';
@@ -26,6 +26,19 @@ const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
 const googleLoading = ref(false);
+
+function resetGoogleLoading() {
+    googleLoading.value = false;
+}
+
+onMounted(() => {
+    window.addEventListener('pageshow', resetGoogleLoading);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('pageshow', resetGoogleLoading);
+});
+
 const turnstile = ref(null);
 const turnstileVerified = ref(!siteKey);
 
@@ -168,7 +181,7 @@ const handleGoogleClick = () => {
 
         <GoogleAuthButton
             v-if="canUseGoogle"
-            href="/auth/google/redirect?action=register"
+            :href="route('google.redirect', { action: 'register' })"
             :loading="googleLoading"
             label="Daftar dengan Google"
             spacing-class="mb-2"

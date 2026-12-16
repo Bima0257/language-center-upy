@@ -28,6 +28,7 @@ function switchTab(tab) {
     router.get(route('admin.pendaftaran-ujian.peserta-semua'), {
         ujian_id: props.ujianTerpilih.id,
         per_page: props.pendaftaranUjian.per_page || 15,
+        ...(props.filters?.search ? { q: props.filters.search } : {}),
         f_status: tab,
     }, {
         preserveState: true,

@@ -49,10 +49,9 @@ class LayananTentang
     public function simpanAtauPerbarui(
         array $data,
         ?UploadedFile $gambar,
-        bool $hapusGambar = false,
     ): TentangKami {
         $data['deskripsi'] = Purifier::clean((string) ($data['deskripsi'] ?? ''));
-        unset($data['hapus_gambar']);
+        unset($data['gambar']);
         $tentang = $this->tentangRepo->pertama();
         $pathGambarBaru = $gambar !== null
             ? $this->imageCompression->storeCompressed($gambar, self::DIREKTORI_GAMBAR)
@@ -60,11 +59,9 @@ class LayananTentang
         $pathGambarLama = $tentang?->gambar;
 
         try {
-            $tentang = DB::transaction(function () use ($tentang, $data, $pathGambarBaru, $hapusGambar): TentangKami {
+            $tentang = DB::transaction(function () use ($tentang, $data, $pathGambarBaru): TentangKami {
                 if ($pathGambarBaru !== null) {
                     $data['gambar'] = $pathGambarBaru;
-                } elseif ($hapusGambar) {
-                    $data['gambar'] = null;
                 }
 
                 if ($tentang === null) {
@@ -117,12 +114,12 @@ class LayananTentang
         return [
             'id' => $tentang->id,
             'judul' => $tentang->judul,
+            'nama' => $tentang->nama,
             'deskripsi' => $tentang->deskripsi,
             'poin' => $this->dataPoin($tentang),
             'gambar_url' => filled($tentang->gambar)
                 ? Storage::disk('public')->url($tentang->gambar)
                 : null,
-            'teks_alternatif' => $tentang->teks_alternatif,
             'aktif' => $tentang->aktif,
         ];
     }

@@ -9,6 +9,7 @@ use App\Models\PartUjian;
 use App\Models\Pengguna;
 use App\Models\ProgramTes;
 use App\Models\Section;
+use App\Models\Soal;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -26,7 +27,7 @@ class PartSoalTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -195,7 +196,7 @@ class PartSoalTest extends TestCase
         $this->assertDatabaseHas('part_soal_ujian', [
             'part_ujian_id' => $partUjianNonaktif->id,
             'part_soal_id' => $partSoal->id,
-            'urutan' => $partSoal->urutan,
+            'urutan' => 1,
         ]);
         $this->assertDatabaseMissing('part_soal_ujian', [
             'part_ujian_id' => $partUjianAktif->id,
@@ -207,7 +208,8 @@ class PartSoalTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $partSoal = PartSoal::where('nama', 'Listening Part 1')
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Listening'))
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
             ->firstOrFail();
         $partUjian = $this->buatUjianDenganPart($partSoal->bankSoal, $partSoal->section, true);
@@ -235,7 +237,8 @@ class PartSoalTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $partSoal = PartSoal::where('nama', 'Listening Part 1')
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Listening'))
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
             ->firstOrFail();
         $partUjian = $this->buatUjianDenganPart($partSoal->bankSoal, $partSoal->section, false);
@@ -260,7 +263,7 @@ class PartSoalTest extends TestCase
         $this->assertDatabaseHas('part_soal_ujian', [
             'part_ujian_id' => $partUjian->id,
             'part_soal_id' => $partSoal->id,
-            'urutan' => PartSoal::findOrFail($partSoal->id)->urutan,
+            'urutan' => 99,
         ]);
     }
 
@@ -268,7 +271,8 @@ class PartSoalTest extends TestCase
     {
         $this->masukSebagai('superadmin');
 
-        $partSoal = PartSoal::where('nama', 'Listening Part 1')
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Listening'))
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
             ->firstOrFail();
         $partUjian = $this->buatUjianDenganPart($partSoal->bankSoal, $partSoal->section, false);
@@ -293,7 +297,8 @@ class PartSoalTest extends TestCase
     {
         $this->masukSebagai('superadmin');
 
-        $partSoal = PartSoal::where('nama', 'Listening Part 1')
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Listening'))
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
             ->firstOrFail();
         $partUjian = $this->buatUjianDenganPart($partSoal->bankSoal, $partSoal->section, true);
@@ -318,7 +323,8 @@ class PartSoalTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $partSoal = PartSoal::where('nama', 'Listening Part 1')
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Listening'))
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
             ->firstOrFail();
         $partUjian = $this->buatUjianDenganPart($partSoal->bankSoal, $partSoal->section, true);
@@ -426,7 +432,8 @@ class PartSoalTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $partSoal = PartSoal::where('nama', 'Reading Part 1')
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Reading'))
             ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
             ->firstOrFail();
         $sectionAsalId = $partSoal->section_id;
@@ -451,6 +458,292 @@ class PartSoalTest extends TestCase
         $this->assertDatabaseHas('part_soal', [
             'id' => $partSoal->id,
             'section_id' => $sectionAsalId,
+        ]);
+    }
+
+    public function test_part_dengan_soal_tidak_dapat_dipindah_bank_atau_section(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankAsal = BankSoal::where('nama', 'Bank Soal Latihan')->firstOrFail();
+        $section = Section::where('program_tes_id', $bankAsal->program_tes_id)
+            ->where('nama', 'Reading')
+            ->firstOrFail();
+        $bankTujuan = BankSoal::create([
+            'program_tes_id' => $bankAsal->program_tes_id,
+            'nama' => 'Bank Tujuan Pindah Part',
+            'aktif' => true,
+        ]);
+        $partSoal = PartSoal::create([
+            'bank_soal_id' => $bankAsal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Dengan Soal Pindah',
+            'urutan' => 50,
+            'aktif' => true,
+        ]);
+        Soal::create([
+            'bank_soal_id' => $bankAsal->id,
+            'section_id' => $section->id,
+            'part_soal_id' => $partSoal->id,
+            'teks_soal' => 'Soal part yang tidak boleh pindah bank',
+            'pilihan_a' => 'A',
+            'pilihan_b' => 'B',
+            'pilihan_c' => 'C',
+            'pilihan_d' => 'D',
+            'kunci_jawaban' => 'A',
+            'urutan' => 1,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partSoal), [
+            'bank_soal_id' => $bankTujuan->id,
+            'section_id' => $section->id,
+            'nama' => $partSoal->nama,
+            'petunjuk' => $partSoal->petunjuk,
+            'aktif' => $partSoal->aktif,
+        ])->assertSessionHasErrors('part_soal');
+
+        $this->assertDatabaseHas('part_soal', [
+            'id' => $partSoal->id,
+            'bank_soal_id' => $bankAsal->id,
+            'section_id' => $section->id,
+        ]);
+    }
+
+    public function test_part_tanpa_soal_yang_dipindah_ditempatkan_di_urutan_akhir(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankAsal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Asal Pindah Part',
+            'aktif' => true,
+        ]);
+        $bankTujuan = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Tujuan Urutan Part',
+            'aktif' => true,
+        ]);
+        $partSoal = PartSoal::create([
+            'bank_soal_id' => $bankAsal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Tanpa Soal Pindah',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+        PartSoal::create([
+            'bank_soal_id' => $bankTujuan->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Tujuan Sudah Ada',
+            'urutan' => 5,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partSoal), [
+            'bank_soal_id' => $bankTujuan->id,
+            'section_id' => $section->id,
+            'nama' => $partSoal->nama,
+            'petunjuk' => $partSoal->petunjuk,
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('part_soal', [
+            'id' => $partSoal->id,
+            'bank_soal_id' => $bankTujuan->id,
+            'urutan' => 6,
+        ]);
+    }
+
+    public function test_part_soal_pada_bank_nonaktif_hanya_dapat_dilihat(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Nonaktif Read Only',
+            'aktif' => true,
+        ]);
+        $partSoal = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Bank Nonaktif',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+        $bankSoal->update(['aktif' => false]);
+
+        $halaman = $this->get('/admin/data-induk/part-soal?bank_id='.$bankSoal->id)
+            ->assertOk()
+            ->inertiaPage();
+        $bankPayload = collect($halaman['props']['bankSoal'])->firstWhere('id', $bankSoal->id);
+
+        $this->assertNotNull($bankPayload);
+        $this->assertFalse($bankPayload['aktif']);
+        $this->assertTrue(collect($halaman['props']['partSoal'])->contains('id', $partSoal->id));
+
+        $this->post('/admin/data-induk/part-soal', [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Baru Bank Nonaktif',
+            'aktif' => true,
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partSoal), [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Diubah Bank Nonaktif',
+            'petunjuk' => $partSoal->petunjuk,
+            'aktif' => true,
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->post('/admin/data-induk/part-soal/urutkan', [
+            'part_soal' => [$partSoal->id],
+        ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->delete(route('admin.data-induk.part-soal.hapus', $partSoal))
+            ->assertSessionHasErrors('bank_soal_id');
+
+        $this->assertDatabaseHas('part_soal', [
+            'id' => $partSoal->id,
+            'nama' => 'Part Bank Nonaktif',
+        ]);
+    }
+
+    public function test_part_dinonaktifkan_dilepas_dan_diaktifkan_kembali_di_urutan_akhir(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Nonaktifkan Part',
+            'aktif' => true,
+        ]);
+        $partA = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part A Nonaktif',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+        $partB = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part B Tetap',
+            'urutan' => 2,
+            'aktif' => true,
+        ]);
+        $partUjian = $this->buatUjianDenganPart($bankSoal, $section, false);
+        PartSoalUjian::create([
+            'part_ujian_id' => $partUjian->id,
+            'part_soal_id' => $partA->id,
+            'urutan' => 1,
+        ]);
+        PartSoalUjian::create([
+            'part_ujian_id' => $partUjian->id,
+            'part_soal_id' => $partB->id,
+            'urutan' => 2,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partA), [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => $partA->nama,
+            'petunjuk' => $partA->petunjuk,
+            'aktif' => false,
+        ])->assertRedirect();
+
+        $this->assertDatabaseMissing('part_soal_ujian', [
+            'part_ujian_id' => $partUjian->id,
+            'part_soal_id' => $partA->id,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partA), [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => $partA->nama,
+            'petunjuk' => $partA->petunjuk,
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('part_soal_ujian', [
+            'part_ujian_id' => $partUjian->id,
+            'part_soal_id' => $partA->id,
+            'urutan' => 3,
+        ]);
+    }
+
+    public function test_perubahan_part_soal_dicatat_di_activity_log(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $section = Section::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Log Part Soal',
+            'aktif' => true,
+        ]);
+
+        $this->post('/admin/data-induk/part-soal', [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Log A',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $partA = PartSoal::where('nama', 'Part Log A')->firstOrFail();
+        $this->assertDatabaseHas('activity_log', [
+            'description' => 'part_soal_created',
+            'subject_type' => PartSoal::class,
+            'subject_id' => $partA->id,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partA), [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Log A Diubah',
+            'petunjuk' => 'Petunjuk log.',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('activity_log', [
+            'description' => 'part_soal_updated',
+            'subject_type' => PartSoal::class,
+            'subject_id' => $partA->id,
+        ]);
+
+        $this->post('/admin/data-induk/part-soal', [
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $section->id,
+            'nama' => 'Part Log B',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $partB = PartSoal::where('nama', 'Part Log B')->firstOrFail();
+
+        $this->post('/admin/data-induk/part-soal/urutkan', [
+            'part_soal' => [$partB->id, $partA->id],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('activity_log', [
+            'description' => 'part_soal_reordered',
+            'subject_type' => BankSoal::class,
+            'subject_id' => $bankSoal->id,
+        ]);
+
+        $this->delete(route('admin.data-induk.part-soal.hapus', $partA))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('activity_log', [
+            'description' => 'part_soal_deleted',
+            'subject_type' => PartSoal::class,
+            'subject_id' => $partA->id,
         ]);
     }
 }

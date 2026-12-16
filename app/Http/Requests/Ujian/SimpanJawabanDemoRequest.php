@@ -19,7 +19,7 @@ class SimpanJawabanDemoRequest extends FormRequest
         return [
             'jawaban' => ['present', 'array'],
             'jawaban.*.soal_id' => ['required', 'uuid', 'distinct'],
-            'jawaban.*.jawaban' => ['nullable', 'string', 'in:A,B,C,D'],
+            'jawaban.*.jawaban' => ['present', 'nullable', 'string', 'in:A,B,C,D'],
         ];
     }
 }

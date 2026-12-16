@@ -1,8 +1,9 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import AturanPenilaianForm from '../../Components/AturanPenilaianForm.vue';
+import { computed } from 'vue';
 
 const props = defineProps({
     programTes: { type: Object, required: true },
@@ -11,6 +12,17 @@ const props = defineProps({
     aturan: { type: Object, default: null },
     memilikiUjianAktif: { type: Boolean, default: false },
 });
+
+const page = usePage();
+const canSave = computed(() =>
+    (page.props.auth?.permissions || []).includes('admin.data-induk.aturan-penilaian.skema.section.perbarui'),
+);
+const terkunci = computed(() => props.memilikiUjianAktif || !canSave.value);
+const pesanTerkunci = computed(() => (
+    props.memilikiUjianAktif
+        ? 'Program tes dipakai ujian aktif — konfigurasi skor dikunci.'
+        : 'Anda tidak memiliki izin mengubah aturan penilaian.'
+));
 
 const detailUrl = route(
     'admin.data-induk.aturan-penilaian.program-tes.daftar',
@@ -25,7 +37,7 @@ const form = useForm({
 });
 
 function submit() {
-    if (props.memilikiUjianAktif) return;
+    if (terkunci.value) return;
 
     form.put(route(
         'admin.data-induk.aturan-penilaian.skema.section.perbarui',
@@ -49,7 +61,8 @@ function submit() {
                 :form="form"
                 :cancel-href="detailUrl"
                 :default-editing="!props.aturan"
-                :locked="props.memilikiUjianAktif"
+                :locked="terkunci"
+                :locked-message="pesanTerkunci"
                 @submit="submit"
             />
         </BaseCard>

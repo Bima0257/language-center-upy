@@ -10,5 +10,7 @@ interface SkemaPenilaianRepositoryInterface
 
     public function temukanDenganRelasi(string $id): ?SkemaPenilaian;
 
+    public function temukanRingkas(string $id): ?SkemaPenilaian;
+
     public function perbarui(SkemaPenilaian $skema, array $data): SkemaPenilaian;
 }

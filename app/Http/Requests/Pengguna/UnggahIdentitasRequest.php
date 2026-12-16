@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pengguna;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use App\Models\Pengguna;
 use App\Models\ProfilPeserta;
@@ -28,11 +29,19 @@ class UnggahIdentitasRequest extends FormRequest
         $memerlukanAkademik = $jenisPeserta->memerlukanAkademik();
         $memerlukanTahun = $jenisPeserta->memerlukanTahun();
         $identitasTerkunci = $profil?->identitas_terkunci_pada !== null;
+        $fotoWajib = blank($this->user()?->foto);
+        $ktmWajib = $jenisPeserta === JenisPeserta::MAHASISWA && blank($profil?->lokasi_ktm);
+        $fakultasSaatIni = $profil?->fakultas_id;
+        $programStudiSaatIni = $profil?->program_studi_id;
 
         return [
             'jenis_peserta' => [
                 $profil === null ? 'required' : 'nullable',
                 Rule::enum(JenisPeserta::class),
+            ],
+            'jenis_kelamin' => [
+                'required',
+                Rule::enum(JenisKelamin::class),
             ],
             'nomor_identitas' => [
                 $identitasTerkunci ? 'nullable' : 'required',
@@ -46,13 +55,25 @@ class UnggahIdentitasRequest extends FormRequest
                 Rule::requiredIf($memerlukanAkademik),
                 'nullable',
                 'uuid',
-                Rule::exists('fakultas', 'id')->where('aktif', true),
+                Rule::exists('fakultas', 'id')->where(function ($query) use ($fakultasSaatIni): void {
+                    $query->where('aktif', true);
+
+                    if (filled($fakultasSaatIni)) {
+                        $query->orWhere('id', $fakultasSaatIni);
+                    }
+                }),
             ],
             'program_studi_id' => [
                 Rule::requiredIf($memerlukanAkademik),
                 'nullable',
                 'uuid',
-                Rule::exists('program_studi', 'id')->where('aktif', true),
+                Rule::exists('program_studi', 'id')->where(function ($query) use ($programStudiSaatIni): void {
+                    $query->where('aktif', true);
+
+                    if (filled($programStudiSaatIni)) {
+                        $query->orWhere('id', $programStudiSaatIni);
+                    }
+                }),
             ],
             'tahun_mulai' => [
                 Rule::requiredIf($memerlukanTahun),
@@ -62,7 +83,14 @@ class UnggahIdentitasRequest extends FormRequest
                 'max:'.(date('Y') + 1),
             ],
             'foto' => [
-                'nullable',
+                $fotoWajib ? 'required' : 'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:'.BatasUnggahan::maksKb(),
+                BatasUnggahan::aturanDimensi(),
+            ],
+            'ktm' => [
+                $ktmWajib ? 'required' : 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:'.BatasUnggahan::maksKb(),
@@ -77,7 +105,11 @@ class UnggahIdentitasRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
+            'foto.required' => 'Foto profil wajib diunggah.',
+            'ktm.required' => 'KTM wajib diunggah untuk mahasiswa.',
             'foto.dimensions' => BatasUnggahan::pesanDimensi(),
+            'ktm.dimensions' => BatasUnggahan::pesanDimensi(),
         ];
     }
 

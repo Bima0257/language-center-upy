@@ -46,13 +46,13 @@ const emit = defineEmits(['close']);
             </DetailFieldRow>
 
             <section class="pt-3">
-                <p class="text-xs text-text-muted">Petunjuk</p>
+                <p class="text-xs text-text-muted">Petunjuk Pengerjaan</p>
                 <RichTextViewer
                     v-if="partSoal.petunjuk"
                     :content="partSoal.petunjuk"
                     class="mt-1 text-sm leading-relaxed text-text-body"
                 />
-                <p v-else class="mt-1 text-sm text-text-muted">Belum ada petunjuk.</p>
+                <p v-else class="mt-1 text-sm text-text-muted">Belum ada petunjuk pengerjaan.</p>
             </section>
         </div>
 

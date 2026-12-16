@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import { ref } from 'vue';
 import { IconBell, IconChecks } from '@tabler/icons-vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
@@ -8,6 +9,7 @@ import Pagination from '@/Components/Shared/Pagination.vue';
 import {
     formatWaktuNotifikasi,
     ikonNotifikasi,
+    urlNotifikasiAman,
     varianBadgeNotifikasi,
     varianIconNotifikasi,
 } from '@/constants/notifikasi';
@@ -19,6 +21,8 @@ defineProps({
 });
 
 const memprosesSemua = ref(false);
+const membukaId = ref(null);
+const errorMessage = ref('');
 
 function filterClass(aktif) {
     return aktif
@@ -26,31 +30,65 @@ function filterClass(aktif) {
         : 'text-text-body hover:bg-surface-container-low';
 }
 
-function bukaNotifikasi(notifikasi) {
+async function bukaNotifikasi(notifikasi) {
+    if (membukaId.value !== null) return;
+
+    const tujuan = urlNotifikasiAman(notifikasi.url);
+
     if (notifikasi.dibaca) {
-        if (notifikasi.url) router.visit(notifikasi.url);
+        if (tujuan !== null) router.visit(tujuan);
         return;
     }
 
-    router.patch(route('notifikasi.baca', notifikasi.id), {}, {
-        preserveScroll: true,
-        onSuccess: () => {
-            if (notifikasi.url) router.visit(notifikasi.url);
-        },
-    });
+    membukaId.value = notifikasi.id;
+    errorMessage.value = '';
+
+    try {
+        await axios.patch(
+            route('notifikasi.baca', notifikasi.id),
+            {},
+            { headers: { Accept: 'application/json' } },
+        );
+
+        membukaId.value = null;
+
+        if (tujuan !== null) {
+            router.visit(tujuan);
+        } else {
+            router.reload({
+                only: ['notifikasi', 'jumlahBelumDibaca'],
+                preserveScroll: true,
+            });
+        }
+    } catch {
+        errorMessage.value = 'Gagal menandai notifikasi sebagai dibaca. Coba lagi.';
+    } finally {
+        membukaId.value = null;
+    }
 }
 
-function tandaiSemua() {
+async function tandaiSemua() {
     if (memprosesSemua.value) return;
 
     memprosesSemua.value = true;
+    errorMessage.value = '';
 
-    router.patch(route('notifikasi.semua.baca'), {}, {
-        preserveScroll: true,
-        onFinish: () => {
-            memprosesSemua.value = false;
-        },
-    });
+    try {
+        await axios.patch(
+            route('notifikasi.semua.baca'),
+            {},
+            { headers: { Accept: 'application/json' } },
+        );
+
+        router.reload({
+            only: ['notifikasi', 'jumlahBelumDibaca'],
+            preserveScroll: true,
+        });
+    } catch {
+        errorMessage.value = 'Gagal menandai semua notifikasi sebagai dibaca. Coba lagi.';
+    } finally {
+        memprosesSemua.value = false;
+    }
 }
 </script>
 
@@ -62,6 +100,14 @@ function tandaiSemua() {
         subtitle="Pantau aktivitas pendaftaran, ujian, sertifikat, dan pesan terbaru."
     >
         <div class="space-y-4">
+            <p
+                v-if="errorMessage"
+                role="alert"
+                class="rounded-2xl border border-error-red/30 bg-error-red/5 px-4 py-3 text-label-md text-error-red"
+            >
+                {{ errorMessage }}
+            </p>
+
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline-variant/30 bg-surface-white px-3 py-2 shadow-standard dark:bg-surface-container-low">
                 <div class="flex items-center gap-1">
                     <Link
@@ -116,6 +162,7 @@ function tandaiSemua() {
                         type="button"
                         class="flex w-full items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-container-low/70"
                         :class="item.dibaca ? '' : 'bg-primary-container/5'"
+                        :aria-busy="membukaId === item.id"
                         @click="bukaNotifikasi(item)"
                     >
                         <BaseIconBadge :size="40" :variant="varianIconNotifikasi(item.tipe)">

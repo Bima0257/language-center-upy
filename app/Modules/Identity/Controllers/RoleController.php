@@ -43,6 +43,8 @@ class RoleController extends Controller
 
     public function edit(Role $role): Response
     {
+        abort_if($role->name === 'superadmin', 403, 'Role superadmin tidak dapat diubah.');
+
         return Inertia::render('Admin/Identity/Role/Edit', $this->identity->getRoleForm($role));
     }
 

@@ -36,7 +36,7 @@ class LingkupUjianTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -270,6 +270,7 @@ class LingkupUjianTest extends TestCase
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => $peserta->profilPeserta->nomor_identitas,
             'fakultas_id' => $prodiLain->fakultas_id,
             'program_studi_id' => $prodiLain->id,
@@ -322,7 +323,7 @@ class LingkupUjianTest extends TestCase
 
         $this->assertNotContains($ujian->id, collect($page['props']['ringkasanUjian'])->pluck('id')->all());
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
             'nomor_identitas' => $peserta->profilPeserta->nomor_identitas,
@@ -415,7 +416,7 @@ class LingkupUjianTest extends TestCase
     public function test_ujian_tidak_dapat_dihapus_jika_sudah_memiliki_sesi(): void
     {
         $this->masukSebagai('superadmin');
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $ujian = $this->buatUjian(ModeUjian::TRYOUT->value);
 
         SesiUjian::create([

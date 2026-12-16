@@ -3,6 +3,7 @@
 namespace App\Http\Requests\DataInduk;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class SimpanProgramStudiMassalRequest extends FormRequest
@@ -10,6 +11,25 @@ class SimpanProgramStudiMassalRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $rows = $this->input('program_studi');
+
+        if (! is_array($rows)) {
+            return;
+        }
+
+        $this->merge([
+            'program_studi' => array_map(function (mixed $row): mixed {
+                if (is_array($row) && array_key_exists('kode', $row)) {
+                    $row['kode'] = Str::upper(trim((string) $row['kode']));
+                }
+
+                return $row;
+            }, $rows),
+        ]);
     }
 
     /**

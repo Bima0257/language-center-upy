@@ -6,6 +6,7 @@ import BaseCard from '@/Components/Base/BaseCard.vue';
 
 defineProps({
     sesi: { type: Array, default: () => [] },
+    canDetail: { type: Boolean, default: true },
 });
 
 function formatDateTime(value) {
@@ -23,10 +24,10 @@ function formatDateTime(value) {
 
 <template>
     <BaseCard class="flex h-full flex-col">
-        <div class="mb-4 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <IconAlertTriangle :size="20" class="text-error-red" />
-                <h2 class="text-title-lg font-semibold text-text-heading">Sesi Perlu Tinjauan</h2>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div class="flex min-w-0 items-center gap-2">
+                <IconAlertTriangle :size="20" class="shrink-0 text-error-red" />
+                <h2 class="text-base font-semibold leading-snug text-text-heading sm:text-title-lg">Sesi Perlu Tinjauan</h2>
             </div>
             <Link
                 :href="route('pengawas.ditandai')"
@@ -37,10 +38,11 @@ function formatDateTime(value) {
         </div>
 
         <div v-if="sesi.length" class="app-scrollbar max-h-80 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain pr-1">
-            <Link
+            <component
+                :is="canDetail ? Link : 'div'"
                 v-for="item in sesi"
                 :key="item.id"
-                :href="route('pengawas.sesi.detail', item.id)"
+                :href="canDetail ? route('pengawas.sesi.detail', item.id) : undefined"
                 class="flex items-start justify-between gap-3 rounded-xl border border-error-red/20 bg-error-container/10 px-4 py-3 transition-colors hover:border-error-red/50"
             >
                 <div class="min-w-0">
@@ -49,7 +51,7 @@ function formatDateTime(value) {
                     <p class="mt-1 text-label-md text-text-muted">{{ formatDateTime(item.created_at) }}</p>
                 </div>
                 <BaseBadge variant="danger">{{ item.jumlah_pelanggaran }} pelanggaran</BaseBadge>
-            </Link>
+            </component>
         </div>
 
         <p v-else class="flex flex-1 items-center justify-center py-6 text-center text-body-md text-text-muted">

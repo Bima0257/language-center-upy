@@ -109,13 +109,6 @@ Route::middleware(['auth', 'route.permission'])
         Route::post('/{ujian}/skor', [DemoUjianController::class, 'skor'])->whereUuid('ujian')->name('skor');
     });
 
-Route::middleware(['auth', 'verified', 'route.permission'])
-    ->prefix('ujian/demo')
-    ->name('ujian.demo.')
-    ->group(function () {
-        Route::get('/{ujian}', [DemoUjianController::class, 'mulaiPeserta'])->whereUuid('ujian')->name('mulai');
-    });
-
 Route::middleware(['auth', 'route.permission'])
     ->prefix('admin/ujian')
     ->name('admin.ujian.')

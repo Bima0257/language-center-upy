@@ -2,6 +2,8 @@
 
 namespace App\Modules\Penilaian\DTOs;
 
+use App\Enums\JenisSection;
+
 class HasilPenilaianSesi
 {
     /**
@@ -22,6 +24,19 @@ class HasilPenilaianSesi
     {
         foreach ($this->skorSection as $hasil) {
             if (strcasecmp($hasil->namaSection, $nama) === 0) {
+                return $hasil->skorSkala;
+            }
+        }
+
+        return null;
+    }
+
+    public function skorUntukSystemKey(JenisSection|string $key): ?float
+    {
+        $nilaiKey = $key instanceof JenisSection ? $key->value : $key;
+
+        foreach ($this->skorSection as $hasil) {
+            if ($hasil->systemKey === $nilaiKey) {
                 return $hasil->skorSkala;
             }
         }

@@ -23,7 +23,9 @@ const form = useForm({
     program_tes_id: props.programTes.id,
     kode: '',
     nama: '',
+    system_key: '',
     deskripsi: '',
+    petunjuk_pengerjaan: '',
     durasi_menit: '',
     aktif: true,
     ketentuan_materi: '',
@@ -34,7 +36,9 @@ const editForm = useForm({
     program_tes_id: props.programTes.id,
     kode: '',
     nama: '',
+    system_key: '',
     deskripsi: '',
+    petunjuk_pengerjaan: '',
     durasi_menit: '',
     aktif: true,
     ketentuan_materi: '',
@@ -50,17 +54,14 @@ const reordering = ref(false);
 const originalOrder = ref('');
 
 const modalForm = computed(() => creating.value ? form : editForm);
-const canManageSection = computed(() =>
-    [
-        'admin.data-induk.section.simpan',
-        'admin.data-induk.section.urutkan',
-        'admin.data-induk.section.perbarui',
-        'admin.data-induk.section.hapus',
-    ].some(permission => (page.props.auth?.permissions || []).includes(permission)),
-);
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const hasPermission = (permission) => userPermissions.value.includes(permission);
 const canCreateSection = computed(() =>
-    canManageSection.value && props.programTes.aktif === true,
+    hasPermission('admin.data-induk.section.simpan') && props.programTes.aktif === true,
 );
+const canEditSection = computed(() => hasPermission('admin.data-induk.section.perbarui'));
+const canDeleteSection = computed(() => hasPermission('admin.data-induk.section.hapus'));
+const canReorderSection = computed(() => hasPermission('admin.data-induk.section.urutkan'));
 
 function policyForSection(sectionId) {
     return props.kebijakanMateriSoal.find((policy) =>
@@ -75,7 +76,7 @@ watch(() => props.section, (list) => {
 }, { immediate: true });
 
 function onReorder(evt) {
-    if (!canManageSection.value || reordering.value || props.memilikiUjianAktif) return;
+    if (!canReorderSection.value || reordering.value || props.memilikiUjianAktif) return;
 
     const previousIds = originalOrder.value.split(',').filter(Boolean);
     if (previousIds.length === 0 || typeof evt.oldIndex !== 'number' || typeof evt.newIndex !== 'number') return;
@@ -128,7 +129,7 @@ function closeDetail() {
 }
 
 function startEdit(section) {
-    if (!canManageSection.value || section.dipakai_ujian_aktif) return;
+    if (!canEditSection.value || section.dipakai_ujian_aktif) return;
 
     creating.value = false;
     editingSection.value = section;
@@ -137,7 +138,9 @@ function startEdit(section) {
     editForm.kode = section.kode;
     editForm.program_tes_id = props.programTes.id;
     editForm.nama = section.nama;
+    editForm.system_key = section.system_key || '';
     editForm.deskripsi = section.deskripsi || '';
+    editForm.petunjuk_pengerjaan = section.petunjuk_pengerjaan || '';
     editForm.durasi_menit = section.durasi_menit ?? 30;
     editForm.aktif = !!section.aktif;
     const policy = policyForSection(section.id);
@@ -151,7 +154,7 @@ function startEdit(section) {
 }
 
 function saveEdit() {
-    if (!canManageSection.value || !editingSection.value) return;
+    if (!canEditSection.value || !editingSection.value) return;
 
     editForm.put(route('admin.data-induk.section.perbarui', editingSection.value.id), {
         preserveScroll: true,
@@ -164,7 +167,7 @@ function closeModal() {
 }
 
 async function destroy(section) {
-    if (!canManageSection.value || section.dipakai_ujian_aktif) return;
+    if (!canDeleteSection.value || section.dipakai_ujian_aktif) return;
 
     if (!await confirm.confirm(`Hapus section "${section.nama}"?`)) return;
     router.delete(route('admin.data-induk.section.hapus', section.id), { preserveScroll: true });
@@ -181,9 +184,11 @@ async function destroy(section) {
         <SectionTable
             :section="props.section"
             :reordering="reordering"
-            :can-manage="canManageSection"
             :can-create="canCreateSection"
-            :can-reorder="!props.memilikiUjianAktif"
+            :can-edit="canEditSection"
+            :can-delete="canDeleteSection"
+            :can-reorder="canReorderSection"
+            :reorder-locked="props.memilikiUjianAktif"
             @create="openCreate"
             @reorder="onReorder"
             @edit="startEdit"

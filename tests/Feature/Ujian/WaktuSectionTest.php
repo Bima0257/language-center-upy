@@ -35,7 +35,7 @@ class WaktuSectionTest extends TestCase
 
         Carbon::setTestNow(Carbon::parse('2026-11-24 08:00:00'));
 
-        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->value('id'))
+        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@ept.test')->value('id'))
             ->where('status', StatusSesi::IN_PROGRESS->value)
             ->delete();
     }
@@ -87,6 +87,10 @@ class WaktuSectionTest extends TestCase
         $this->assertSame(
             [$data['soal1']->id],
             collect($page['props']['soalBank'])->pluck('id')->all(),
+        );
+        $this->assertArrayHasKey(
+            'petunjuk_pengerjaan',
+            $page['props']['soalBank'][0]['section'],
         );
         $this->assertSame(2, $page['props']['ringkasanSoal']['total']);
         $this->assertSame(0, $page['props']['ringkasanSoal']['terjawab']);
@@ -169,9 +173,9 @@ class WaktuSectionTest extends TestCase
     {
         $sesi = $this->buatSesiResmi(1);
 
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
-        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
+        $superadmin = Pengguna::where('email', 'superadmin@ept.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $aksi = app(CatatPelanggaran::class);
         $aksi->execute($sesi->id, 'tab_switch');
@@ -212,7 +216,7 @@ class WaktuSectionTest extends TestCase
 
     public function test_pelanggaran_tryout_tidak_menandai_atau_mengirim_notifikasi_pengawas(): void
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $ujianTryout = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
 
         $sesi = SesiUjian::create([
@@ -279,11 +283,44 @@ class WaktuSectionTest extends TestCase
     {
         [$sesi] = $this->mulaiSesi();
 
-        $sesi->update(['status' => StatusSesi::TERMINATED]);
+        $sesi->update([
+            'status' => StatusSesi::TERMINATED,
+            'alasan_penghentian' => 'Pelanggaran berat.',
+        ]);
 
         $this->postJson('/ujian/sesi/'.$sesi->id.'/keaktifan')
             ->assertStatus(409)
-            ->assertJsonPath('sesi_aktif', false);
+            ->assertJsonPath('sesi_aktif', false)
+            ->assertJsonPath('dihentikan', true)
+            ->assertJsonPath('status_sesi', 'terminated')
+            ->assertJsonPath('alasan_penghentian', 'Pelanggaran berat.');
+    }
+
+    public function test_heartbeat_sesi_submitted_tidak_dianggap_dihentikan(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        $sesi->update(['status' => StatusSesi::SUBMITTED]);
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/keaktifan')
+            ->assertStatus(409)
+            ->assertJsonPath('sesi_aktif', false)
+            ->assertJsonPath('dihentikan', false)
+            ->assertJsonPath('status_sesi', 'submitted');
+    }
+
+    public function test_halaman_kerja_sesi_dihentikan_diarahkan_ke_dasbor_dengan_alasan(): void
+    {
+        [$sesi] = $this->mulaiSesi();
+
+        $sesi->update([
+            'status' => StatusSesi::TERMINATED,
+            'alasan_penghentian' => 'Pelanggaran berat.',
+        ]);
+
+        $this->get('/ujian/sesi/'.$sesi->id)
+            ->assertRedirect(route('dasbor'))
+            ->assertSessionHas('error', 'Sesi ujian dihentikan oleh pengawas. Alasan: Pelanggaran berat.');
     }
 
     public function test_selesaikan_part_sebelum_waktu_habis_tidak_memindahkan_section(): void
@@ -444,9 +481,9 @@ class WaktuSectionTest extends TestCase
         ]);
     }
 
-    public function test_admin_tidak_dapat_menyimpan_ujian_dengan_total_lebih_kecil_dari_section(): void
+    public function test_durasi_ujian_mengikuti_total_durasi_section_saat_dibuat(): void
     {
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $admin->email,
@@ -454,29 +491,29 @@ class WaktuSectionTest extends TestCase
         ]);
 
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
-        $bankSoal = BankSoal::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
 
         $this->post('/admin/ujian', [
             'program_tes_id' => $programTes->id,
             'bank_soal_id' => $bankSoal->id,
-            'judul' => 'Ujian Total Terlalu Kecil',
+            'judul' => 'Ujian Total Otomatis',
             'mode' => 'tryout',
             'lingkup' => 'umum',
             'durasi_menit' => 60,
-        ])->assertSessionHasErrors('durasi_menit');
+        ])->assertRedirect();
 
-        $this->assertDatabaseMissing('ujian', [
-            'judul' => 'Ujian Total Terlalu Kecil',
-        ]);
+        $ujian = Ujian::where('judul', 'Ujian Total Otomatis')->firstOrFail();
+
+        $this->assertSame(120, $ujian->durasi_menit);
     }
 
-    public function test_admin_tidak_dapat_mengubah_durasi_ujian_yang_sudah_memiliki_sesi(): void
+    public function test_durasi_ujian_tetap_mengikuti_section_saat_sudah_memiliki_sesi(): void
     {
         [, $data] = $this->mulaiSesi();
 
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'admin@toefl.test',
+            'email' => 'admin@ept.test',
             'password' => 'password',
         ]);
 
@@ -488,14 +525,14 @@ class WaktuSectionTest extends TestCase
             'lingkup' => 'umum',
             'durasi_menit' => 121,
             'aktif' => true,
-        ])->assertSessionHasErrors('durasi_menit');
+        ])->assertRedirect();
 
         $this->assertSame(120, $data['ujian']->fresh()->durasi_menit);
     }
 
     private function masukSebagaiPeserta(): Pengguna
     {
-        $pengguna = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -562,7 +599,7 @@ class WaktuSectionTest extends TestCase
      */
     private function buatSesiResmi(int $batasPelanggaran = 1): SesiUjian
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $programTes = ProgramTes::firstOrFail();
 
         $ujian = Ujian::create([

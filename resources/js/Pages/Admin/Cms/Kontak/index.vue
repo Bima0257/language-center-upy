@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@tabler/icons-vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
@@ -12,6 +12,14 @@ import { sosialMediaMeta, sosialMediaOptions } from '@/constants/sosialMedia';
 
 const props = defineProps({
     kontak: { type: Object, default: null },
+});
+
+const page = usePage();
+const canUpdate = computed(() => {
+    const roles = page.props.auth?.roles || [];
+    const permissions = page.props.auth?.permissions || [];
+
+    return roles.includes('superadmin') || permissions.includes('admin.cms.kontak.perbarui');
 });
 
 const isEditing = ref(false);
@@ -102,6 +110,8 @@ function resetFormDefaults() {
 }
 
 function mulaiEdit() {
+    if (!canUpdate.value) return;
+
     form.clearErrors();
     resetFormDefaults();
     form.reset();
@@ -115,6 +125,8 @@ function batalEdit() {
 }
 
 function submit() {
+    if (!canUpdate.value) return;
+
     form.put(route('admin.cms.kontak.perbarui'), {
         preserveScroll: true,
         preserveState: true,
@@ -178,7 +190,7 @@ function turunkanSocialMedia(index) {
                 </div>
 
                 <BaseButton
-                    v-if="!isEditing"
+                    v-if="!isEditing && canUpdate"
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -194,7 +206,9 @@ function turunkanSocialMedia(index) {
                     v-if="!props.kontak"
                     class="rounded-xl border border-dashed border-outline-variant/60 px-4 py-6 text-center text-label-md text-text-muted"
                 >
-                    Belum ada informasi kontak. Klik “Tambah Kontak” untuk mengisi.
+                    {{ canUpdate
+                        ? 'Belum ada informasi kontak. Klik “Tambah Kontak” untuk mengisi.'
+                        : 'Belum ada informasi kontak.' }}
                 </div>
 
                 <template v-else>

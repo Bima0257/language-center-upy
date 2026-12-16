@@ -9,7 +9,15 @@ interface FakultasRepositoryInterface
 {
     public function semuaDenganJumlahProgramStudi(): Collection;
 
+    /**
+     * @return Collection<int, Fakultas>
+     */
     public function semuaAktifBerurutan(): Collection;
+
+    /**
+     * @return Collection<int, Fakultas>
+     */
+    public function semuaBerurutan(): Collection;
 
     public function create(array $data): Fakultas;
 

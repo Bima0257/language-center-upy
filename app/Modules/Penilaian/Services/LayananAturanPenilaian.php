@@ -46,12 +46,16 @@ class LayananAturanPenilaian
     public function dataDetail(ProgramTes $programTes): array
     {
         $skema = $this->skemaRepo->untukProgram($programTes->id);
-        $aturanPerSection = $this->aturanRepo->semuaUntukSkema($skema->id)->keyBy('section_id');
+        $aturanPerSection = $skema->aturanPenilaian
+            ->sortBy('kode_section')
+            ->keyBy('section_id');
+        $jumlahSoalMaksimumPerSection = $this->aturanRepo->jumlahSoalMaksimumPerSection($programTes->id);
 
         $aturanPenilaian = $this->sectionRepo
             ->semuaBerurutan($programTes->id)
-            ->map(function (Section $section) use ($aturanPerSection): array {
+            ->map(function (Section $section) use ($aturanPerSection, $jumlahSoalMaksimumPerSection): array {
                 $aturan = $aturanPerSection->get($section->id);
+                $jumlahSoalMaksimumBank = (int) ($jumlahSoalMaksimumPerSection[$section->id] ?? 0);
 
                 if ($aturan === null) {
                     return [
@@ -59,11 +63,13 @@ class LayananAturanPenilaian
                         'section_id' => $section->id,
                         'kode_section' => $section->kode,
                         'nama_section' => $section->nama,
+                        'system_key' => $section->system_key?->value,
                         'terkonfigurasi' => false,
                         'tabel_konversi' => [],
                         'skor_mentah_maksimum' => null,
                         'skor_skala_minimum' => null,
                         'skor_skala_maksimum' => null,
+                        'jumlah_soal_maksimum_bank' => $jumlahSoalMaksimumBank,
                     ];
                 }
 
@@ -72,11 +78,13 @@ class LayananAturanPenilaian
                     'section_id' => $section->id,
                     'kode_section' => $section->kode,
                     'nama_section' => $section->nama,
+                    'system_key' => $section->system_key?->value,
                     'terkonfigurasi' => true,
                     'tabel_konversi' => $aturan->tabel_konversi,
                     'skor_mentah_maksimum' => $aturan->skor_mentah_maksimum,
                     'skor_skala_minimum' => $aturan->skor_skala_minimum,
                     'skor_skala_maksimum' => $aturan->skor_skala_maksimum,
+                    'jumlah_soal_maksimum_bank' => $jumlahSoalMaksimumBank,
                 ];
             })
             ->values()
@@ -119,6 +127,7 @@ class LayananAturanPenilaian
                 'id' => $section->id,
                 'kode_section' => $section->kode,
                 'nama_section' => $section->nama,
+                'system_key' => $section->system_key?->value,
             ],
             'aturan' => $aturan === null ? null : [
                 'tabel_konversi' => $aturan->tabel_konversi,
@@ -161,6 +170,12 @@ class LayananAturanPenilaian
         $tabelKonversi = collect($data['tabel_konversi'])
             ->mapWithKeys(fn (mixed $nilai, int|string $kunci): array => [(int) $kunci => (int) $nilai])
             ->sortKeys();
+
+        if ($tabelKonversi->isEmpty() || (int) $tabelKonversi->max() < 1) {
+            throw ValidationException::withMessages([
+                'tabel_konversi' => 'Nilai konversi maksimum harus lebih besar dari 0.',
+            ]);
+        }
 
         $data['skor_mentah_maksimum'] = (int) $tabelKonversi->keys()->max();
         $data['skor_skala_minimum'] = (int) $tabelKonversi->min();
@@ -225,6 +240,7 @@ class LayananAturanPenilaian
                 'section_id' => $rule->section_id,
                 'kode_section' => $rule->kode_section,
                 'nama_section' => $rule->section->nama,
+                'system_key' => $rule->section->system_key?->value,
                 'tabel_konversi' => $rule->tabel_konversi ?? [],
                 'skor_mentah_maksimum' => $rule->skor_mentah_maksimum,
                 'skor_skala_minimum' => $rule->skor_skala_minimum,
@@ -276,6 +292,14 @@ class LayananAturanPenilaian
 
         foreach ($snapshot['aturan'] as $aturan) {
             $benar = (int) ($jumlahBenar[$aturan['section_id']] ?? 0);
+            $skorMentahMaksimum = (int) ($aturan['skor_mentah_maksimum'] ?? 0);
+
+            if ($benar < 0 || $benar > $skorMentahMaksimum) {
+                throw ValidationException::withMessages([
+                    'jumlah_benar.'.$aturan['section_id'] => "Jumlah benar {$aturan['nama_section']} harus antara 0 dan {$skorMentahMaksimum}.",
+                ]);
+            }
+
             $skor = $this->layananKonversi->konversi($aturan, $benar);
 
             $skorSection[] = $skor;
@@ -301,7 +325,9 @@ class LayananAturanPenilaian
 
     private function interpretasiLengkap(SkemaPenilaian $skema): bool
     {
-        $rentang = $this->interpretasiRepo->semuaUntukSkema($skema->id)
+        $skema->loadMissing('interpretasiSkor');
+
+        $rentang = $skema->interpretasiSkor
             ->map(fn ($interpretasi): array => [
                 'skor_minimum' => $interpretasi->skor_minimum,
                 'skor_maksimum' => $interpretasi->skor_maksimum,

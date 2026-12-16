@@ -103,6 +103,15 @@ class AturUlangSandiTest extends TestCase
                 ->where('resetPasswordCompleted', true));
     }
 
+    public function test_login_page_exposes_status_from_session(): void
+    {
+        $this->withSession(['status' => 'Password berhasil direset.'])
+            ->get('/login')
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Login/index')
+                ->where('status', 'Password berhasil direset.'));
+    }
+
     public function test_password_reset_rejects_weak_password(): void
     {
         $pengguna = Pengguna::factory()->create();
@@ -172,5 +181,30 @@ class AturUlangSandiTest extends TestCase
         $this->assertStringContainsString('target="_self"', $email->getHtmlBody());
         $this->assertStringNotContainsString('target="_blank"', $email->getHtmlBody());
         $this->assertNotEmpty($email->getAttachments());
+    }
+
+    public function test_password_reset_mengisi_password_set_at_akun_google(): void
+    {
+        $pengguna = Pengguna::create([
+            'name' => 'Google Reset Password',
+            'email' => 'google-reset@example.com',
+            'password' => 'password-acak-awal',
+            'google_id' => 'google-id-reset',
+            'email_verified_at' => now(),
+            'aktif' => true,
+            'status' => true,
+        ]);
+        $this->assertNull($pengguna->fresh()->password_set_at);
+        $token = Password::createToken($pengguna);
+
+        $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $pengguna->email,
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertRedirect(route('login'));
+
+        $this->assertNotNull($pengguna->fresh()->password_set_at);
+        $this->assertFalse($pengguna->fresh()->perluMembuatPassword());
     }
 }

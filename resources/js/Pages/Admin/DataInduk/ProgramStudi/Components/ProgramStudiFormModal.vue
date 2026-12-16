@@ -52,14 +52,17 @@ const emit = defineEmits(['close', 'submit']);
                 <BaseFormGrid>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Program Studi *</label>
-                        <input type="text" v-model="props.form.nama" required placeholder="Teknik Informatika"
+                        <input type="text" v-model="props.form.nama" required maxlength="100" placeholder="Teknik Informatika"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik di seluruh program studi.</p>
                         <p v-if="props.form.errors.nama" class="text-error-red text-xs mt-1">{{ props.form.errors.nama }}</p>
                     </div>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Kode *</label>
-                        <input type="text" v-model="props.form.kode" required placeholder="TI"
-                               class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <input type="text" v-model="props.form.kode" required maxlength="20" placeholder="TI"
+                               autocapitalize="characters"
+                               class="w-full px-4 py-3.5 uppercase bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 20 karakter, unik, dan disarankan huruf kapital (contoh: TI).</p>
                         <p v-if="props.form.errors.kode" class="text-error-red text-xs mt-1">{{ props.form.errors.kode }}</p>
                     </div>
                 </BaseFormGrid>

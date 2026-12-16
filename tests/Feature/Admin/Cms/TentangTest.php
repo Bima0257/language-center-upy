@@ -24,7 +24,7 @@ class TentangTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -42,8 +42,8 @@ class TentangTest extends TestCase
     {
         return [
             'judul' => 'Tentang UPY Language Test',
+            'nama' => 'Universitas PGRI Yogyakarta',
             'deskripsi' => 'Platform pengujian bahasa Inggris untuk kebutuhan akademik dan profesional.',
-            'teks_alternatif' => 'Gedung UPY Language Center',
             'aktif' => true,
             ...$override,
         ];
@@ -76,6 +76,7 @@ class TentangTest extends TestCase
 
         $this->assertSame('Admin/Cms/Tentang/index', $page['component']);
         $this->assertSame('Tentang UPY Language Test', $page['props']['tentang']['judul']);
+        $this->assertSame('Universitas PGRI Yogyakarta', $page['props']['tentang']['nama']);
     }
 
     public function test_admin_dapat_membuat_tentang_dengan_gambar(): void
@@ -91,6 +92,7 @@ class TentangTest extends TestCase
 
         $this->assertSame(1, TentangKami::count());
         $this->assertSame('Tentang UPY Language Test', $tentang->judul);
+        $this->assertSame('Universitas PGRI Yogyakarta', $tentang->nama);
         $this->assertNotNull($tentang->gambar);
         $this->assertStringStartsWith('tentang-kami/', $tentang->gambar);
         Storage::disk('public')->assertExists($tentang->gambar);
@@ -145,7 +147,7 @@ class TentangTest extends TestCase
         $this->assertSame(1, TentangKami::count());
     }
 
-    public function test_admin_dapat_menghapus_gambar_tentang(): void
+    public function test_gambar_tentang_tetap_tersimpan_saat_update_tanpa_gambar_baru(): void
     {
         $this->masukSebagai('admin');
 
@@ -158,21 +160,33 @@ class TentangTest extends TestCase
 
         $this->put(route('admin.cms.tentang.perbarui'), [
             ...$this->dataTentang(),
+            'gambar' => null,
             'hapus_gambar' => true,
         ])->assertRedirect()->assertSessionHas('success');
 
         $tentang->refresh();
 
-        $this->assertNull($tentang->gambar);
-        Storage::disk('public')->assertMissing('tentang-kami/lama.webp');
+        $this->assertSame('tentang-kami/lama.webp', $tentang->gambar);
+        Storage::disk('public')->assertExists('tentang-kami/lama.webp');
     }
 
-    public function test_judul_dan_deskripsi_wajib_diisi(): void
+    public function test_judul_nama_dan_deskripsi_wajib_diisi(): void
     {
         $this->masukSebagai('admin');
 
         $this->put(route('admin.cms.tentang.perbarui'), [])
-            ->assertSessionHasErrors(['judul', 'deskripsi']);
+            ->assertSessionHasErrors(['judul', 'nama', 'deskripsi']);
+
+        $this->assertDatabaseCount('tentang_kami', 0);
+    }
+
+    public function test_nama_maksimal_150_karakter(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->put(route('admin.cms.tentang.perbarui'), $this->dataTentang([
+            'nama' => str_repeat('a', 151),
+        ]))->assertSessionHasErrors('nama');
 
         $this->assertDatabaseCount('tentang_kami', 0);
     }

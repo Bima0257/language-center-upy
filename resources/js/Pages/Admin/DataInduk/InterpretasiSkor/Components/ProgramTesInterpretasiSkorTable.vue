@@ -9,6 +9,7 @@ const props = defineProps({
     programTes: { type: Array, default: () => [] },
     detailUrl: { type: Function, required: true },
     tableKey: { type: String, default: 'interpretasi-skor-program-tes' },
+    canView: { type: Boolean, default: false },
 });
 
 const columns = [
@@ -27,18 +28,22 @@ const columns = [
         id: 'actions',
         header: 'Aksi',
         meta: { align: 'center' },
-        cell: info => h(
-            BaseButton,
-            {
-                href: props.detailUrl(info.row.original.id),
-                variant: 'secondary',
-                size: 'sm',
-                class: 'p-2!',
-                title: 'Lihat interpretasi skor',
-                'aria-label': 'Lihat interpretasi skor',
-            },
-            () => h(IconEye, { size: 18 }),
-        ),
+        cell: info => {
+            if (!props.canView) return h('span', { class: 'text-text-muted' }, '-');
+
+            return h(
+                BaseButton,
+                {
+                    href: props.detailUrl(info.row.original.id),
+                    variant: 'secondary',
+                    size: 'sm',
+                    class: 'p-2!',
+                    title: 'Lihat interpretasi skor',
+                    'aria-label': 'Lihat interpretasi skor',
+                },
+                () => h(IconEye, { size: 18 }),
+            );
+        },
     },
 ];
 </script>

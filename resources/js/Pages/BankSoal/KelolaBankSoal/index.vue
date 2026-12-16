@@ -26,6 +26,13 @@ const canUpdateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.perbarui'
 const canDeleteBank = computed(() => punyaIzin('pustaka-soal.bank-soal.hapus'));
 const canManageSoal = computed(() => punyaIzin('pustaka-soal.daftar'));
 const canManagePartSoal = computed(() => punyaIzin('admin.data-induk.part-soal.daftar'));
+const canViewProgramTes = computed(() => punyaIzin('pustaka-soal.bank-soal.program-tes'));
+const canViewBankDaftar = computed(() => punyaIzin('pustaka-soal.bank-soal.daftar'));
+const bisaTambahBank = computed(() =>
+    canCreateBank.value
+    && props.programTes.length > 0
+    && (!props.programTesTerpilih || props.programTesTerpilih.aktif === true),
+);
 
 const form = useForm({
     program_tes_id: '',
@@ -48,6 +55,24 @@ const editingBank = ref(null);
 const detailBank = ref(null);
 
 const modalForm = computed(() => creating.value ? form : editForm);
+const opsiProgramTes = computed(() => {
+    const daftar = [...props.programTes];
+    const bank = editingBank.value;
+
+    if (bank?.program_tes && !daftar.some((programTes) => String(programTes.id) === String(bank.program_tes.id))) {
+        daftar.push({
+            ...bank.program_tes,
+            nama: `${bank.program_tes.nama} (Nonaktif)`,
+        });
+    }
+
+    return daftar;
+});
+const backHref = computed(() => (
+    props.programTesTerpilih && canViewBankDaftar.value
+        ? route('pustaka-soal.bank-soal.daftar')
+        : null
+));
 
 function stripHtml(html) {
     const div = document.createElement('div');
@@ -162,7 +187,7 @@ function closeDetail() {
 }
 
 function openCreate() {
-    if (!canCreateBank.value) return;
+    if (!bisaTambahBank.value) return;
 
     creating.value = true;
     editingBank.value = null;
@@ -177,7 +202,7 @@ function openCreate() {
 }
 
 function submit() {
-    if (!canCreateBank.value) return;
+    if (!bisaTambahBank.value) return;
 
     form.post(route('pustaka-soal.bank-soal.simpan'), {
         preserveScroll: true,
@@ -186,7 +211,7 @@ function submit() {
 }
 
 function startEdit(bank) {
-    if (!canUpdateBank.value) return;
+    if (!canUpdateBank.value || Number(bank.part_ujian_aktif_count || 0) > 0) return;
 
     creating.value = false;
     editingBank.value = bank;
@@ -225,14 +250,15 @@ async function destroy(bank) {
     <TataLetakDasbor
         :title="programTesTerpilih ? `Bank Soal - ${programTesTerpilih.nama}` : 'Program Tes Bank Soal'"
         :subtitle="programTesTerpilih ? 'Daftar bank soal dalam program tes ini' : 'Pilih program tes untuk melihat daftar bank soal'"
-        :back-href="programTesTerpilih ? route('pustaka-soal.bank-soal.daftar') : null"
+        :back-href="backHref"
     >
         <template v-if="!programTesTerpilih">
             <TabelProgramTesBankSoal
                 table-key="admin-program-tes-bank-soal"
                 :data="ringkasanProgramTes"
                 :columns="programTesKolom"
-                :can-create="canCreateBank"
+                :can-create="bisaTambahBank"
+                :can-view="canViewProgramTes"
                 @create="openCreate"
             />
         </template>
@@ -242,7 +268,7 @@ async function destroy(bank) {
                 table-key="admin-bank-soal"
                 :data="bankSoal"
                 :columns="kolom"
-                :can-create="canCreateBank"
+                :can-create="bisaTambahBank"
                 :can-update="canUpdateBank"
                 :can-delete="canDeleteBank"
                 :can-manage-soal="canManageSoal"
@@ -266,7 +292,7 @@ async function destroy(bank) {
             :show="showModal"
             :creating="creating"
             :form="modalForm"
-            :program-tes="programTes"
+            :program-tes="opsiProgramTes"
             @close="closeModal"
             @submit="creating ? submit() : saveEdit()"
         />

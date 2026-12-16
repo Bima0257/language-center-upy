@@ -19,11 +19,14 @@ class SimpanSlotUjianRequest extends FormRequest
     {
         /** @var PeriodeUjian $periode */
         $periode = $this->route('periodeUjian');
+        $offline = $periode->ujian->adalahOffline();
 
         return [
             'tanggal' => ['required', 'date', 'after_or_equal:'.$periode->tanggal_mulai->toDateString(), 'before_or_equal:'.$periode->tanggal_selesai->toDateString()],
             'waktu_mulai' => ['required', 'date_format:H:i'],
-            'waktu_selesai' => ['required', 'date_format:H:i', 'after:waktu_mulai'],
+            'waktu_selesai' => $offline
+                ? ['required', 'date_format:H:i', 'after:waktu_mulai']
+                : ['nullable', 'date_format:H:i'],
             'toleransi_keterlambatan_menit' => ['nullable', 'integer', 'min:0', 'max:180'],
             'kapasitas_peserta' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ];

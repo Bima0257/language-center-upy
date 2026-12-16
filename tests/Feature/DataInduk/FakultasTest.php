@@ -4,6 +4,7 @@ namespace Tests\Feature\DataInduk;
 
 use App\Models\Fakultas;
 use App\Models\Pengguna;
+use App\Models\ProfilPeserta;
 use App\Models\ProgramStudi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,7 +22,7 @@ class FakultasTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -118,6 +119,43 @@ class FakultasTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('fakultas', ['id' => $fakultas->id]);
+    }
+
+    public function test_fakultas_yang_dipakai_profil_tidak_dapat_dihapus(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Profil Uji',
+            'kode' => 'FPU',
+            'aktif' => true,
+        ]);
+
+        ProfilPeserta::firstOrFail()->update([
+            'fakultas_id' => $fakultas->id,
+            'program_studi_id' => null,
+        ]);
+
+        $this->delete("/admin/data-induk/fakultas/{$fakultas->id}")
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('fakultas', ['id' => $fakultas->id]);
+    }
+
+    public function test_kode_fakultas_dinormalisasi_ke_huruf_besar(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->post('/admin/data-induk/fakultas', [
+            'nama' => 'Fakultas Normalisasi',
+            'kode' => 'fno',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('fakultas', [
+            'nama' => 'Fakultas Normalisasi',
+            'kode' => 'FNO',
+        ]);
     }
 
     public function test_fakultas_dengan_prodi_aktif_tidak_dapat_dinonaktifkan(): void

@@ -484,6 +484,7 @@ class LayananSoal
                 'kode' => $section->kode,
                 'nama' => $section->nama,
                 'deskripsi' => $section->deskripsi,
+                'petunjuk_pengerjaan' => $section->petunjuk_pengerjaan,
             ],
             'partSoal' => [
                 'nama' => $namaPart,

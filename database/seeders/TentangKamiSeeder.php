@@ -28,9 +28,9 @@ class TentangKamiSeeder extends Seeder
 
         $data = [
             'judul' => 'Tentang UPY Language Test',
+            'nama' => 'Universitas PGRI Yogyakarta',
             'deskripsi' => 'UPY Language Test adalah platform pengujian bahasa Inggris yang dirancang untuk kebutuhan akademik dan profesional. Kami menghadirkan pengalaman tes yang terstruktur, hasil yang mudah diakses, dan sertifikat yang dapat digunakan untuk mendukung studi maupun karier.',
             'gambar' => $gambar,
-            'teks_alternatif' => 'Gedung UPY Language Center',
             'aktif' => true,
         ];
 

@@ -1,9 +1,11 @@
 <script setup>
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import AturanPenilaianTable from '../Components/AturanPenilaianTable.vue';
+import SimulasiPenilaianCard from '../Components/SimulasiPenilaianCard.vue';
+import { computed } from 'vue';
 
 const props = defineProps({
     programTes: { type: Object, required: true },
@@ -15,7 +17,29 @@ const props = defineProps({
     memilikiUjianAktif: { type: Boolean, default: false },
 });
 
+const page = usePage();
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const canViewForm = computed(() =>
+    userPermissions.value.includes('admin.data-induk.aturan-penilaian.skema.section.ubah'),
+);
+const canViewInterpretasi = computed(() =>
+    userPermissions.value.includes('admin.data-induk.interpretasi-skor.program-tes.daftar'),
+);
+const canSimulasi = computed(() =>
+    userPermissions.value.includes('admin.data-induk.aturan-penilaian.skema.simulasi'),
+);
+const aturanTerkonfigurasi = computed(() => (
+    props.aturanPenilaian.filter((aturan) => aturan.terkonfigurasi)
+));
+const aturanPerluPerhatian = computed(() => (
+    aturanTerkonfigurasi.value.filter((aturan) => (
+        Number(aturan.jumlah_soal_maksimum_bank || 0) > Number(aturan.skor_mentah_maksimum || 0)
+    ))
+));
+
 function bukaInterpretasi() {
+    if (!canViewInterpretasi.value) return;
+
     router.get(route('admin.data-induk.interpretasi-skor.program-tes.daftar', props.programTes.id));
 }
 
@@ -41,7 +65,12 @@ function ubahUrl(rule) {
                     <p class="mt-1 text-title-lg font-semibold text-text-heading">{{ props.programTes.nama }}</p>
                 </div>
 
-                <BaseButton variant="secondary" size="sm" @click="bukaInterpretasi">
+                <BaseButton
+                    v-if="canViewInterpretasi"
+                    variant="secondary"
+                    size="sm"
+                    @click="bukaInterpretasi"
+                >
                     Interpretasi Skor
                 </BaseButton>
             </div>
@@ -63,6 +92,12 @@ function ubahUrl(rule) {
                 Interpretasi skor belum mencakup seluruh total skor. Ujian tidak dapat dimulai sampai rentang interpretasi dilengkapi.
             </p>
 
+            <p v-if="aturanPerluPerhatian.length" class="mt-2 rounded-xl bg-warning-container px-4 py-3 text-label-md text-on-warning-container">
+                Raw maksimum lebih kecil dari jumlah soal terbanyak pada bank soal untuk section
+                {{ aturanPerluPerhatian.map((aturan) => aturan.nama_section).join(', ') }}.
+                Ujian tidak dapat diaktifkan atau dimulai sampai aturan atau jumlah soal disesuaikan.
+            </p>
+
             <p class="mt-2 text-label-md text-text-muted">
                 Raw = jumlah jawaban benar pada section; skor skala = nilai hasil konversi.
             </p>
@@ -72,6 +107,14 @@ function ubahUrl(rule) {
             :aturan-penilaian="props.aturanPenilaian"
             :ubah-url="ubahUrl"
             :locked="props.memilikiUjianAktif"
+            :can-edit="canViewForm"
+        />
+
+        <SimulasiPenilaianCard
+            v-if="canSimulasi && aturanTerkonfigurasi.length"
+            class="mt-6"
+            :skema="props.skema"
+            :aturan-penilaian="props.aturanPenilaian"
         />
     </TataLetakDasbor>
 </template>

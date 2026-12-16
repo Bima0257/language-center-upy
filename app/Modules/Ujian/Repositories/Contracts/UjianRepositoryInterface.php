@@ -2,12 +2,19 @@
 
 namespace App\Modules\Ujian\Repositories\Contracts;
 
+use App\Enums\PelaksanaanUjian;
 use App\Models\Ujian;
 use Illuminate\Database\Eloquent\Collection;
 
 interface UjianRepositoryInterface
 {
-    public function semuaUntukDaftar(?string $programTesId = null): Collection;
+    /**
+     * @return Collection<int, Ujian>
+     */
+    public function semuaUntukDaftar(
+        ?string $programTesId = null,
+        ?PelaksanaanUjian $pelaksanaan = null,
+    ): Collection;
 
     /**
      * @return \Illuminate\Support\Collection<string, int>
@@ -58,9 +65,14 @@ interface UjianRepositoryInterface
     /**
      * @return Collection<int, Ujian>
      */
+    public function semuaOfflineOfficialUntukProgramTes(string $programTesId): Collection;
+
+    /**
+     * @return Collection<int, Ujian>
+     */
     public function semuaTryoutTersedia(?string $programStudiId = null): Collection;
 
-    public function adalahTryoutTersediaUntuk(Ujian $ujian, ?string $programStudiId = null): bool;
+    public function hitungTryoutTersedia(?string $programStudiId = null): int;
 
     /**
      * @return Collection<int, Ujian>

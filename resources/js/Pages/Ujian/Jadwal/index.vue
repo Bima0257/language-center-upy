@@ -6,7 +6,16 @@ import ContextSummaryTable from '@/Components/Ujian/ContextSummaryTable.vue';
 import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import { formatProgramTes } from '@/constants/programTes';
-import { bisaLanjutkanSlot, bisaMulaiSlot, slotStatus, slotStatusLabel } from '@/constants/statusSlotUjian';
+import { formatTanggalWib } from '@/utils/tanggal';
+import {
+    bisaLanjutkanSlot,
+    bisaMulaiSlot,
+    sesiLainBerjalanSlot,
+    sesiSudahSelesaiSlot,
+    slotStatus,
+    slotStatusLabel,
+    statusSesiSlot,
+} from '@/constants/statusSlotUjian';
 import { IconCalendarEvent, IconClipboardCheck, IconClock, IconUsers } from '@tabler/icons-vue';
 
 const props = defineProps({
@@ -15,6 +24,7 @@ const props = defineProps({
     ringkasanUjian: { type: Array, default: () => [] },
     ringkasanPeriode: { type: Array, default: () => [] },
     filters: { type: Object, default: () => ({}) },
+    ujianDenganPendaftaranAktif: { type: Array, default: () => [] },
     profil: { type: Object, default: null },
     profilLengkap: { type: Boolean, default: false },
     fakultas: { type: Array, default: () => [] },
@@ -76,9 +86,11 @@ const pageBackUrl = computed(() => {
 });
 
 function formatDate(date) {
-    return date
-        ? new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-        : '-';
+    return formatTanggalWib(date);
+}
+
+function formatHari(date) {
+    return formatTanggalWib(date, { weekday: 'long' });
 }
 
 function formatTime(time) {
@@ -137,6 +149,14 @@ function registrationClass(status) {
     }[status] || '';
 }
 
+function labelSesi(slotUjian) {
+    if (statusSesiSlot(slotUjian) === 'terminated') {
+        return 'Ujian Dihentikan';
+    }
+
+    return 'Selesai';
+}
+
 function registrationWindowLabel(status) {
     return {
         upcoming: 'Pendaftaran akan dibuka',
@@ -173,11 +193,7 @@ function slotPenuh(slotUjian) {
 }
 
 function adaPendaftaranAktifDiUjian(periode) {
-    const ujianId = periode.ujian?.id;
-
-    return props.periodeUjian.some(periodeUjian => periodeUjian.ujian?.id === ujianId
-        && (periodeUjian.slot_ujian || [])
-            .some(slotUjian => ['pending', 'approved'].includes(slotUjian.pendaftaran_status)));
+    return props.ujianDenganPendaftaranAktif.includes(periode.ujian?.id);
 }
 
 function canCancel(slotUjian) {
@@ -251,7 +267,10 @@ async function cancelRegistration(slotUjian) {
                 <div class="mb-4 flex flex-col justify-between gap-4 md:flex-row md:items-center">
                     <div>
                         <h2 class="text-title-lg font-bold text-text-heading">{{ periode.judul }}</h2>
-                        <p class="mt-1 text-body-md text-text-muted">{{ periode.ujian?.judul || '-' }}</p>
+                        <p class="mt-1 text-body-md text-text-muted">
+                            {{ periode.ujian?.judul || '-' }}
+                            <span v-if="periode.ujian?.pelaksanaan === 'offline'">· Offline</span>
+                        </p>
                     </div>
                     <div class="flex items-center gap-2 text-label-md text-text-muted">
                         <IconCalendarEvent :size="16" />
@@ -274,7 +293,7 @@ async function cancelRegistration(slotUjian) {
                             </BaseIconBadge>
                             <div>
                                 <p class="font-medium text-text-heading">
-                                    {{ new Date(slotUjian.tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }}
+                                    {{ formatHari(slotUjian.tanggal) }}
                                 </p>
                                 <p class="text-label-md text-text-muted">
                                     {{ formatTime(slotUjian.waktu_mulai) }} - {{ formatTime(slotUjian.waktu_selesai) }} WIB
@@ -313,12 +332,37 @@ async function cancelRegistration(slotUjian) {
                                 <IconClipboardCheck :size="16" /> Lanjutkan Ujian
                             </BaseButton>
                             <BaseButton
+                                v-else-if="sesiSudahSelesaiSlot(slotUjian)"
+                                type="button"
+                                size="sm"
+                                disabled
+                            >
+                                {{ labelSesi(slotUjian) }}
+                            </BaseButton>
+                            <BaseButton
+                                v-else-if="sesiLainBerjalanSlot(slotUjian)"
+                                type="button"
+                                size="sm"
+                                disabled
+                            >
+                                Sesi Lain Sedang Berjalan
+                            </BaseButton>
+                            <BaseButton
                                 v-else-if="canRegister(slotUjian) && !adaPendaftaranAktifDiUjian(periode)"
                                 type="button"
                                 size="sm"
                                 @click="openRegistration(slotUjian)"
                             >
                                 Daftar Ujian
+                            </BaseButton>
+                            <BaseButton
+                                v-else-if="periode.ujian?.pelaksanaan === 'offline' && slotUjian.pendaftaran_status === 'approved'"
+                                type="button"
+                                size="sm"
+                                disabled
+                            >
+                                <IconClock :size="16" />
+                                {{ slotStatus(slotUjian) === 'past' ? 'Jadwal Selesai' : 'Hadir sesuai jadwal' }}
                             </BaseButton>
                             <BaseButton
                                 v-else-if="bisaMulaiSlot(slotUjian)"

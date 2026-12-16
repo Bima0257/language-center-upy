@@ -10,6 +10,10 @@ import { formatProgramTes } from '@/constants/programTes';
 const props = defineProps({
     programTes: { type: Array, default: () => [] },
     tableKey: { type: String, default: 'admin-program-tes' },
+    canCreate: { type: Boolean, default: false },
+    canEdit: { type: Boolean, default: false },
+    canDelete: { type: Boolean, default: false },
+    canManageSection: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create', 'edit', 'delete', 'detail', 'kelola-section']);
@@ -20,7 +24,7 @@ function stripHtml(html) {
     return div.textContent || '';
 }
 
-function canDelete(row) {
+function bisaDihapus(row) {
     return !(
         row.bank_soal_count > 0
         || row.section_count > 0
@@ -38,7 +42,7 @@ const columns = [
         accessorFn: row => formatProgramTes(row),
     },
     { accessorKey: 'section_count', header: 'Section', cell: info => info.getValue() ?? 0 },
-    { accessorKey: 'batas_pelanggaran', header: 'Maks. Strikes', cell: info => info.getValue() ?? 3 },
+    { accessorKey: 'batas_pelanggaran', header: 'Batas Pelanggaran', cell: info => info.getValue() ?? 3 },
     {
         accessorKey: 'deskripsi',
         header: 'Deskripsi',
@@ -63,37 +67,47 @@ const columns = [
         meta: { align: 'center' },
         cell: info => {
             const row = info.row.original;
-            const deletable = canDelete(row);
+            const deletable = bisaDihapus(row);
             const editable = !(row.ujian_aktif_count > 0);
+            const items = [
+                {
+                    value: 'detail',
+                    label: 'Lihat detail',
+                    icon: IconEye,
+                },
+            ];
+
+            if (props.canManageSection) {
+                items.push({
+                    value: 'kelola-section',
+                    label: 'Kelola Section',
+                    icon: IconLayoutList,
+                });
+            }
+
+            if (props.canEdit) {
+                items.push({
+                    value: 'edit',
+                    label: 'Ubah',
+                    icon: IconEdit,
+                    disabled: !editable,
+                    title: editable ? 'Ubah' : 'Tidak bisa diubah karena dipakai ujian aktif',
+                });
+            }
+
+            if (props.canDelete) {
+                items.push({
+                    value: 'delete',
+                    label: 'Hapus',
+                    icon: IconTrash,
+                    variant: 'danger',
+                    disabled: !deletable,
+                    title: deletable ? 'Hapus' : 'Tidak bisa dihapus karena masih digunakan konfigurasi ujian',
+                });
+            }
 
             return h(BaseActionMenu, {
-                items: [
-                    {
-                        value: 'detail',
-                        label: 'Lihat detail',
-                        icon: IconEye,
-                    },
-                    {
-                        value: 'kelola-section',
-                        label: 'Kelola Section',
-                        icon: IconLayoutList,
-                    },
-                    {
-                        value: 'edit',
-                        label: 'Ubah',
-                        icon: IconEdit,
-                        disabled: !editable,
-                        title: editable ? 'Ubah' : 'Tidak bisa diubah karena dipakai ujian aktif',
-                    },
-                    {
-                        value: 'delete',
-                        label: 'Hapus',
-                        icon: IconTrash,
-                        variant: 'danger',
-                        disabled: !deletable,
-                        title: deletable ? 'Hapus' : 'Tidak bisa dihapus karena masih digunakan konfigurasi ujian',
-                    },
-                ],
+                items,
                 teleportMenu: true,
                 ariaLabel: `Aksi program tes ${row.nama}`,
                 onSelect: (value) => {
@@ -130,7 +144,7 @@ const columns = [
         title="Daftar Program Tes"
         searchable
     >
-        <template #actions>
+        <template v-if="props.canCreate" #actions>
             <BaseTambahData @click="emit('create')" />
         </template>
     </AppDataTable>

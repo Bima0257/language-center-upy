@@ -4,7 +4,9 @@ import { computed, onMounted, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import PendaftaranUjianModal from '@/Components/Ujian/PendaftaranUjianModal.vue';
 import Pagination from '@/Components/Shared/Pagination.vue';
+import RichTextViewer from '@/Components/Shared/RichTextViewer.vue';
 import { useConfirm } from '@/Composables/useConfirm';
+import { formatTanggalWib } from '@/utils/tanggal';
 import { statusPendaftaranLabel, statusPendaftaranVariant } from '@/constants/statusPendaftaran';
 import {
     slotPenuh,
@@ -42,9 +44,7 @@ const showRegistrationModal = ref(false);
 const selectedSlot = ref(null);
 
 function formatDate(date) {
-    return date
-        ? new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-        : '-';
+    return formatTanggalWib(date, { month: 'short' });
 }
 
 function formatTime(time) {
@@ -157,8 +157,16 @@ onMounted(() => {
 });
 
 const tabs = computed(() => [
-    { value: 'dibuka', label: `Jadwal Ujian (${slotSemua.value.length})` },
-    { value: 'riwayat', label: `Riwayat Pendaftaran (${jumlahRiwayatPendaftaran.value})` },
+    {
+        value: 'dibuka',
+        label: `Jadwal Ujian (${slotSemua.value.length})`,
+        mobileLabel: `Jadwal (${slotSemua.value.length})`,
+    },
+    {
+        value: 'riwayat',
+        label: `Riwayat Pendaftaran (${jumlahRiwayatPendaftaran.value})`,
+        mobileLabel: `Riwayat (${jumlahRiwayatPendaftaran.value})`,
+    },
 ]);
 
 const activeTab = ref(
@@ -180,7 +188,7 @@ const activeTab = ref(
                 v-model="activeTab"
                 :items="tabs"
                 aria-label="Pendaftaran ujian"
-                class="relative z-10 -mb-px px-5"
+                class="relative z-10 -mb-px px-3 sm:px-5"
             />
 
             <BaseCard padding="p-0" class="border-t-0! overflow-hidden">
@@ -205,16 +213,16 @@ const activeTab = ref(
                             :elevated="false"
                         >
                             <template v-if="canRegister(slotUjian, adaPendaftaranAktifUjian)" #actions>
-                                <BaseButton size="sm" class="w-full sm:w-auto" @click="openRegistration(slotUjian)">
+                                <BaseButton size="sm" class="min-h-11 w-full sm:min-h-0 sm:w-auto" @click="openRegistration(slotUjian)">
                                     Daftar Ujian
                                 </BaseButton>
                             </template>
                         </BaseCompactCard>
                     </div>
 
-                    <div v-else class="py-8 text-center">
+                    <div v-else class="px-4 py-6 text-center sm:py-8">
                         <IconCalendarEvent class="mx-auto mb-3 text-text-muted" :size="32" stroke="1.5" />
-                        <p class="text-body-md text-text-muted">Belum ada jadwal ujian resmi.</p>
+                        <p class="break-words text-body-md text-text-muted">Belum ada jadwal ujian resmi.</p>
                     </div>
                 </div>
 
@@ -236,12 +244,20 @@ const activeTab = ref(
                             :description-tone="descriptionToneFor(pendaftaran.status)"
                             :elevated="false"
                         >
+                            <template v-if="pendaftaran.catatan_admin" #description>
+                                <RichTextViewer
+                                    :content="pendaftaran.catatan_admin"
+                                    variant="muted"
+                                    class="mt-1 text-label-md"
+                                />
+                            </template>
+
                             <template v-if="canCancelPendaftaran(pendaftaran)" #actions>
                                 <BaseButton
                                     type="button"
                                     variant="secondary"
                                     size="sm"
-                                    class="w-full sm:w-auto"
+                                    class="min-h-11 w-full sm:min-h-0 sm:w-auto"
                                     @click="cancelPendaftaran(pendaftaran)"
                                 >
                                     Batalkan
@@ -256,9 +272,9 @@ const activeTab = ref(
                         />
                     </div>
 
-                    <div v-else class="py-8 text-center">
+                    <div v-else class="px-4 py-6 text-center sm:py-8">
                         <IconHistory class="mx-auto mb-3 text-text-muted" :size="32" stroke="1.5" />
-                        <p class="text-body-md text-text-muted">Belum ada riwayat pendaftaran.</p>
+                        <p class="break-words text-body-md text-text-muted">Belum ada riwayat pendaftaran.</p>
                     </div>
                 </div>
             </BaseCard>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pengguna;
+use App\Models\ProfilPeserta;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -15,6 +17,7 @@ class MediaController extends Controller
     public function __construct(
         private PendaftaranUjianRepositoryInterface $pendaftaranRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
+        private IdentityContract $identity,
     ) {}
 
     public function serve(Request $request, string $path): Response
@@ -37,21 +40,36 @@ class MediaController extends Controller
             abort(403);
         }
 
-        $adalahAdmin = $pengguna->hasAnyRole(['admin', 'superadmin']);
-
         if (str_starts_with($path, 'payments/')) {
             $pendaftaran = $this->pendaftaranRepo->temukanDenganBuktiPembayaran($path);
 
             abort_if($pendaftaran === null, 404);
-            abort_unless($adalahAdmin || $pendaftaran->pengguna_id === $pengguna->id, 403);
+
+            $bolehLihatBukti = $pendaftaran->pengguna_id === $pengguna->id
+                || $this->identity->userHasPermission($pengguna, 'admin.pendaftaran-ujian.approval')
+                || $this->identity->userHasPermission($pengguna, 'admin.pendaftaran-ujian.peserta-semua');
+
+            abort_unless($bolehLihatBukti, 403);
         } elseif (str_starts_with($path, 'selfies/')) {
             $sesi = $this->sesiRepo->temukanDenganSwafoto($path);
 
             abort_if($sesi === null, 404);
-            abort_unless(
-                $adalahAdmin || $pengguna->hasRole('pengawas') || $sesi->pengguna_id === $pengguna->id,
-                403,
-            );
+
+            $bolehLihatSelfie = $sesi->pengguna_id === $pengguna->id
+                || $this->identity->userHasPermission($pengguna, 'pengawas.sesi.detail');
+
+            abort_unless($bolehLihatSelfie, 403);
+        } elseif (str_starts_with($path, 'ktm/')) {
+            $profil = ProfilPeserta::query()->where('lokasi_ktm', $path)->first();
+
+            abort_if($profil === null, 404);
+
+            $bolehLihatKtm = $profil->pengguna_id === $pengguna->id
+                || $this->identity->userHasPermission($pengguna, 'admin.identity.users.index')
+                || $this->identity->userHasPermission($pengguna, 'admin.pendaftaran-ujian.approval')
+                || $this->identity->userHasPermission($pengguna, 'admin.pendaftaran-ujian.peserta-semua');
+
+            abort_unless($bolehLihatKtm, 403);
         } else {
             abort(404);
         }

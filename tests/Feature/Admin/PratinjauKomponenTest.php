@@ -19,7 +19,7 @@ class PratinjauKomponenTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -37,6 +37,13 @@ class PratinjauKomponenTest extends TestCase
     public function test_non_admin_tidak_dapat_mengakses_pratinjau_komponen(): void
     {
         $this->masukSebagai('peserta');
+
+        $this->get('/admin/komponen')->assertForbidden();
+    }
+
+    public function test_admin_default_tidak_dapat_mengakses_pratinjau_komponen(): void
+    {
+        $this->masukSebagai('admin');
 
         $this->get('/admin/komponen')->assertForbidden();
     }

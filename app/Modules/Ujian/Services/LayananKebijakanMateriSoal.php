@@ -193,9 +193,13 @@ class LayananKebijakanMateriSoal
      *
      * @return array<int, array{program_tes_id: string, section_id: string, ketentuan_materi: string, materi: string, aturan_media: array<string, string>}>
      */
-    public function semuaUntukFrontend(): array
+    public function semuaUntukFrontend(?string $programTesId = null): array
     {
-        return $this->kebijakanRepo->all()
+        $koleksi = $programTesId !== null
+            ? $this->kebijakanRepo->untukProgramTes($programTesId)
+            : $this->kebijakanRepo->all();
+
+        return $koleksi
             ->map(function (KebijakanMateriSoal $kebijakan): array {
                 $aturanMedia = [];
 

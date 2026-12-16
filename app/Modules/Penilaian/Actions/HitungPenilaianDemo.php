@@ -24,7 +24,7 @@ class HitungPenilaianDemo
     public function execute(Ujian $ujian, array $jawaban): HasilPenilaianSesi
     {
         $snapshot = $this->layananAturan->snapshotProgram($ujian->program_tes_id);
-        $soalUjian = $this->layananPelaksanaan->soalUntukUjian($ujian);
+        $soalUjian = $this->layananPelaksanaan->soalTerpasangUntukUjian($ujian);
 
         if ($soalUjian->isEmpty()) {
             throw new PesanPenggunaException('Ujian ini belum memiliki soal untuk dinilai.');
@@ -46,7 +46,7 @@ class HitungPenilaianDemo
         foreach ($jawaban as $item) {
             $hasil->put($item['soal_id'], new Jawaban([
                 'soal_id' => $item['soal_id'],
-                'teks_jawaban' => $item['jawaban'],
+                'teks_jawaban' => $item['jawaban'] ?? null,
             ]));
         }
 

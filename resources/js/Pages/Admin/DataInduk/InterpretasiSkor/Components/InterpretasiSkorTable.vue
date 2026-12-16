@@ -10,6 +10,9 @@ const props = defineProps({
     interpretasiSkor: { type: Array, default: () => [] },
     tableKey: { type: String, default: 'interpretasi-skor-table' },
     locked: { type: Boolean, default: false },
+    canCreate: { type: Boolean, default: false },
+    canEdit: { type: Boolean, default: false },
+    canDelete: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create', 'edit', 'delete']);
@@ -48,32 +51,43 @@ const columns = [
         id: 'actions',
         header: 'Aksi',
         meta: { align: 'center' },
-        cell: info => h('div', { class: 'flex items-center justify-center gap-1' }, [
-            h(
-                BaseButton,
-                {
-                    variant: 'secondary',
-                    iconOnly: true,
-                    disabled: props.locked,
-                    title: props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah',
-                    'aria-label': props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah',
-                    onClick: () => emit('edit', info.row.original),
-                },
-                () => h(IconEdit, { size: 16 }),
-            ),
-            h(
-                BaseButton,
-                {
-                    variant: 'danger',
-                    iconOnly: true,
-                    disabled: props.locked,
-                    title: props.locked ? 'Tidak bisa dihapus karena program tes dipakai ujian aktif' : 'Hapus',
-                    'aria-label': props.locked ? 'Tidak bisa dihapus karena program tes dipakai ujian aktif' : 'Hapus',
-                    onClick: () => emit('delete', info.row.original),
-                },
-                () => h(IconTrash, { size: 16 }),
-            ),
-        ]),
+        cell: info => {
+            const tombol = [];
+
+            if (props.canEdit) {
+                tombol.push(h(
+                    BaseButton,
+                    {
+                        variant: 'secondary',
+                        iconOnly: true,
+                        disabled: props.locked,
+                        title: props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah',
+                        'aria-label': props.locked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : 'Ubah',
+                        onClick: () => emit('edit', info.row.original),
+                    },
+                    () => h(IconEdit, { size: 16 }),
+                ));
+            }
+
+            if (props.canDelete) {
+                tombol.push(h(
+                    BaseButton,
+                    {
+                        variant: 'danger',
+                        iconOnly: true,
+                        disabled: props.locked,
+                        title: props.locked ? 'Tidak bisa dihapus karena program tes dipakai ujian aktif' : 'Hapus',
+                        'aria-label': props.locked ? 'Tidak bisa dihapus karena program tes dipakai ujian aktif' : 'Hapus',
+                        onClick: () => emit('delete', info.row.original),
+                    },
+                    () => h(IconTrash, { size: 16 }),
+                ));
+            }
+
+            if (tombol.length === 0) return h('span', { class: 'text-text-muted' }, '-');
+
+            return h('div', { class: 'flex items-center justify-center gap-1' }, tombol);
+        },
     },
 ];
 </script>
@@ -87,7 +101,7 @@ const columns = [
         class="lg:col-span-2"
         searchable
     >
-        <template #actions>
+        <template v-if="props.canCreate" #actions>
             <BaseTambahData :disabled="props.locked" @click="emit('create')" />
         </template>
     </AppDataTable>

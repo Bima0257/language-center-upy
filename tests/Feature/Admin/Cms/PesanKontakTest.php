@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin\Cms;
 use App\Enums\SubjekPesanKontak;
 use App\Models\Pengguna;
 use App\Models\PesanKontak;
+use App\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,7 +22,7 @@ class PesanKontakTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -122,6 +123,60 @@ class PesanKontakTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertNotNull($pesan->fresh()->dibaca_pada);
+    }
+
+    public function test_admin_dapat_mencari_dan_memfilter_pesan_kontak(): void
+    {
+        $this->masukSebagai('admin');
+
+        $pesanBaru = $this->buatPesan([
+            'nama' => 'Siti Aminah',
+            'email' => 'siti@example.com',
+            'pesan' => 'Pertanyaan tentang jadwal tes.',
+        ]);
+        $pesanDibaca = $this->buatPesan([
+            'nama' => 'Andi Wijaya',
+            'email' => 'andi@example.com',
+            'pesan' => 'Permintaan informasi biaya.',
+            'dibaca_pada' => now(),
+        ]);
+
+        $halamanBaru = $this->get('/admin/cms/pesan-kontak?f_status=baru')
+            ->assertOk()
+            ->inertiaPage();
+        $this->assertSame(1, $halamanBaru['props']['pesanKontak']['total']);
+        $this->assertSame($pesanBaru->id, $halamanBaru['props']['pesanKontak']['data'][0]['id']);
+
+        $halamanCari = $this->get('/admin/cms/pesan-kontak?q=biaya')
+            ->assertOk()
+            ->inertiaPage();
+        $this->assertSame(1, $halamanCari['props']['pesanKontak']['total']);
+        $this->assertSame($pesanDibaca->id, $halamanCari['props']['pesanKontak']['data'][0]['id']);
+
+        $halamanDibaca = $this->get('/admin/cms/pesan-kontak?f_status=dibaca')
+            ->assertOk()
+            ->inertiaPage();
+        $this->assertSame(1, $halamanDibaca['props']['pesanKontak']['total']);
+        $this->assertSame($pesanDibaca->id, $halamanDibaca['props']['pesanKontak']['data'][0]['id']);
+    }
+
+    public function test_role_tanpa_permission_baca_tidak_dapat_menandai_pesan(): void
+    {
+        $role = Role::create(['name' => 'pesan-kontak-baca', 'guard_name' => 'web']);
+        $role->syncPermissions(['admin.cms.pesan-kontak.daftar']);
+        $pengguna = Pengguna::factory()->create();
+        $pengguna->assignRole($role);
+        $pesan = $this->buatPesan();
+
+        $this->actingAs($pengguna)
+            ->get('/admin/cms/pesan-kontak')
+            ->assertOk();
+
+        $this->actingAs($pengguna)
+            ->patch(route('admin.cms.pesan-kontak.baca', $pesan))
+            ->assertForbidden();
+
+        $this->assertNull($pesan->fresh()->dibaca_pada);
     }
 
     public function test_rate_limit_membatasi_pengiriman_pesan(): void

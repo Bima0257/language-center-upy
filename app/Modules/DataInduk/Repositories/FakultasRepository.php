@@ -18,6 +18,11 @@ class FakultasRepository implements FakultasRepositoryInterface
         return Fakultas::where('aktif', true)->orderBy('nama')->get();
     }
 
+    public function semuaBerurutan(): Collection
+    {
+        return Fakultas::query()->orderBy('nama')->get();
+    }
+
     public function create(array $data): Fakultas
     {
         return Fakultas::create($data);

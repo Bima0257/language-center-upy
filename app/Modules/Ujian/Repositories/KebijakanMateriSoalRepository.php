@@ -50,4 +50,12 @@ class KebijakanMateriSoalRepository implements KebijakanMateriSoalRepositoryInte
             ->orderBy('section_id')
             ->get();
     }
+
+    public function untukProgramTes(string $programTesId): Collection
+    {
+        return KebijakanMateriSoal::with(['aturanMedia', 'section'])
+            ->whereHas('section', fn ($query) => $query->where('program_tes_id', $programTesId))
+            ->orderBy('section_id')
+            ->get();
+    }
 }

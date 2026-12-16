@@ -42,6 +42,11 @@ interface PenjadwalanRepositoryInterface
     /**
      * @return Collection<int, PeriodeUjian>
      */
+    public function semuaDenganUjian(): Collection;
+
+    /**
+     * @return Collection<int, PeriodeUjian>
+     */
     public function semuaAktifUntukPendaftaran(
         ?string $kecualiPeriodePendaftaranId = null,
         ?string $programTesId = null,

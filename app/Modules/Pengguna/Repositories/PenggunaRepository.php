@@ -2,12 +2,12 @@
 
 namespace App\Modules\Pengguna\Repositories;
 
+use App\Enums\StatusSesi;
 use App\Models\Pengguna;
 use App\Models\ProfilPeserta;
 use App\Models\Role;
 use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 class PenggunaRepository implements PenggunaRepositoryInterface
@@ -81,18 +81,6 @@ class PenggunaRepository implements PenggunaRepositoryInterface
             ->all();
     }
 
-    public function penggunaDenganPermission(string $permission): Collection
-    {
-        return Pengguna::query()
-            ->where('aktif', true)
-            ->where(function ($query) use ($permission): void {
-                $query->whereHas('roles', fn ($roleQuery) => $roleQuery->where('name', 'superadmin'))
-                    ->orWhereHas('permissions', fn ($permissionQuery) => $permissionQuery->where('name', $permission))
-                    ->orWhereHas('roles.permissions', fn ($permissionQuery) => $permissionQuery->where('name', $permission));
-            })
-            ->get();
-    }
-
     public function count(): int
     {
         return Pengguna::count();
@@ -119,7 +107,12 @@ class PenggunaRepository implements PenggunaRepositoryInterface
             ->withCount([
                 'pendaftaranUjian as jumlah_pendaftaran',
                 'sesiUjian as jumlah_ujian_diikuti' => fn ($query) => $query->whereNotNull('dimulai_pada'),
-                'sesiUjian as jumlah_hasil_ujian' => fn ($query) => $query->whereNotNull('skor_total'),
+                'sesiUjian as jumlah_hasil_ujian' => fn ($query) => $query
+                    ->where('status', StatusSesi::SUBMITTED->value)
+                    ->whereNotNull('skor_total')
+                    ->where(fn ($query) => $query
+                        ->whereNull('status_tinjauan')
+                        ->orWhere('status_tinjauan', 'sah')),
             ])
             ->findOrFail($pengguna->id);
     }
@@ -132,6 +125,11 @@ class PenggunaRepository implements PenggunaRepositoryInterface
     public function memilikiProfilDenganProgramStudi(string $programStudiId): bool
     {
         return ProfilPeserta::where('program_studi_id', $programStudiId)->exists();
+    }
+
+    public function memilikiProfilDenganFakultas(string $fakultasId): bool
+    {
+        return ProfilPeserta::where('fakultas_id', $fakultasId)->exists();
     }
 
     public function memilikiPenggunaDenganProgramStudi(string $programStudiId): bool

@@ -8,6 +8,7 @@ const props = defineProps({
     editing: { type: Boolean, default: false },
     form: { type: Object, required: true },
     programTes: { type: Object, required: true },
+    skalaTotal: { type: Object, default: null },
 });
 
 const emit = defineEmits(['close', 'submit']);
@@ -50,6 +51,13 @@ watch(
                     <p class="text-label-md text-text-muted">Program Tes</p>
                     <p class="text-body-md font-semibold text-text-heading mt-1">{{ props.programTes.kode }} - {{ props.programTes.nama }}</p>
                 </div>
+                <p v-if="props.form.errors.program_tes_id || props.form.errors.skema_penilaian_id" class="text-error-red text-xs">
+                    {{ props.form.errors.program_tes_id || props.form.errors.skema_penilaian_id }}
+                </p>
+                <p class="text-label-md text-text-muted">
+                    Rentang harus berurutan, tidak overlap, tanpa celah, dan menutup total skala
+                    <template v-if="props.skalaTotal">({{ props.skalaTotal.minimum ?? '—' }}–{{ props.skalaTotal.maximum ?? '—' }})</template>.
+                </p>
 
                 <BaseFormGrid>
                     <div>
@@ -98,6 +106,7 @@ watch(
                     off-label="TIDAK LULUS"
                     @update:model-value="props.form.lulus = $event"
                 />
+                <p v-if="props.form.errors.lulus" class="text-error-red text-xs -mt-3">{{ props.form.errors.lulus }}</p>
             </form>
         </template>
         <template #footer>

@@ -21,8 +21,7 @@ class InterpretasiSkorRepository implements InterpretasiSkorRepositoryInterface
      */
     public function semuaUntukSkema(string $skemaPenilaianId): Collection
     {
-        return InterpretasiSkor::with(['programTes', 'skemaPenilaian'])
-            ->where('skema_penilaian_id', $skemaPenilaianId)
+        return InterpretasiSkor::where('skema_penilaian_id', $skemaPenilaianId)
             ->orderBy('skor_minimum')
             ->get();
     }

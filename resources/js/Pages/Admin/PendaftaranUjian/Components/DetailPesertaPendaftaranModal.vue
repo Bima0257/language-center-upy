@@ -30,6 +30,19 @@ const programTes = computed(() => ujian.value?.program_tes ?? null);
 
 const identitasLabel = computed(() => jenisPesertaIdentitasLabel[jenis.value] || 'Identitas');
 const status = computed(() => props.pendaftaran?.status ?? null);
+const diprosesOleh = computed(() => props.pendaftaran?.diproses_oleh ?? null);
+const buktiKosongLabel = computed(() => (status.value === 'pending' ? 'Belum diunggah' : 'Tidak tersedia'));
+const buktiMeta = computed(() => {
+    const nama = props.pendaftaran?.nama_asli_bukti_pembayaran;
+    const ukuran = Number(props.pendaftaran?.ukuran_bukti_pembayaran || 0);
+    const ukuranTeks = ukuran > 0
+        ? (ukuran >= 1024 * 1024
+            ? `${(ukuran / (1024 * 1024)).toFixed(1)} MB`
+            : `${Math.max(1, Math.round(ukuran / 1024))} KB`)
+        : '';
+
+    return [nama, ukuranTeks].filter(Boolean).join(' · ');
+});
 const catatanAdmin = computed(() => {
     const catatan = (props.pendaftaran?.catatan_admin || '').trim();
 
@@ -41,6 +54,18 @@ const catatanAdmin = computed(() => {
 function formatDate(value) {
     return value
         ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+        : '-';
+}
+
+function formatDateTime(value) {
+    return value
+        ? new Date(value).toLocaleString('id-ID', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        })
         : '-';
 }
 
@@ -91,6 +116,10 @@ function evidenceUrl(path) {
                     <span v-else class="text-sm text-text-muted">—</span>
                 </DetailField>
             </DetailFieldRow>
+            <DetailFieldRow v-if="props.pendaftaran.diproses_pada">
+                <DetailField label="Diproses Oleh" :value="diprosesOleh?.name || 'Sistem'" />
+                <DetailField label="Diproses Pada" :value="formatDateTime(props.pendaftaran.diproses_pada)" />
+            </DetailFieldRow>
 
             <section class="pt-3">
                 <p class="text-xs text-text-muted">Bukti Pembayaran</p>
@@ -104,7 +133,8 @@ function evidenceUrl(path) {
                     Lihat file
                     <IconExternalLink :size="14" />
                 </a>
-                <p v-else class="mt-1 text-sm text-text-muted">Tidak diperlukan</p>
+                <p v-else class="mt-1 text-sm text-text-muted">{{ buktiKosongLabel }}</p>
+                <p v-if="buktiMeta" class="mt-1 text-xs text-text-muted">{{ buktiMeta }}</p>
             </section>
 
             <section v-if="catatanAdmin" class="border-t border-outline-variant/30 pt-3">

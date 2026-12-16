@@ -3,12 +3,10 @@
 namespace App\Modules\PelaksanaanUjian\Controllers;
 
 use App\Enums\JenisPelanggaran;
-use App\Enums\ModeUjian;
 use App\Enums\StatusSesi;
 use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjadwalan\FilterJadwalUjianRequest;
-use App\Http\Requests\Ujian\FilterRiwayatUjianRequest;
 use App\Models\Pengguna;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
@@ -25,7 +23,6 @@ use App\Modules\PelaksanaanUjian\Actions\SimpanJawaban;
 use App\Modules\PelaksanaanUjian\DTOs\HasilWaktuUjian;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Services\DetektorPerangkat;
-use App\Modules\PelaksanaanUjian\Services\LayananHasilUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananWaktuUjian;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
@@ -47,7 +44,6 @@ class SesiUjianController extends Controller
         private Keaktifan $keaktifan,
         private CatatPelanggaran $catatPelanggaran,
         private LayananPelaksanaanUjian $layananPelaksanaan,
-        private LayananHasilUjian $layananHasil,
         private LayananPendaftaranUjian $layananPendaftaran,
         private LayananWaktuUjian $layananWaktu,
         private SesiUjianRepositoryInterface $sesiRepo,
@@ -64,27 +60,6 @@ class SesiUjianController extends Controller
 
         return Inertia::render('Ujian/Tersedia/index', [
             'ujian' => $this->layananPelaksanaan->daftarTryoutTersedia($programStudiId),
-        ]);
-    }
-
-    public function riwayat(FilterRiwayatUjianRequest $request): Response
-    {
-        $tervalidasi = $request->validated();
-        $tab = $tervalidasi['tab'] ?? 'resmi';
-
-        /** @var Pengguna $pengguna */
-        $pengguna = auth()->user();
-
-        return Inertia::render('Profil/RiwayatUjian/index', [
-            'sesiUjian' => $this->sesiRepo->paginateRiwayatUntukPengguna(
-                penggunaId: $pengguna->id,
-                mode: $tab === 'tryout' ? ModeUjian::TRYOUT : ModeUjian::OFFICIAL,
-                pencarian: $tervalidasi['q'] ?? null,
-                perHalaman: (int) ($tervalidasi['per_page'] ?? 10),
-            ),
-            'filters' => [
-                'tab' => $tab,
-            ],
         ]);
     }
 
@@ -119,28 +94,6 @@ class SesiUjianController extends Controller
             'sertifikat' => $this->layananSertifikat->dataTampilan($sertifikat),
             'backUrl' => route('ujian.sertifikat'),
         ]);
-    }
-
-    public function hasil(SesiUjian $sesiUjian): Response|RedirectResponse
-    {
-        /** @var Pengguna $pengguna */
-        $pengguna = auth()->user();
-
-        $sesi = $this->sesiRepo->temukanHasilUntukPengguna($sesiUjian->id, $pengguna->id);
-
-        abort_if($sesi === null, 404);
-
-        if ($sesi->hasilDibatalkan()) {
-            return to_route('ujian.riwayat')
-                ->with('error', 'Hasil ujian ini telah dibatalkan oleh pengawas.');
-        }
-
-        if ($sesi->status !== StatusSesi::SUBMITTED) {
-            return to_route('ujian.kerjakan', $sesi->id)
-                ->with('error', 'Ujian belum diselesaikan.');
-        }
-
-        return Inertia::render('Ujian/Hasil/index', $this->layananHasil->data($sesi));
     }
 
     public function pemeriksaanAwal(SlotUjian $slotUjian): Response|RedirectResponse
@@ -236,7 +189,14 @@ class SesiUjianController extends Controller
         if (! $hasilWaktu->sesiAktif()
             || $sesiTerkini === null
             || $sesiTerkini->status !== StatusSesi::IN_PROGRESS) {
-            return to_route('dasbor')->with('error', 'Sesi ujian sudah tidak aktif.');
+            $pesan = $sesiTerkini?->status === StatusSesi::TERMINATED
+                ? 'Sesi ujian dihentikan oleh pengawas.'
+                    .(filled($sesiTerkini->alasan_penghentian)
+                        ? ' Alasan: '.$sesiTerkini->alasan_penghentian
+                        : '')
+                : 'Sesi ujian sudah tidak aktif.';
+
+            return to_route('dasbor')->with('error', $pesan);
         }
 
         $sesi = $sesiUjian->refresh()->load([
@@ -279,7 +239,7 @@ class SesiUjianController extends Controller
     {
         $hasil = $this->selesaikanPart->execute($sesiUjian);
 
-        return $this->responsWaktu($hasil);
+        return $this->responsWaktu($hasil, $sesiUjian);
     }
 
     public function selesaikanSection(Request $request, SesiUjian $sesiUjian): JsonResponse
@@ -293,7 +253,7 @@ class SesiUjianController extends Controller
             $tervalidasi['part_ujian_id'],
         );
 
-        return $this->responsWaktu($hasil);
+        return $this->responsWaktu($hasil, $sesiUjian);
     }
 
     public function serahkan(SesiUjian $sesiUjian): RedirectResponse
@@ -301,7 +261,7 @@ class SesiUjianController extends Controller
         $sesiTerkini = $sesiUjian->fresh();
 
         if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
-            return to_route('ujian.hasil', $sesiUjian->id)
+            return to_route('dasbor')
                 ->with('success', 'Ujian sudah disubmit sebelumnya.');
         }
 
@@ -311,14 +271,14 @@ class SesiUjianController extends Controller
             $sesiTerkini = $sesiUjian->fresh();
 
             if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
-                return to_route('ujian.hasil', $sesiUjian->id)
+                return to_route('dasbor')
                     ->with('success', 'Ujian sudah disubmit sebelumnya.');
             }
 
             return back()->with('error', $e->getMessage());
         }
 
-        return to_route('ujian.hasil', $sesiUjian->id)
+        return to_route('dasbor')
             ->with('success', 'Ujian berhasil dikumpulkan.');
     }
 
@@ -326,7 +286,7 @@ class SesiUjianController extends Controller
     {
         $hasil = $this->keaktifan->execute($sesiUjian->id);
 
-        return $this->responsWaktu($hasil);
+        return $this->responsWaktu($hasil, $sesiUjian);
     }
 
     public function catatPelanggaran(Request $request, SesiUjian $sesiUjian): JsonResponse
@@ -347,10 +307,11 @@ class SesiUjianController extends Controller
             'batas_dilewati' => $hasil->batasDilewati,
             'ditandai' => $hasil->ditandai,
             'peringatan' => $hasil->sesiAktif && ! $hasil->dihentikan,
+            ...$this->dataPenghentian($sesiUjian->fresh()),
         ]);
     }
 
-    private function responsWaktu(HasilWaktuUjian $hasil): JsonResponse
+    private function responsWaktu(HasilWaktuUjian $hasil, ?SesiUjian $sesiUjian = null): JsonResponse
     {
         $data = $hasil->keArray();
 
@@ -358,6 +319,31 @@ class SesiUjianController extends Controller
             $data['redirect'] = route('dasbor');
         }
 
+        if ($sesiUjian !== null) {
+            $sesiTerkini = $sesiUjian->fresh();
+
+            if ($sesiTerkini?->status === StatusSesi::TERMINATED) {
+                $data = [
+                    ...$data,
+                    ...$this->dataPenghentian($sesiTerkini),
+                ];
+            }
+        }
+
         return response()->json($data);
+    }
+
+    /**
+     * @return array{dihentikan: bool, status_sesi: string|null, alasan_penghentian: string|null}
+     */
+    private function dataPenghentian(?SesiUjian $sesiUjian): array
+    {
+        $dihentikan = $sesiUjian !== null && $sesiUjian->status === StatusSesi::TERMINATED;
+
+        return [
+            'dihentikan' => $dihentikan,
+            'status_sesi' => $sesiUjian?->status->value,
+            'alasan_penghentian' => $dihentikan ? $sesiUjian->alasan_penghentian : null,
+        ];
     }
 }

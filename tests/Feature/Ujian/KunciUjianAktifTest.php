@@ -22,7 +22,7 @@ class KunciUjianAktifTest extends TestCase
 
     private function masukSebagaiAdmin(): void
     {
-        $pengguna = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,

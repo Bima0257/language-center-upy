@@ -38,7 +38,7 @@ class UjianMahasiswaTest extends TestCase
 
     private function masukSebagaiMahasiswa(): void
     {
-        $pengguna = Pengguna::where('email', 'peserta@toefl.test')->first();
+        $pengguna = Pengguna::where('email', 'peserta@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -252,11 +252,11 @@ class UjianMahasiswaTest extends TestCase
 
         PendaftaranUjian::create([
             'slot_ujian_id' => $slotUjian->id,
-            'pengguna_id' => Pengguna::where('email', 'peserta@toefl.test')->first()->id,
+            'pengguna_id' => Pengguna::where('email', 'peserta@ept.test')->first()->id,
             'status' => StatusPendaftaranUjian::APPROVED,
         ]);
 
-        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->first()->id)
+        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@ept.test')->first()->id)
             ->where('status', 'in_progress')
             ->delete();
 
@@ -271,7 +271,7 @@ class UjianMahasiswaTest extends TestCase
         ]);
         $responsMulai->assertRedirect();
 
-        $sesiUjian = SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->first()->id)
+        $sesiUjian = SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@ept.test')->first()->id)
             ->where('slot_ujian_id', $slotUjian->id)
             ->first();
 
@@ -376,7 +376,7 @@ class UjianMahasiswaTest extends TestCase
 
         $this->masukSebagaiMahasiswa();
 
-        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->first()->id)
+        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@ept.test')->first()->id)
             ->where('status', 'in_progress')
             ->delete();
 
@@ -389,7 +389,7 @@ class UjianMahasiswaTest extends TestCase
             ]);
         $responsMulai->assertSessionHas('error', 'Ujian resmi hanya dapat dikerjakan dari laptop atau komputer. HP dan tablet tidak diperbolehkan.');
 
-        $sesiUjian = SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->first()->id)
+        $sesiUjian = SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@ept.test')->first()->id)
             ->where('slot_ujian_id', $slotUjian->id)
             ->first();
         $this->assertNull($sesiUjian);
@@ -488,7 +488,7 @@ class UjianMahasiswaTest extends TestCase
 
         $this->masukSebagaiMahasiswa();
 
-        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@toefl.test')->first()->id)
+        SesiUjian::where('pengguna_id', Pengguna::where('email', 'peserta@ept.test')->first()->id)
             ->where('status', 'in_progress')
             ->delete();
 
@@ -501,7 +501,7 @@ class UjianMahasiswaTest extends TestCase
 
     private function slotUjianPeserta(): SlotUjian
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $slot = SlotUjian::query()
             ->whereHas('periodeUjian', fn ($query) => $query->where('judul', 'Gelombang Demo EPT'))
@@ -522,7 +522,7 @@ class UjianMahasiswaTest extends TestCase
 
     public function test_mulai_ujian_resmi_menolak_ipad_mode_desktop(): void
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $slotUjian = $this->slotUjianPeserta();
         $this->masukSebagaiMahasiswa();
 
@@ -550,7 +550,7 @@ class UjianMahasiswaTest extends TestCase
 
     public function test_sesi_ujian_resmi_tidak_dapat_dikerjakan_dari_mobile(): void
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $slotUjian = $this->slotUjianPeserta();
         $this->masukSebagaiMahasiswa();
 
@@ -586,7 +586,7 @@ class UjianMahasiswaTest extends TestCase
 
     public function test_tryout_tetap_dapat_dimulai_dari_mobile(): void
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $ujianTryout = Ujian::where('mode', ModeUjian::TRYOUT->value)->where('aktif', true)->firstOrFail();
         $this->masukSebagaiMahasiswa();
 

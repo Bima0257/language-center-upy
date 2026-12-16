@@ -11,18 +11,26 @@ import BaseInputError from '@/Components/Base/BaseInputError.vue';
 import BaseModal from '@/Components/Base/BaseModal.vue';
 import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
 import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
+import { useConfirm } from '@/Composables/useConfirm';
 import { IconEye, IconPencil, IconRefresh } from '@tabler/icons-vue';
 
 const props = defineProps({
     permissionModules: { type: Array, default: () => [] },
 });
 
+const confirm = useConfirm();
 const scanning = ref(false);
 const showModuleModal = ref(false);
 const editingModule = ref('');
 const moduleForm = useForm({ current_module: '', module: '' });
 
-function scan() {
+async function scan() {
+    const lanjut = await confirm.confirm(
+        'Scan Permission akan memindai route aplikasi dan menyinkronkan ulang permission role default admin & peserta. Perubahan manual pada permission/deny role default dapat tertimpa. Lanjutkan?',
+    );
+
+    if (!lanjut) return;
+
     scanning.value = true;
     router.post(route('admin.identity.permissions.scan'), {}, {
         preserveScroll: true,

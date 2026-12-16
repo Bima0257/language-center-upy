@@ -35,14 +35,17 @@ const emit = defineEmits(['close', 'submit']);
                 <BaseFormGrid>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Fakultas *</label>
-                        <input type="text" v-model="props.form.nama" required placeholder="Fakultas Teknik"
+                        <input type="text" v-model="props.form.nama" required maxlength="100" placeholder="Fakultas Teknik"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik.</p>
                         <p v-if="props.form.errors.nama" class="text-error-red text-xs mt-1">{{ props.form.errors.nama }}</p>
                     </div>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Kode *</label>
-                        <input type="text" v-model="props.form.kode" required placeholder="FT"
-                               class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <input type="text" v-model="props.form.kode" required maxlength="20" placeholder="FT"
+                               autocapitalize="characters"
+                               class="w-full px-4 py-3.5 uppercase bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 20 karakter, unik, dan disarankan huruf kapital (contoh: FT).</p>
                         <p v-if="props.form.errors.kode" class="text-error-red text-xs mt-1">{{ props.form.errors.kode }}</p>
                     </div>
                 </BaseFormGrid>

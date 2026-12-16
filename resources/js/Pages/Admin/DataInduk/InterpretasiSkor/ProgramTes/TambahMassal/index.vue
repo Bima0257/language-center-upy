@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import InterpretasiSkorBulkTable from '../../Components/InterpretasiSkorBulkTable.vue';
 import InterpretasiSkorFormModal from '../../Components/InterpretasiSkorFormModal.vue';
@@ -16,6 +16,19 @@ const props = defineProps({
 });
 
 const toast = useToast();
+const page = usePage();
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const canSave = computed(() =>
+    userPermissions.value.includes('admin.data-induk.interpretasi-skor.program-tes.simpan-massal'),
+);
+const canViewDetail = computed(() =>
+    userPermissions.value.includes('admin.data-induk.interpretasi-skor.program-tes.daftar'),
+);
+const terkunci = computed(() => props.memilikiUjianAktif || !canSave.value);
+const skalaTotal = computed(() => ({
+    minimum: props.skema.skala_total_minimum,
+    maximum: props.skema.skala_total_maksimum,
+}));
 const interpretasiSkor = ref([]);
 const showModal = ref(false);
 const editingIndex = ref(null);
@@ -42,7 +55,7 @@ function resetDraft() {
 }
 
 function openCreate() {
-    if (interpretasiSkor.value.length >= MAX_ROWS) return;
+    if (terkunci.value || interpretasiSkor.value.length >= MAX_ROWS) return;
 
     editingIndex.value = null;
     resetDraft();
@@ -50,6 +63,8 @@ function openCreate() {
 }
 
 function openEdit(index) {
+    if (terkunci.value) return;
+
     const selectedInterpretasi = interpretasiSkor.value[index];
     if (!selectedInterpretasi) return;
 
@@ -65,6 +80,8 @@ function openEdit(index) {
 }
 
 function saveDraft() {
+    if (terkunci.value) return;
+
     draftForm.clearErrors();
 
     const minimumInput = String(draftForm.skor_minimum).trim();
@@ -125,11 +142,13 @@ function closeModal() {
 }
 
 function removeDraft(index) {
+    if (terkunci.value) return;
+
     interpretasiSkor.value.splice(index, 1);
 }
 
 function submit() {
-    if (props.memilikiUjianAktif) return;
+    if (terkunci.value) return;
 
     if (interpretasiSkor.value.length === 0) {
         toast.error('Tambahkan minimal satu interpretasi skor.');
@@ -150,10 +169,19 @@ function submit() {
     <TataLetakDasbor
         :title="'Tambah Massal Interpretasi Skor'"
         :subtitle="`Tambahkan interpretasi skor untuk ${props.programTes.nama}`"
-        :back-href="route('admin.data-induk.interpretasi-skor.program-tes.daftar', { programTes: props.programTes.id })"
+        :back-href="canViewDetail ? route('admin.data-induk.interpretasi-skor.program-tes.daftar', { programTes: props.programTes.id }) : null"
     >
+        <p class="mb-4 text-label-md text-text-muted">
+            Rentang harus berurutan, tidak overlap, tanpa celah, dan menutup total skala
+            ({{ props.skema.skala_total_minimum ?? '—' }}–{{ props.skema.skala_total_maksimum ?? '—' }}).
+        </p>
+
         <div v-if="props.memilikiUjianAktif" class="mb-4 rounded-2xl bg-surface-container px-5 py-4 text-label-md text-text-muted">
             Program tes dipakai ujian aktif — interpretasi skor dikunci.
+        </div>
+
+        <div v-if="!canSave" class="mb-4 rounded-2xl bg-surface-container px-5 py-4 text-label-md text-text-muted">
+            Anda tidak memiliki izin menambahkan interpretasi skor.
         </div>
 
         <div v-if="!props.interpretasiLengkap" class="mb-4 rounded-2xl bg-warning-container px-5 py-4 text-label-md text-on-warning-container">
@@ -163,6 +191,7 @@ function submit() {
         <InterpretasiSkorBulkTable
             :interpretasi-skor="interpretasiSkor"
             :max-rows="MAX_ROWS"
+            :locked="terkunci"
             @create="openCreate"
             @edit="openEdit"
             @delete="removeDraft"
@@ -173,7 +202,7 @@ function submit() {
         </div>
 
         <div class="flex justify-end mt-6">
-            <BaseButton size="lg" :disabled="form.processing || interpretasiSkor.length === 0 || props.memilikiUjianAktif" @click="submit">
+            <BaseButton size="lg" :disabled="form.processing || interpretasiSkor.length === 0 || terkunci" @click="submit">
                 {{ form.processing ? 'Menyimpan...' : 'Simpan Semua' }}
             </BaseButton>
         </div>
@@ -183,6 +212,7 @@ function submit() {
             :editing="editingIndex !== null"
             :form="draftForm"
             :program-tes="props.programTes"
+            :skala-total="skalaTotal"
             @close="closeModal"
             @submit="saveDraft"
         />

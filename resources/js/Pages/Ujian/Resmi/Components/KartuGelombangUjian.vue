@@ -9,6 +9,7 @@ import { IconCalendarEvent, IconClock, IconUsers } from '@tabler/icons-vue';
 
 const props = defineProps({
     periode: { type: Object, required: true },
+    adaPendaftaranAktifUjian: { type: Boolean, default: false },
 });
 
 const sesi = computed(() => props.periode.slot_ujian || []);
@@ -26,8 +27,10 @@ const rentangTanggal = computed(() => {
     return `${formatTanggal(props.periode.tanggal_mulai)} – ${formatTanggal(props.periode.tanggal_selesai)}`;
 });
 const statusPendaftaran = computed(() => props.periode.status_pendaftaran || null);
-const adaPendaftaranAktifPeriode = computed(() => sesi.value.some(
-    slotUjian => isPendaftaranSlotAktif(slotUjian.pendaftaran_status),
+const offline = computed(() => props.periode.ujian?.pelaksanaan === 'offline');
+const adaPendaftaranAktifPeriode = computed(() => (
+    props.adaPendaftaranAktifUjian
+    || sesi.value.some(slotUjian => isPendaftaranSlotAktif(slotUjian.pendaftaran_status))
 ));
 
 function periodeLabel(status) {
@@ -53,7 +56,7 @@ function periodeVariant(status) {
     <article class="overflow-hidden rounded-xl border border-outline-variant/40 bg-surface-container-lowest">
         <div
             v-if="sesiTunggal"
-            class="grid grid-cols-1 gap-3 px-3.5 py-3 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_7rem_8rem_auto] md:items-center"
+            class="grid grid-cols-1 gap-3 px-4 py-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_8rem_8rem_auto] xl:items-center xl:py-3"
         >
             <div class="flex min-w-0 items-start gap-3">
                 <BaseIconBadge :size="36">
@@ -61,15 +64,16 @@ function periodeVariant(status) {
                 </BaseIconBadge>
 
                 <div class="min-w-0">
-                    <h4 class="text-sm font-semibold leading-snug text-text-heading">
+                    <h4 class="break-words text-sm font-semibold leading-snug text-text-heading">
                         {{ judulGelombang }}
                     </h4>
-                    <p class="mt-0.5 text-xs leading-snug text-text-muted">
+                    <p class="mt-0.5 break-words text-xs leading-snug text-text-muted">
                         {{ labelRentang }}: {{ rentangTanggal }}
                     </p>
                     <BaseBadge
                         v-if="statusPendaftaran"
                         :variant="periodeVariant(statusPendaftaran)"
+                        wrap
                         class="mt-1.5"
                     >
                         {{ periodeLabel(statusPendaftaran) }}
@@ -107,34 +111,36 @@ function periodeVariant(status) {
                 </p>
             </div>
 
-            <div class="justify-self-end">
+            <div class="w-full md:w-auto md:justify-self-end">
                 <AksiSesiUjian
                     :slot-ujian="sesiTunggal"
                     :ada-pendaftaran-aktif-periode="adaPendaftaranAktifPeriode"
+                    :offline="offline"
                 />
             </div>
         </div>
 
         <template v-else>
-            <div class="flex flex-col gap-2 border-b border-outline-variant/30 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-2 border-b border-outline-variant/30 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between md:py-3">
                 <div class="flex min-w-0 items-start gap-3">
                     <BaseIconBadge :size="36">
                         <IconCalendarEvent :size="17" stroke="1.8" />
                     </BaseIconBadge>
                     <div class="min-w-0">
-                        <h4 class="text-sm font-semibold leading-snug text-text-heading">
+                        <h4 class="break-words text-sm font-semibold leading-snug text-text-heading">
                             {{ judulGelombang }}
                         </h4>
-                        <p class="mt-0.5 text-xs leading-snug text-text-muted">
+                        <p class="mt-0.5 break-words text-xs leading-snug text-text-muted">
                             {{ labelRentang }}: {{ rentangTanggal }}
                         </p>
                     </div>
                 </div>
 
-                <div class="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                <div class="flex max-w-full flex-wrap items-center gap-2 sm:justify-end">
                     <BaseBadge
                         v-if="statusPendaftaran"
                         :variant="periodeVariant(statusPendaftaran)"
+                        wrap
                     >
                         {{ periodeLabel(statusPendaftaran) }}
                     </BaseBadge>
@@ -149,11 +155,12 @@ function periodeVariant(status) {
                     <BarisSesiUjian
                         :slot-ujian="slotUjian"
                         :ada-pendaftaran-aktif-periode="adaPendaftaranAktifPeriode"
+                        :offline="offline"
                     />
                 </li>
             </ul>
 
-            <p v-else class="px-3.5 py-3 text-xs text-text-muted">
+            <p v-else class="px-4 py-3 text-xs text-text-muted">
                 Belum ada jadwal ujian untuk periode ini.
             </p>
         </template>

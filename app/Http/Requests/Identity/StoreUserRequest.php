@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Identity;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
@@ -41,6 +42,7 @@ class StoreUserRequest extends FormRequest
             'role_ids' => ['required', 'array', 'min:1'],
             'role_ids.*' => ['uuid', 'exists:roles,id'],
             'jenis_peserta' => [$adalahPeserta ? 'required' : 'nullable', Rule::enum(JenisPeserta::class)],
+            'jenis_kelamin' => [$adalahPeserta ? 'required' : 'nullable', Rule::enum(JenisKelamin::class)],
             'nomor_identitas' => [
                 $adalahPeserta ? 'required' : 'nullable',
                 'string',

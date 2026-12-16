@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\JenisPeserta;
+use App\Enums\JenisSection;
 use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSesi;
 use App\Models\BankSoal;
@@ -27,17 +28,30 @@ use App\Models\Ujian;
 use App\Modules\Penilaian\Services\LayananAturanPenilaian;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class UjianSeeder extends Seeder
 {
+    private const FOTO_PESERTA = 'photos/demo-peserta.png';
+
+    private const KTM_PESERTA = 'ktm/demo-peserta.png';
+
     public function run(): void
     {
         $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
-        $bankResmi = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
-        $bankTryout = BankSoal::where('nama', 'Bank Soal Ujian Tryout')->firstOrFail();
-        $sectionMenyimak = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->firstOrFail();
-        $sectionMembaca = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->firstOrFail();
+        $bankResmi = BankSoal::where('program_tes_id', $ept->id)
+            ->where('nama', 'Bank Soal Ujian Resmi')
+            ->firstOrFail();
+        $bankTryout = BankSoal::where('program_tes_id', $ept->id)
+            ->where('nama', 'Bank Soal Ujian Tryout')
+            ->firstOrFail();
+        $sectionMenyimak = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->firstOrFail();
+        $sectionMembaca = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::READING->value)
+            ->firstOrFail();
 
         [$ujianResmi, $partMenyimakResmi] = $this->buatUjian(
             'Ujian Resmi EPT',
@@ -60,8 +74,8 @@ class UjianSeeder extends Seeder
         );
 
         $mahasiswaDemo = $this->buatPesertaDemo();
-        $admin = Pengguna::where('email', 'admin@toefl.test')->first();
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->first();
+        $admin = Pengguna::where('email', 'admin@ept.test')->first();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->first();
 
         if ($peserta !== null) {
             $this->hapusPendaftaranDemoLama($peserta, $ujianResmi);
@@ -261,7 +275,7 @@ class UjianSeeder extends Seeder
     private function buatPesertaDemo(): Pengguna
     {
         $peserta = Pengguna::updateOrCreate(
-            ['email' => 'demo-peserta@toefl.test'],
+            ['email' => 'demo-peserta@ept.test'],
             [
                 'name' => 'Peserta Demo Proktor',
                 'password' => bcrypt('password'),
@@ -275,11 +289,15 @@ class UjianSeeder extends Seeder
         $pbi = ProgramStudi::where('kode', 'PBI')->first();
 
         if ($fkip !== null && $pbi !== null) {
+            $this->simpanDokumenPesertaDemo();
+            $peserta->update(['foto' => self::FOTO_PESERTA]);
+
             ProfilPeserta::updateOrCreate(
                 ['pengguna_id' => $peserta->id],
                 [
                     'jenis_peserta' => JenisPeserta::MAHASISWA->value,
                     'nomor_identitas' => '2200010099',
+                    'lokasi_ktm' => self::KTM_PESERTA,
                     'fakultas_id' => $fkip->id,
                     'program_studi_id' => $pbi->id,
                     'tahun_mulai' => 2022,
@@ -289,6 +307,16 @@ class UjianSeeder extends Seeder
         }
 
         return $peserta->fresh(['profilPeserta.fakultas', 'profilPeserta.programStudi']);
+    }
+
+    private function simpanDokumenPesertaDemo(): void
+    {
+        $gambar = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+        );
+
+        Storage::disk('public')->put(self::FOTO_PESERTA, $gambar);
+        Storage::disk('local')->put(self::KTM_PESERTA, $gambar);
     }
 
     private function hapusPendaftaranDemoLama(Pengguna $peserta, Ujian $ujian): void

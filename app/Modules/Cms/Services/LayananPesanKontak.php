@@ -5,9 +5,9 @@ namespace App\Modules\Cms\Services;
 use App\Enums\TipeNotifikasi;
 use App\Models\PesanKontak;
 use App\Modules\Cms\Repositories\Contracts\PesanKontakRepositoryInterface;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
 use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
-use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -17,13 +17,16 @@ class LayananPesanKontak
 {
     public function __construct(
         private PesanKontakRepositoryInterface $pesanKontakRepo,
-        private PenggunaRepositoryInterface $penggunaRepo,
+        private IdentityContract $identity,
         private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
-    public function dataDaftar(int $perPage = 15): LengthAwarePaginator
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function dataDaftar(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        return $this->pesanKontakRepo->paginate($perPage)
+        return $this->pesanKontakRepo->paginate($filters, $perPage)
             ->through(fn (PesanKontak $pesanKontak): array => [
                 'id' => $pesanKontak->id,
                 'nama' => $pesanKontak->nama,
@@ -68,7 +71,7 @@ class LayananPesanKontak
             'subjek' => $pesanKontak->subjek->value,
         ]);
 
-        $adminIds = $this->penggunaRepo
+        $adminIds = $this->identity
             ->penggunaDenganPermission('admin.cms.pesan-kontak.daftar')
             ->pluck('id')
             ->map(fn (mixed $id): string => (string) $id)
@@ -79,8 +82,9 @@ class LayananPesanKontak
             tipe: TipeNotifikasi::PESAN_KONTAK_BARU,
             judul: 'Pesan kontak baru',
             pesan: Str::limit(strip_tags($pesanKontak->nama), 100)." mengirim pesan: {$pesanKontak->subjek->label()}.",
-            url: route('admin.cms.pesan-kontak.daftar'),
+            url: route('admin.cms.pesan-kontak.daftar', absolute: false),
             data: ['pesan_kontak_id' => $pesanKontak->id],
+            kunci: "pesan-kontak:{$pesanKontak->id}",
         ));
 
         return $pesanKontak;

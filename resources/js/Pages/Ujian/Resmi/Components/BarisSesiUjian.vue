@@ -6,13 +6,14 @@ import { IconCalendarEvent, IconClock, IconUsers } from '@tabler/icons-vue';
 defineProps({
     slotUjian: { type: Object, required: true },
     adaPendaftaranAktifPeriode: { type: Boolean, default: false },
+    offline: { type: Boolean, default: false },
 });
 </script>
 
 <template>
-    <div class="px-4 py-3 transition-colors hover:bg-surface-container-low/40">
+    <div class="px-4 py-4 transition-colors hover:bg-surface-container-low/40 md:py-3">
         <div
-            class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_7.5rem_9rem_auto] md:items-center"
+            class="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.4fr)_8rem_9rem_auto] xl:items-center"
         >
             <div class="min-w-0">
                 <p class="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -44,10 +45,11 @@ defineProps({
                 </p>
             </div>
 
-            <div class="justify-self-end">
+            <div class="w-full md:w-auto md:justify-self-end">
                 <AksiSesiUjian
                     :slot-ujian="slotUjian"
                     :ada-pendaftaran-aktif-periode="adaPendaftaranAktifPeriode"
+                    :offline="offline"
                 />
             </div>
         </div>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\PelaksanaanUjian\Controllers\NilaiOfflineController;
 use App\Modules\PelaksanaanUjian\Controllers\SesiUjianController;
 use Illuminate\Support\Facades\Route;
 
@@ -8,7 +9,6 @@ Route::middleware(['auth', 'verified', 'route.permission'])
     ->name('ujian.')
     ->group(function () {
         Route::get('/tersedia', [SesiUjianController::class, 'tersedia'])->name('tersedia');
-        Route::get('/riwayat', [SesiUjianController::class, 'riwayat'])->name('riwayat');
         Route::get('/jadwal', [SesiUjianController::class, 'jadwal'])->name('jadwal');
         Route::get('/sertifikat', [SesiUjianController::class, 'sertifikat'])->name('sertifikat');
         Route::get('/sertifikat/{sertifikat}', [SesiUjianController::class, 'detailSertifikat'])
@@ -20,8 +20,6 @@ Route::middleware(['auth', 'verified', 'route.permission'])
             ->middleware('throttle:10,1')
             ->name('mulai');
 
-        Route::get('/sesi/{sesiUjian}/hasil', [SesiUjianController::class, 'hasil'])->name('hasil');
-
         Route::middleware(['exam.session.active', 'exam.desktop'])->group(function () {
             Route::get('/sesi/{sesiUjian}/{partUjian?}', [SesiUjianController::class, 'kerjakan'])->name('kerjakan');
             Route::post('/sesi/{sesiUjian}/jawaban', [SesiUjianController::class, 'simpanJawaban'])->name('simpan-jawaban');
@@ -31,4 +29,16 @@ Route::middleware(['auth', 'verified', 'route.permission'])
             Route::post('/sesi/{sesiUjian}/keaktifan', [SesiUjianController::class, 'keaktifan'])->name('keaktifan');
             Route::post('/sesi/{sesiUjian}/catat-pelanggaran', [SesiUjianController::class, 'catatPelanggaran'])->name('catat-pelanggaran');
         });
+    });
+
+Route::middleware(['auth', 'route.permission'])
+    ->prefix('admin/nilai-offline')
+    ->name('admin.nilai-offline.')
+    ->group(function () {
+        Route::get('/', [NilaiOfflineController::class, 'index'])->name('daftar');
+        Route::get('/massal', [NilaiOfflineController::class, 'massal'])->name('massal');
+        Route::post('/massal', [NilaiOfflineController::class, 'simpanMassal'])->name('simpan-massal');
+        Route::post('/{pendaftaranUjian}', [NilaiOfflineController::class, 'simpan'])
+            ->whereUuid('pendaftaranUjian')
+            ->name('simpan');
     });

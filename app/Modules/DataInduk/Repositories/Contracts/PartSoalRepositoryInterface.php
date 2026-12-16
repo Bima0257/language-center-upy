@@ -10,9 +10,10 @@ interface PartSoalRepositoryInterface
     public function find(string $id): ?PartSoal;
 
     /**
+     * @param  array<string>|null  $bankIds
      * @return Collection<int, PartSoal>
      */
-    public function semuaDenganJumlahSoal(): Collection;
+    public function semuaDenganJumlahSoal(?array $bankIds = null): Collection;
 
     /**
      * @return Collection<int, PartSoal>

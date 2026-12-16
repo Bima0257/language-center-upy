@@ -14,6 +14,7 @@ use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\FakultasRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
 use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
@@ -29,7 +30,6 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Mews\Purifier\Facades\Purifier;
 
@@ -47,6 +47,7 @@ class LayananPendaftaranUjian
         private SesiUjianRepositoryInterface $sesiRepo,
         private ImageCompressionService $imageCompression,
         private KirimNotifikasi $kirimNotifikasi,
+        private IdentityContract $identity,
     ) {}
 
     /**
@@ -90,7 +91,7 @@ class LayananPendaftaranUjian
         $filters['search'] = $filters['q'] ?? $filters['search'] ?? null;
         $filters['status'] = $filters['f_status'] ?? $filters['status'] ?? null;
         $filters['program_tes_id'] = $filters['f_program_tes_id'] ?? $filters['program_tes_id'] ?? null;
-        $filters['ujian_id'] = $filters['ujian_id'] ?? null;
+        $filters['ujian_id'] = $filters['f_ujian_id'] ?? $filters['ujian_id'] ?? null;
         $perPage = (int) ($filters['per_page'] ?? 15);
 
         if (filled($filters['ujian_id'])) {
@@ -188,6 +189,8 @@ class LayananPendaftaranUjian
         $periodeUjian = $this->periodePendaftaranPeserta($programStudiId);
         $this->tambahkanRingkasanPendaftaran($periodeUjian);
         $this->tambahkanStatusPeriodePendaftaran($periodeUjian);
+        $this->tambahkanStatusUntukJadwal($periodeUjian, $pengguna->id);
+        $ujianDenganPendaftaranAktif = $this->ujianDenganPendaftaranAktif($periodeUjian);
 
         $periodeUntukProgramTes = $this->filterPeriode($periodeUjian, [
             'program_tes_id' => $filters['program_tes_id'] ?? null,
@@ -203,10 +206,8 @@ class LayananPendaftaranUjian
         );
 
         return [
-            'periodeUjian' => $this->tambahkanStatusUntukJadwal(
-                $periodeUntukJadwal,
-                $pengguna->id,
-            )->values(),
+            'periodeUjian' => $periodeUntukJadwal->values(),
+            'ujianDenganPendaftaranAktif' => $ujianDenganPendaftaranAktif,
             'ringkasanProgramTes' => $this->buatRingkasanProgramTes($periodeUjian),
             'ringkasanUjian' => $this->buatRingkasanUjian($periodeUntukProgramTes),
             'ringkasanPeriode' => $this->buatRingkasanPeriode($periodeUntukUjian),
@@ -263,6 +264,7 @@ class LayananPendaftaranUjian
             'periodeUjian' => $periodeUjian
                 ->filter(fn (PeriodeUjian $periode): bool => $this->periodeTampilDiUjianResmi($periode))
                 ->values(),
+            'ujianDenganPendaftaranAktif' => $this->ujianDenganPendaftaranAktif($periodeUjian),
         ];
     }
 
@@ -279,6 +281,26 @@ class LayananPendaftaranUjian
                 true,
             ),
         );
+    }
+
+    /**
+     * @param  Collection<int, PeriodeUjian>  $periodeUjian
+     * @return array<int, string>
+     */
+    private function ujianDenganPendaftaranAktif(Collection $periodeUjian): array
+    {
+        return $periodeUjian
+            ->filter(fn (PeriodeUjian $periode): bool => $periode->slotUjian->contains(
+                fn (SlotUjian $slot): bool => in_array(
+                    $slot->getAttribute('pendaftaran_status'),
+                    [StatusPendaftaranUjian::PENDING->value, StatusPendaftaranUjian::APPROVED->value],
+                    true,
+                ),
+            ))
+            ->pluck('ujian_id')
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**
@@ -554,10 +576,18 @@ class LayananPendaftaranUjian
             ->all();
         $statusBySlot = $this->pendaftaranRepo->statusUntukSlot($penggunaId, $slotUjianIds);
         $sesiAktif = $this->sesiRepo->temukanSesiAktif($penggunaId);
+        $sesiPerSlot = $this->sesiRepo->sesiTerakhirPerSlot($penggunaId, $slotUjianIds);
+        $sesiPerPeriode = $this->sesiRepo->sesiTerakhirPerPeriode(
+            $penggunaId,
+            $periodeUjian->pluck('id')->all(),
+        );
 
-        $periodeUjian->each(function ($periode) use ($statusBySlot, $sesiAktif): void {
-            $periode->slotUjian->each(function (SlotUjian $slot) use ($statusBySlot, $sesiAktif): void {
+        $periodeUjian->each(function ($periode) use ($statusBySlot, $sesiAktif, $sesiPerSlot, $sesiPerPeriode): void {
+            $periode->slotUjian->each(function (SlotUjian $slot) use ($statusBySlot, $sesiAktif, $sesiPerSlot, $sesiPerPeriode, $periode): void {
                 $registration = $statusBySlot[$slot->id] ?? null;
+                $sesiSlot = $sesiPerSlot[$slot->id] ?? null;
+                $sesiPeriode = $sesiPerPeriode[$periode->id] ?? null;
+
                 $slot->setAttribute('pendaftaran_id', $registration['id'] ?? null);
                 $slot->setAttribute('pendaftaran_status', $registration['status'] ?? null);
                 $slot->setAttribute(
@@ -566,6 +596,10 @@ class LayananPendaftaranUjian
                         ? $sesiAktif->id
                         : null,
                 );
+                $slot->setAttribute('sesi_terakhir_id', $sesiSlot['id'] ?? null);
+                $slot->setAttribute('sesi_terakhir_status', $sesiSlot['status'] ?? null);
+                $slot->setAttribute('sesi_periode_id', $sesiPeriode['id'] ?? null);
+                $slot->setAttribute('sesi_periode_status', $sesiPeriode['status'] ?? null);
             });
         });
 
@@ -678,7 +712,7 @@ class LayananPendaftaranUjian
                 ? 'Pendaftaran ujian diajukan'
                 : 'Pendaftaran ujian diajukan ulang');
 
-        $adminIds = $this->penggunaRepo
+        $adminIds = $this->identity
             ->penggunaDenganPermission('admin.pendaftaran-ujian.approval')
             ->pluck('id')
             ->map(fn (mixed $id): string => (string) $id)
@@ -690,7 +724,7 @@ class LayananPendaftaranUjian
             judul: 'Pendaftaran ujian baru',
             pesan: "{$pengguna->name} mengajukan pendaftaran untuk ujian "
                 .$slotUjian->periodeUjian->ujian->judul.'.',
-            url: route('admin.pendaftaran-ujian.approval'),
+            url: route('admin.pendaftaran-ujian.approval', absolute: false),
             data: ['pendaftaran_id' => $pendaftaran->id],
         ));
 
@@ -753,6 +787,9 @@ class LayananPendaftaranUjian
 
             $ujian = $slotUjian->periodeUjian->ujian;
 
+            $this->pastikanPesertaUjian($pengguna);
+            $this->pastikanLingkupUjian($pengguna, $ujian);
+
             if ($this->pendaftaranRepo->memilikiNoShowUntukUjian($pengguna->id, $ujian->id)) {
                 throw new PesanPenggunaException('Peserta memiliki riwayat tidak hadir pada ujian ini.');
             }
@@ -763,6 +800,14 @@ class LayananPendaftaranUjian
                 $pendaftaran->id,
             )) {
                 throw new PesanPenggunaException('Peserta masih memiliki pendaftaran aktif lain pada ujian ini.');
+            }
+
+            if ($this->pendaftaranRepo->memilikiAktifDalamPeriode(
+                $pengguna->id,
+                $slotUjian->periodeUjian->id,
+                $pendaftaran->id,
+            )) {
+                throw new PesanPenggunaException('Peserta sudah memiliki pendaftaran pada periode ujian yang sama.');
             }
 
             if ($this->pendaftaranRepo->hitungPendaftaranAktif(
@@ -805,7 +850,7 @@ class LayananPendaftaranUjian
                 tipe: TipeNotifikasi::PENDAFTARAN_DISETUJUI,
                 judul: 'Pendaftaran ujian disetujui',
                 pesan: "Pendaftaran Anda untuk ujian {$ujian->judul} telah disetujui.",
-                url: route('ujian.resmi'),
+                url: route('ujian.resmi', absolute: false),
                 data: ['pendaftaran_id' => $pendaftaran->id],
             ));
         });
@@ -849,7 +894,7 @@ class LayananPendaftaranUjian
                 tipe: TipeNotifikasi::PENDAFTARAN_DITOLAK,
                 judul: 'Pendaftaran ujian ditolak',
                 pesan: $pesan,
-                url: route('ujian.pendaftaran.daftar'),
+                url: route('ujian.pendaftaran.daftar', absolute: false),
                 data: ['pendaftaran_id' => $pendaftaran->id],
             ));
         });
@@ -948,7 +993,7 @@ class LayananPendaftaranUjian
                 tipe: TipeNotifikasi::PENDAFTARAN_DIBATALKAN,
                 judul: 'Pendaftaran ujian dibatalkan',
                 pesan: $pesan,
-                url: route('ujian.pendaftaran.daftar'),
+                url: route('ujian.pendaftaran.daftar', absolute: false),
                 data: ['pendaftaran_id' => $pendaftaran->id],
             ));
         });
@@ -987,7 +1032,7 @@ class LayananPendaftaranUjian
                 judul: 'Status pendaftaran dibuka',
                 pesan: 'Status hangus pendaftaran ujian Anda telah dibuka oleh admin. '
                     .'Silakan periksa kembali status pendaftaran Anda.',
-                url: route('ujian.pendaftaran.daftar'),
+                url: route('ujian.pendaftaran.daftar', absolute: false),
                 data: ['pendaftaran_id' => $pendaftaran->id],
             ));
         });
@@ -996,6 +1041,10 @@ class LayananPendaftaranUjian
     public function pastikanBolehMulai(Pengguna $pengguna, SlotUjian $slotUjian): void
     {
         $ujian = $slotUjian->periodeUjian->ujian;
+
+        if ($ujian->adalahOffline()) {
+            throw new PesanPenggunaException('Ujian ini dilaksanakan secara offline. Hadir sesuai jadwal ujian.');
+        }
 
         if ($ujian->mode !== ModeUjian::OFFICIAL) {
             throw new PesanPenggunaException('Pemeriksaan awal hanya tersedia untuk ujian resmi.');
@@ -1057,6 +1106,14 @@ class LayananPendaftaranUjian
             $pendaftaranSaatIni?->id,
         )) {
             throw new PesanPenggunaException('Anda masih memiliki pendaftaran aktif pada ujian ini.');
+        }
+
+        if ($this->pendaftaranRepo->memilikiAktifDalamPeriode(
+            $pengguna->id,
+            $slotUjian->periodeUjian->id,
+            $pendaftaranSaatIni?->id,
+        )) {
+            throw new PesanPenggunaException('Pendaftaran ulang hanya dapat dilakukan pada periode ujian yang berbeda.');
         }
 
         if ($this->pendaftaranRepo->hitungPendaftaranAktif(
@@ -1142,7 +1199,12 @@ class LayananPendaftaranUjian
     private function bersihkanCatatan(?string $catatan): ?string
     {
         $bersih = trim((string) Purifier::clean((string) $catatan));
+        $teks = (string) preg_replace(
+            '/[\s\x{00A0}]+/u',
+            '',
+            html_entity_decode(strip_tags($bersih), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+        );
 
-        return $bersih === '' ? null : Str::limit($bersih, 500);
+        return $teks === '' ? null : $bersih;
     }
 }

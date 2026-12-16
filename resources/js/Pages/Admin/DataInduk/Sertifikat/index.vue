@@ -1,12 +1,13 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { computed, h, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
-import { IconBan, IconPlus, IconPrinter } from '@tabler/icons-vue';
+import { IconBan, IconEye, IconPlus, IconPrinter } from '@tabler/icons-vue';
 import CabutSertifikatModal from './Components/CabutSertifikatModal.vue';
+import PratinjauLayoutSertifikatModal from './Components/PratinjauLayoutSertifikatModal.vue';
 import TerbitkanSertifikatModal from './Components/TerbitkanSertifikatModal.vue';
 
 const props = defineProps({
@@ -16,15 +17,20 @@ const props = defineProps({
     ujian: { type: Array, default: () => [] },
     statuses: { type: Array, default: () => [] },
     sesiLulus: { type: Array, default: () => [] },
+    today: { type: String, default: '' },
 });
 
-const showTerbitkanModal = ref(false);
-const showCabutModal = ref(false);
-const sertifikatDicabut = ref(null);
+const page = usePage();
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const canIssue = computed(() => userPermissions.value.includes('admin.sertifikat.simpan'));
+const canPrint = computed(() => userPermissions.value.includes('admin.sertifikat.cetak'));
+const canRevoke = computed(() => userPermissions.value.includes('admin.sertifikat.cabut'));
+const today = computed(() => props.today || todayDateOnly());
 
-const jumlahGagalSertifikat = computed(
-    () => props.sesiLulus.filter((sesi) => Boolean(sesi.sertifikat_error)).length,
-);
+const showCabutModal = ref(false);
+const showPratinjauLayout = ref(false);
+const showTerbitkanModal = ref(false);
+const sertifikatDicabut = ref(null);
 
 const tableFilters = [
     {
@@ -75,17 +81,19 @@ function statusSertifikat(cert) {
         return { label: 'Dicabut', variant: 'danger' };
     }
 
-    const aktif = String(cert.berlaku_hingga || '').slice(0, 10) >= todayDateOnly();
+    const aktif = String(cert.berlaku_hingga || '').slice(0, 10) >= today.value;
 
     return { label: aktif ? 'Aktif' : 'Kadaluarsa', variant: aktif ? 'success' : 'danger' };
 }
 
 function bukaCabut(cert) {
+    if (!canRevoke.value) return;
+
     sertifikatDicabut.value = cert;
     showCabutModal.value = true;
 }
 
-const columns = [
+const columns = computed(() => [
     {
         accessorKey: 'nomor_sertifikat',
         header: 'No. Sertifikat',
@@ -151,55 +159,47 @@ const columns = [
         header: 'Aksi',
         enableSorting: false,
         meta: { align: 'center' },
-        cell: info => h('div', { class: 'flex items-center justify-center gap-1' }, [
-            h(
-                BaseButton,
-                {
-                    variant: 'secondary',
-                    iconOnly: true,
-                    href: route('admin.sertifikat.cetak', info.row.original.id),
-                    title: 'Cetak sertifikat',
-                    'aria-label': 'Cetak sertifikat',
-                },
-                () => h(IconPrinter, { size: 16 }),
-            ),
-            h(
-                BaseButton,
-                {
-                    variant: 'danger',
-                    iconOnly: true,
-                    title: info.row.original.status === 'dicabut' ? 'Sertifikat sudah dicabut' : 'Cabut sertifikat',
-                    'aria-label': 'Cabut sertifikat',
-                    disabled: info.row.original.status === 'dicabut',
-                    onClick: () => info.row.original.status !== 'dicabut' && bukaCabut(info.row.original),
-                },
-                () => h(IconBan, { size: 16 }),
-            ),
-        ]),
+        cell: info => {
+            const actions = [];
+
+            if (canPrint.value) {
+                actions.push(h(
+                    BaseButton,
+                    {
+                        variant: 'secondary',
+                        iconOnly: true,
+                        href: route('admin.sertifikat.cetak', info.row.original.id),
+                        title: 'Cetak sertifikat',
+                        'aria-label': 'Cetak sertifikat',
+                    },
+                    () => h(IconPrinter, { size: 16 }),
+                ));
+            }
+
+            if (canRevoke.value) {
+                actions.push(h(
+                    BaseButton,
+                    {
+                        variant: 'danger',
+                        iconOnly: true,
+                        title: info.row.original.status === 'dicabut' ? 'Sertifikat sudah dicabut' : 'Cabut sertifikat',
+                        'aria-label': 'Cabut sertifikat',
+                        disabled: info.row.original.status === 'dicabut',
+                        onClick: () => info.row.original.status !== 'dicabut' && bukaCabut(info.row.original),
+                    },
+                    () => h(IconBan, { size: 16 }),
+                ));
+            }
+
+            return h('div', { class: 'flex items-center justify-center gap-1' }, actions);
+        },
     },
-];
+]);
 </script>
 
 <template>
     <Head title="Sertifikat" />
     <TataLetakDasbor title="Daftar Sertifikat" subtitle="Kelola sertifikat yang telah diterbitkan">
-        <template #header-actions>
-            <BaseButton size="sm" @click="showTerbitkanModal = true">
-                <IconPlus :size="16" /> Terbitkan Sertifikat
-            </BaseButton>
-        </template>
-
-        <div
-            v-if="jumlahGagalSertifikat > 0"
-            class="mb-4 rounded-xl border border-error-red/30 bg-error-container/30 px-4 py-3 text-label-md text-on-error-container"
-        >
-            {{ jumlahGagalSertifikat }} sesi lulus gagal menerbitkan sertifikat. Buka
-            <button type="button" class="font-semibold underline" @click="showTerbitkanModal = true">
-                Terbitkan Sertifikat
-            </button>
-            untuk mencoba lagi.
-        </div>
-
         <AppDataTable
             table-key="admin-sertifikat"
             :data="sertifikat.data"
@@ -215,6 +215,33 @@ const columns = [
             :page-size="Number(sertifikat.per_page) || 10"
             :page-size-options="[10, 25, 50, 100]"
             empty-message="Belum ada sertifikat yang diterbitkan."
+        >
+            <template #actions>
+                <BaseButton
+                    v-if="canIssue"
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    @click="showTerbitkanModal = true"
+                >
+                    <IconPlus :size="16" />
+                    Terbitkan Sertifikat
+                </BaseButton>
+                <BaseButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    @click="showPratinjauLayout = true"
+                >
+                    <IconEye :size="16" />
+                    Pratinjau Layout
+                </BaseButton>
+            </template>
+        </AppDataTable>
+
+        <PratinjauLayoutSertifikatModal
+            :show="showPratinjauLayout"
+            @close="showPratinjauLayout = false"
         />
 
         <TerbitkanSertifikatModal
@@ -226,6 +253,7 @@ const columns = [
         <CabutSertifikatModal
             :show="showCabutModal"
             :sertifikat="sertifikatDicabut"
+            :can-revoke="canRevoke"
             @close="showCabutModal = false"
         />
     </TataLetakDasbor>

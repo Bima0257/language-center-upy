@@ -5,9 +5,9 @@ namespace Tests\Feature\Pengawasan;
 use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSertifikat;
 use App\Enums\StatusSesi;
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Jawaban;
 use App\Models\PendaftaranUjian;
-use App\Models\Pengaturan;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramTes;
@@ -17,8 +17,10 @@ use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Soal;
 use App\Models\Ujian;
+use App\Modules\DataInduk\Services\LayananNomorSertifikat;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PengawasanTest extends TestCase
@@ -36,7 +38,7 @@ class PengawasanTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -123,7 +125,7 @@ class PengawasanTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesiResmi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'status' => StatusSesi::IN_PROGRESS,
@@ -163,6 +165,38 @@ class PengawasanTest extends TestCase
         $this->assertCount(0, $page['props']['sesiAktif']);
     }
 
+    public function test_dashboard_mendukung_pencarian_dan_paginasi_server_side(): void
+    {
+        $this->masukSebagai('admin');
+
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $pengguna = Pengguna::factory()->count(11)->create();
+
+        foreach ($pengguna as $item) {
+            $this->buatSesi($ujianResmi, $slotResmi, $item, [
+                'status' => StatusSesi::IN_PROGRESS,
+                'diserahkan_pada' => null,
+            ]);
+        }
+
+        $halamanKedua = $this->get(route('pengawas.dasbor', [
+            'q' => $ujianResmi->judul,
+            'per_page' => 10,
+            'page' => 2,
+        ]))->assertOk()->inertiaPage();
+
+        $this->assertSame(11, $halamanKedua['props']['totalSesiAktif']);
+        $this->assertCount(1, $halamanKedua['props']['sesiAktif']);
+
+        $namaDicari = (string) $pengguna->first()->name;
+        $hasilCari = $this->get(route('pengawas.dasbor', [
+            'q' => $namaDicari,
+        ]))->assertOk()->inertiaPage();
+
+        $this->assertSame(1, $hasilCari['props']['totalSesiAktif']);
+        $this->assertSame($namaDicari, $hasilCari['props']['sesiAktif'][0]['pengguna']['name']);
+    }
+
     public function test_dashboard_tidak_mengirim_data_tinjauan_tanpa_permission(): void
     {
         $pengguna = Pengguna::factory()->create();
@@ -183,7 +217,7 @@ class PengawasanTest extends TestCase
     public function test_batas_pelanggaran_sesi_memakai_snapshot(): void
     {
         $this->masukSebagai('admin');
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi(3);
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'batas_pelanggaran' => 3,
@@ -198,7 +232,7 @@ class PengawasanTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta);
 
@@ -213,13 +247,16 @@ class PengawasanTest extends TestCase
 
         $this->assertArrayNotHasKey('jawaban', $page['props']['sesiUjian']);
         $this->assertArrayNotHasKey('kunci_jawaban', $page['props']['sesiUjian']);
+        $this->assertArrayNotHasKey('snapshot_penilaian', $page['props']['sesiUjian']);
+        $this->assertArrayNotHasKey('snapshot_identitas', $page['props']['sesiUjian']);
+        $this->assertArrayNotHasKey('google_id', $page['props']['sesiUjian']['pengguna']);
     }
 
     public function test_hentikan_sesi_hanya_untuk_sesi_berjalan(): void
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesiBerjalan = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'status' => StatusSesi::IN_PROGRESS,
@@ -248,7 +285,7 @@ class PengawasanTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesiBerjalan = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'status' => StatusSesi::IN_PROGRESS,
@@ -270,7 +307,7 @@ class PengawasanTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'ditandai' => true,
@@ -292,7 +329,7 @@ class PengawasanTest extends TestCase
         ]);
 
         $this->post(route('pengawas.sesi.tinjauan', $sesi->id), [
-            'status_tinjauan' => 'dibatalkan',
+            'status_tinjauan' => 'tidak_sah',
             'catatan_tinjauan' => 'Coba ubah.',
         ])->assertSessionHasErrors('status_tinjauan');
 
@@ -302,9 +339,13 @@ class PengawasanTest extends TestCase
     public function test_review_sah_tetap_tersimpan_jika_penerbitan_sertifikat_gagal(): void
     {
         $this->masukSebagai('admin');
-        Pengaturan::atur('certificate_number_format', '{nomor}');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $this->mock(LayananNomorSertifikat::class)
+            ->shouldReceive('buat')
+            ->once()
+            ->andThrow(new PesanPenggunaException('Gagal membuat nomor sertifikat.'));
+
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'ditandai' => true,
@@ -323,11 +364,11 @@ class PengawasanTest extends TestCase
         $this->assertDatabaseMissing('sertifikat', ['sesi_ujian_id' => $sesi->id]);
     }
 
-    public function test_review_ujian_ulang_mencabut_sertifikat(): void
+    public function test_review_tidak_sah_mencabut_sertifikat(): void
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'ditandai' => true,
@@ -342,21 +383,21 @@ class PengawasanTest extends TestCase
         ]);
 
         $this->post(route('pengawas.sesi.tinjauan', $sesi->id), [
-            'status_tinjauan' => 'ujian_ulang',
+            'status_tinjauan' => 'tidak_sah',
             'catatan_tinjauan' => 'Peserta harus mengulang.',
         ])->assertRedirect();
 
         $sertifikat->refresh();
         $this->assertSame(StatusSertifikat::DICABUT, $sertifikat->status);
         $this->assertNotNull($sertifikat->alasan_pencabutan);
-        $this->assertSame('ujian_ulang', $sesi->fresh()->status_tinjauan);
+        $this->assertSame('tidak_sah', $sesi->fresh()->status_tinjauan);
     }
 
     public function test_review_menolak_sesi_tanpa_tanda_tinjauan(): void
     {
         $this->masukSebagai('admin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta);
 
@@ -367,19 +408,39 @@ class PengawasanTest extends TestCase
         $this->assertNull($sesi->fresh()->status_tinjauan);
     }
 
+    public function test_review_menolak_status_tinjauan_lama(): void
+    {
+        $this->masukSebagai('admin');
+
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
+            'ditandai' => true,
+            'jumlah_pelanggaran' => 3,
+        ]);
+
+        foreach (['ujian_ulang', 'dibatalkan'] as $statusLama) {
+            $this->post(route('pengawas.sesi.tinjauan', $sesi->id), [
+                'status_tinjauan' => $statusLama,
+            ])->assertSessionHasErrors('status_tinjauan');
+        }
+
+        $this->assertNull($sesi->fresh()->status_tinjauan);
+    }
+
     public function test_superadmin_dapat_mengoreksi_dan_membatalkan_pendaftaran_ujian_ulang(): void
     {
         $this->masukSebagai('superadmin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         ['ujian' => $ujianUlang, 'slot' => $slotUlang] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'ditandai' => true,
             'jumlah_pelanggaran' => 3,
-            'status_tinjauan' => 'ujian_ulang',
+            'status_tinjauan' => 'tidak_sah',
             'ditinjau_pada' => now(),
-            'peninjau_id' => Pengguna::where('email', 'admin@toefl.test')->value('id'),
+            'peninjau_id' => Pengguna::where('email', 'admin@ept.test')->value('id'),
         ]);
 
         $pendaftaran = PendaftaranUjian::create([
@@ -402,16 +463,16 @@ class PengawasanTest extends TestCase
     {
         $this->masukSebagai('superadmin');
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         ['ujian' => $ujianUlang, 'slot' => $slotUlang] = $this->buatUjianResmi();
 
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'ditandai' => true,
             'jumlah_pelanggaran' => 3,
-            'status_tinjauan' => 'ujian_ulang',
+            'status_tinjauan' => 'tidak_sah',
             'ditinjau_pada' => now(),
-            'peninjau_id' => Pengguna::where('email', 'admin@toefl.test')->value('id'),
+            'peninjau_id' => Pengguna::where('email', 'admin@ept.test')->value('id'),
         ]);
 
         PendaftaranUjian::create([
@@ -432,17 +493,17 @@ class PengawasanTest extends TestCase
             'catatan_koreksi' => 'Coba koreksi.',
         ])->assertSessionHasErrors('status_tinjauan');
 
-        $this->assertSame('ujian_ulang', $sesi->fresh()->status_tinjauan);
+        $this->assertSame('tidak_sah', $sesi->fresh()->status_tinjauan);
     }
 
     public function test_sesi_ujian_ulang_dikenali_untuk_pendaftaran_retake(): void
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
 
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
             'ditandai' => true,
-            'status_tinjauan' => 'ujian_ulang',
+            'status_tinjauan' => 'tidak_sah',
             'ditinjau_pada' => now(),
         ]);
 
@@ -469,19 +530,156 @@ class PengawasanTest extends TestCase
         ));
     }
 
-    public function test_hasil_yang_dibatalkan_tidak_dapat_dibuka_peserta(): void
+    public function test_tinjauan_tidak_sah_mewajibkan_catatan_dan_catatan_disaring(): void
     {
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $this->masukSebagai('admin');
 
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
         $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
-            'status_tinjauan' => 'dibatalkan',
+            'ditandai' => true,
+            'jumlah_pelanggaran' => 3,
+        ]);
+
+        $this->post(route('pengawas.sesi.tinjauan', $sesi->id), [
+            'status_tinjauan' => 'tidak_sah',
+            'catatan_tinjauan' => '<p><br></p>',
+        ])->assertSessionHasErrors('catatan_tinjauan');
+
+        $this->assertSame(StatusSesi::SUBMITTED, $sesi->fresh()->status);
+        $this->assertNull($sesi->fresh()->status_tinjauan);
+
+        $this->post(route('pengawas.sesi.tinjauan', $sesi->id), [
+            'status_tinjauan' => 'sah',
+            'catatan_tinjauan' => '<strong>Catatan</strong> <script>alert(1)</script>',
+        ])->assertRedirect();
+
+        $catatan = (string) $sesi->fresh()->catatan_tinjauan;
+
+        $this->assertStringNotContainsString('<strong>', $catatan);
+        $this->assertStringNotContainsString('<script', $catatan);
+        $this->assertStringContainsString('Catatan', $catatan);
+    }
+
+    public function test_koreksi_dengan_catatan_kosong_ditolak(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
+            'ditandai' => true,
+            'jumlah_pelanggaran' => 3,
+            'status_tinjauan' => 'tidak_sah',
+            'ditinjau_pada' => now(),
+            'peninjau_id' => Pengguna::where('email', 'admin@ept.test')->value('id'),
+        ]);
+
+        $this->post(route('admin.pengawasan.sesi.koreksi', $sesi->id), [
+            'status_tinjauan' => 'sah',
+            'catatan_koreksi' => '<p><br></p>',
+        ])->assertSessionHasErrors('catatan_koreksi');
+
+        $this->assertSame('tidak_sah', $sesi->fresh()->status_tinjauan);
+    }
+
+    public function test_admin_default_tidak_dapat_mengkoreksi_keputusan_tinjauan(): void
+    {
+        $this->masukSebagai('admin');
+
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
+            'ditandai' => true,
+            'jumlah_pelanggaran' => 3,
+            'status_tinjauan' => 'tidak_sah',
             'ditinjau_pada' => now(),
         ]);
 
-        $this->actingAs($peserta)
-            ->get(route('ujian.hasil', $sesi->id))
-            ->assertRedirect(route('ujian.riwayat'))
+        $this->post(route('admin.pengawasan.sesi.koreksi', $sesi->id), [
+            'status_tinjauan' => 'sah',
+            'catatan_koreksi' => 'Coba koreksi.',
+        ])->assertForbidden();
+    }
+
+    public function test_monitoring_menolak_sesi_tryout_pada_detail_dan_aksi(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $tryout = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
+        $sesi = SesiUjian::create([
+            'ujian_id' => $tryout->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::SUBMITTED,
+            'dimulai_pada' => now()->subHour(),
+            'diserahkan_pada' => now(),
+            'jumlah_pelanggaran' => 0,
+            'ditandai' => true,
+            'alasan_penandaan' => 'Uji sesi tryout.',
+            'status_tinjauan' => 'tidak_sah',
+            'ditinjau_pada' => now(),
+            'peninjau_id' => Pengguna::where('email', 'admin@ept.test')->value('id'),
+        ]);
+
+        $this->get(route('pengawas.sesi.detail', $sesi->id))->assertNotFound();
+        $this->post(route('pengawas.sesi.hentikan', $sesi->id), [
+            'alasan' => 'Tidak boleh.',
+        ])->assertNotFound();
+        $this->post(route('pengawas.sesi.tinjauan', $sesi->id), [
+            'status_tinjauan' => 'sah',
+        ])->assertNotFound();
+        $this->post(route('admin.pengawasan.sesi.koreksi', $sesi->id), [
+            'status_tinjauan' => 'sah',
+            'catatan_koreksi' => 'Coba koreksi.',
+        ])->assertNotFound();
+    }
+
+    public function test_selfie_hanya_dapat_diakses_pemilik_dan_role_dengan_permission_detail_sesi(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('selfies/uji-pengawasan.webp', 'x');
+
+        $pemilik = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $sesi = $this->buatSesi($ujianResmi, $slotResmi, $pemilik, [
+            'lokasi_swafoto' => 'selfies/uji-pengawasan.webp',
+        ]);
+        $url = route('media.privat', ['path' => $sesi->lokasi_swafoto]);
+
+        $this->actingAs($pemilik)->get($url)->assertOk();
+
+        $roleDetail = Role::create(['name' => 'pengawas-detail', 'guard_name' => 'web']);
+        $roleDetail->syncPermissions(['pengawas.sesi.detail']);
+        $pengawasDetail = Pengguna::factory()->create();
+        $pengawasDetail->assignRole($roleDetail);
+
+        $this->flushSession();
+        $this->actingAs($pengawasDetail)->get($url)->assertOk();
+
+        $roleTanpaDetail = Role::create(['name' => 'pengawas-dasbor', 'guard_name' => 'web']);
+        $roleTanpaDetail->syncPermissions(['pengawas.dasbor']);
+        $penggunaTanpaDetail = Pengguna::factory()->create();
+        $penggunaTanpaDetail->assignRole($roleTanpaDetail);
+
+        $this->flushSession();
+        $this->actingAs($penggunaTanpaDetail)->get($url)->assertForbidden();
+    }
+
+    public function test_hasil_yang_tidak_sah_tidak_dapat_dipratinjau_admin(): void
+    {
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+
+        ['ujian' => $ujianResmi, 'slot' => $slotResmi] = $this->buatUjianResmi();
+        $sesi = $this->buatSesi($ujianResmi, $slotResmi, $peserta, [
+            'status_tinjauan' => 'tidak_sah',
+            'ditinjau_pada' => now(),
+        ]);
+
+        $this->masukSebagai('admin');
+
+        $this->get(route('admin.laporan.hasil.preview', $sesi->id))
+            ->assertRedirect(route('admin.laporan.hasil'))
             ->assertSessionHas('error');
     }
 }

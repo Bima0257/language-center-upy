@@ -35,6 +35,11 @@ class PasswordController extends Controller
             $pengguna->rotasiVersiSesi(),
         );
 
+        activity()
+            ->performedOn($pengguna)
+            ->event('password_updated')
+            ->log('Kata sandi diperbarui');
+
         return back();
     }
 }

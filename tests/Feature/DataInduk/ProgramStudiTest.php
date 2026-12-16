@@ -23,7 +23,7 @@ class ProgramStudiTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->first();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->first();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -106,6 +106,60 @@ class ProgramStudiTest extends TestCase
 
         $this->get("/admin/data-induk/program-studi/fakultas/{$fakultas->id}")->assertOk();
         $this->get("/admin/data-induk/program-studi/fakultas/{$fakultas->id}/tambah-massal")->assertOk();
+    }
+
+    public function test_halaman_tambah_massal_ditolak_untuk_fakultas_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $fakultas = Fakultas::create([
+            'nama' => 'Fakultas Nonaktif Bulk',
+            'kode' => 'FNB',
+            'aktif' => false,
+        ]);
+
+        $this->get("/admin/data-induk/program-studi/fakultas/{$fakultas->id}/tambah-massal")
+            ->assertRedirect(route('admin.data-induk.program-studi.fakultas.daftar', $fakultas))
+            ->assertSessionHas('error');
+    }
+
+    public function test_kode_program_studi_dinormalisasi_ke_huruf_besar(): void
+    {
+        $this->masukSebagai('admin');
+
+        $fakultas = Fakultas::firstOrFail();
+
+        $this->post('/admin/data-induk/program-studi', [
+            'fakultas_id' => $fakultas->id,
+            'nama' => 'Prodi Normalisasi',
+            'kode' => 'pno',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('program_studi', [
+            'nama' => 'Prodi Normalisasi',
+            'kode' => 'PNO',
+        ]);
+    }
+
+    public function test_kode_bulk_program_studi_dinormalisasi_ke_huruf_besar(): void
+    {
+        $this->masukSebagai('admin');
+
+        $fakultas = Fakultas::firstOrFail();
+
+        $this->post("/admin/data-induk/program-studi/fakultas/{$fakultas->id}/tambah-massal", [
+            'program_studi' => [[
+                'nama' => 'Program Bulk Normalisasi',
+                'kode' => 'pbn',
+                'aktif' => true,
+            ]],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('program_studi', [
+            'nama' => 'Program Bulk Normalisasi',
+            'kode' => 'PBN',
+        ]);
     }
 
     public function test_admin_dapat_menyimpan_program_studi_secara_bulk_dengan_fakultas_dari_route(): void

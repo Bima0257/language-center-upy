@@ -4,6 +4,7 @@ namespace App\Modules\Ujian\Repositories;
 
 use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
+use App\Enums\PelaksanaanUjian;
 use App\Enums\StatusSesi;
 use App\Models\Ujian;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
@@ -12,13 +13,19 @@ use Illuminate\Database\Eloquent\Collection;
 
 class UjianRepository implements UjianRepositoryInterface
 {
-    public function semuaUntukDaftar(?string $programTesId = null): Collection
-    {
+    /**
+     * @return Collection<int, Ujian>
+     */
+    public function semuaUntukDaftar(
+        ?string $programTesId = null,
+        ?PelaksanaanUjian $pelaksanaan = null,
+    ): Collection {
         return Ujian::withCount('partUjian')
             ->withExists('periodeUjian')
             ->withExists('sesiUjian')
-            ->with('programStudi:id,nama')
+            ->with(['programStudi:id,nama', 'partUjian.section:id,nama,durasi_menit'])
             ->when($programTesId !== null, fn ($query) => $query->where('program_tes_id', $programTesId))
+            ->when($pelaksanaan !== null, fn ($query) => $query->where('pelaksanaan', $pelaksanaan->value))
             ->orderBy('judul')
             ->get();
     }
@@ -141,6 +148,17 @@ class UjianRepository implements UjianRepositoryInterface
             ->get();
     }
 
+    public function semuaOfflineOfficialUntukProgramTes(string $programTesId): Collection
+    {
+        return Ujian::query()
+            ->select(['id', 'judul'])
+            ->where('program_tes_id', $programTesId)
+            ->where('mode', ModeUjian::OFFICIAL)
+            ->where('pelaksanaan', PelaksanaanUjian::OFFLINE)
+            ->orderBy('judul')
+            ->get();
+    }
+
     public function semuaTryoutTersedia(?string $programStudiId = null): Collection
     {
         return $this->queryTryoutTersedia($programStudiId)
@@ -150,11 +168,9 @@ class UjianRepository implements UjianRepositoryInterface
             ->get();
     }
 
-    public function adalahTryoutTersediaUntuk(Ujian $ujian, ?string $programStudiId = null): bool
+    public function hitungTryoutTersedia(?string $programStudiId = null): int
     {
-        return $this->queryTryoutTersedia($programStudiId)
-            ->whereKey($ujian->getKey())
-            ->exists();
+        return $this->queryTryoutTersedia($programStudiId)->count();
     }
 
     /**
@@ -185,6 +201,7 @@ class UjianRepository implements UjianRepositoryInterface
         return Ujian::with('programTes')
             ->withCount('partUjian')
             ->withSum('partUjian as total_soal', 'jumlah_soal')
+            ->where('pelaksanaan', PelaksanaanUjian::ONLINE->value)
             ->orderBy('judul')
             ->get();
     }

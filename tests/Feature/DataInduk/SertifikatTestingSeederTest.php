@@ -26,7 +26,7 @@ class SertifikatTestingSeederTest extends TestCase
     {
         $this->seed(SertifikatTestingSeeder::class);
 
-        $peserta = Pengguna::where('email', 'demo-peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'demo-peserta@ept.test')->firstOrFail();
         $sesi = SesiUjian::where('pengguna_id', $peserta->id)
             ->where('status', StatusSesi::SUBMITTED)
             ->where('lulus', true)

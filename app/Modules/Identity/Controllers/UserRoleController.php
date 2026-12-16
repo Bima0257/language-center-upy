@@ -136,7 +136,7 @@ class UserRoleController extends Controller
     {
         $query = array_merge($request->input('_query', []), $request->only([
             'q', 'sort', 'dir', 'page', 'per_page', 'tab',
-            'f_role_names', 'f_status', 'f_program_studi_id',
+            'f_role_names', 'f_status', 'f_jenis_peserta', 'f_program_studi_id',
         ]));
 
         return array_filter($query, fn ($value): bool => $value !== null && $value !== '');

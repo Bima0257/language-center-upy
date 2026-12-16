@@ -16,6 +16,10 @@ defineProps({
             <div>
                 <span class="block h-[3px] w-10 rounded-full bg-accent" aria-hidden="true" />
 
+                <p v-if="tentang.nama" class="mt-3 text-label-md font-semibold uppercase tracking-wide text-secondary">
+                    {{ tentang.nama }}
+                </p>
+
                 <h2 id="about-heading" class="mt-3 text-headline-md font-bold text-text-heading">
                     {{ tentang.judul }}
                 </h2>
@@ -55,7 +59,7 @@ defineProps({
             >
                 <img
                     :src="tentang.gambar_url"
-                    :alt="tentang.teks_alternatif || tentang.judul"
+                    :alt="tentang.judul"
                     class="aspect-[3/2] max-h-[320px] w-full object-cover lg:max-h-[340px]"
                     loading="lazy"
                     decoding="async"

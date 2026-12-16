@@ -3,7 +3,6 @@
 use App\Http\Controllers\Admin\CatatanAktivitasController;
 use App\Http\Controllers\Admin\DataIndukController;
 use App\Http\Controllers\Admin\InterpretasiSkorController;
-use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Admin\PratinjauKomponenController;
 use App\Http\Controllers\Admin\SertifikatController;
 use App\Http\Controllers\DasborController;
@@ -33,6 +32,10 @@ Route::get('/program-tes/{programTes}', ProgramTesPublikController::class)
 
 Route::middleware('auth')->get('/preview/exam-take', [PratinjauController::class, 'pratinjauPengerjaan'])
     ->name('preview.exam-take');
+
+Route::get('/verifikasi-sertifikat/scan', [VerifikasiSertifikatController::class, 'scan'])
+    ->middleware('throttle:60,1')
+    ->name('sertifikat.scan');
 
 Route::get('/verifikasi-sertifikat/{token}', [VerifikasiSertifikatController::class, 'show'])
     ->middleware('throttle:30,1')
@@ -93,25 +96,29 @@ Route::middleware(['auth', 'verified', 'verified.user'])->group(function () {
         });
 
         Route::middleware('route.permission')->get('/sertifikat', [SertifikatController::class, 'index'])->name('sertifikat.daftar');
+        Route::middleware(['route.permission', 'throttle:60,1'])
+            ->get('/sertifikat/scan/{token?}', [SertifikatController::class, 'scan'])
+            ->where('token', '[A-Za-z0-9]{64}')
+            ->name('sertifikat.scan');
         Route::middleware('route.permission')->get('/sertifikat/{sertifikat}/cetak', [SertifikatController::class, 'cetak'])->name('sertifikat.cetak');
         Route::middleware('route.permission')->post('/sertifikat', [SertifikatController::class, 'store'])->name('sertifikat.simpan');
         Route::middleware('route.permission')->post('/sertifikat/{sertifikat}/cabut', [SertifikatController::class, 'cabut'])->name('sertifikat.cabut');
 
         Route::middleware('route.permission')->get('/catatan-aktivitas', [CatatanAktivitasController::class, 'index'])->name('catatan-aktivitas.daftar');
 
-        Route::middleware('route.permission')->group(function () {
-            Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.daftar');
-            Route::patch('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.perbarui');
-        });
-
         Route::middleware('route.permission')->get('/komponen', [PratinjauKomponenController::class, 'index'])->name('komponen.daftar');
     });
 
     Route::get('/profil', [ProfilController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profil', [ProfilController::class, 'update'])->name('profile.update');
+    Route::patch('/profil', [ProfilController::class, 'update'])
+        ->middleware('throttle:20,1')
+        ->name('profile.update');
     Route::post('/profil/foto', [ProfilController::class, 'updatePhoto'])
         ->middleware('throttle:10,1')
         ->name('profile.photo.update');
+    Route::post('/profil/ktm', [ProfilController::class, 'updateKtm'])
+        ->middleware('throttle:10,1')
+        ->name('profile.ktm.update');
 
     // Load module routes
     foreach (glob(app_path('Modules/*/routes.php')) as $moduleRoute) {

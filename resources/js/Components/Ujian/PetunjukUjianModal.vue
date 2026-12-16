@@ -6,6 +6,7 @@ const props = defineProps({
     show: { type: Boolean, default: false },
     sectionName: { type: String, default: '' },
     sectionDescription: { type: String, default: '' },
+    sectionInstruction: { type: String, default: '' },
     partName: { type: String, default: '' },
     partInstruction: { type: String, default: '' },
 });
@@ -51,13 +52,26 @@ defineEmits(['close']);
                         </h3>
                     </div>
                 </div>
-                <RichTextViewer
-                    v-if="sectionDescription"
-                    :content="sectionDescription"
-                    class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
-                />
-                <p v-else class="text-body-md text-text-muted">
-                    Belum ada deskripsi section.
+                <div v-if="sectionDescription" class="mb-3">
+                    <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                        Deskripsi
+                    </p>
+                    <RichTextViewer
+                        :content="sectionDescription"
+                        class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
+                    />
+                </div>
+                <div v-if="sectionInstruction">
+                    <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                        Petunjuk Pengerjaan
+                    </p>
+                    <RichTextViewer
+                        :content="sectionInstruction"
+                        class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
+                    />
+                </div>
+                <p v-if="!sectionDescription && !sectionInstruction" class="text-body-md text-text-muted">
+                    Belum ada deskripsi atau petunjuk section.
                 </p>
             </div>
 
@@ -73,13 +87,16 @@ defineEmits(['close']);
                         </h3>
                     </div>
                 </div>
+                <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                    Petunjuk Pengerjaan
+                </p>
                 <RichTextViewer
                     v-if="partInstruction"
                     :content="partInstruction"
                     class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
                 />
                 <p v-else class="text-body-md text-text-muted">
-                    Belum ada petunjuk part.
+                    Belum ada petunjuk pengerjaan part.
                 </p>
             </div>
         </div>

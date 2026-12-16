@@ -57,6 +57,7 @@ class PenjadwalanController extends Controller
         return to_route('admin.periode-ujian.daftar', [
             'program_tes_id' => $ujian->program_tes_id,
             'ujian_id' => $ujian->id,
+            'pelaksanaan' => $ujian->pelaksanaan->value,
         ])
             ->with('success', 'Periode ujian berhasil dibuat.');
     }

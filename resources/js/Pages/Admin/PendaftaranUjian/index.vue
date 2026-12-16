@@ -1,5 +1,5 @@
 <script setup>
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, h, ref } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
@@ -22,6 +22,12 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const page = usePage();
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => userPermissions.value.includes(nama);
+const canCreate = computed(() => punyaIzin('admin.pendaftaran-ujian.simpan'));
+const canEdit = computed(() => punyaIzin('admin.pendaftaran-ujian.perbarui'));
+const canDelete = computed(() => punyaIzin('admin.pendaftaran-ujian.hapus'));
 const showModal = ref(false);
 const creating = ref(false);
 const editingPeriod = ref(null);
@@ -150,8 +156,7 @@ const columns = [
         meta: { align: 'center' },
         cell: info => {
             const row = info.row.original;
-
-            return h('div', { class: 'flex items-center justify-center gap-1' }, [
+            const tombol = [
                 h(
                     BaseButton,
                     {
@@ -163,7 +168,10 @@ const columns = [
                     },
                     () => h(IconEye, { size: 16 }),
                 ),
-                h(
+            ];
+
+            if (canEdit.value) {
+                tombol.push(h(
                     BaseButton,
                     {
                         variant: 'secondary',
@@ -173,8 +181,11 @@ const columns = [
                         onClick: () => openEdit(row),
                     },
                     () => h(IconEdit, { size: 16 }),
-                ),
-                h(
+                ));
+            }
+
+            if (canDelete.value) {
+                tombol.push(h(
                     BaseButton,
                     {
                         variant: 'danger',
@@ -184,8 +195,10 @@ const columns = [
                         onClick: () => destroy(row),
                     },
                     () => h(IconTrash, { size: 16 }),
-                ),
-            ]);
+                ));
+            }
+
+            return h('div', { class: 'flex items-center justify-center gap-1' }, tombol);
         },
     },
 ];
@@ -197,6 +210,8 @@ function programTesUrl(programTesId) {
 }
 
 function openCreate() {
+    if (!canCreate.value) return;
+
     creating.value = true;
     editingPeriod.value = null;
     form.clearErrors();
@@ -214,6 +229,8 @@ function closeDetail() {
 }
 
 function editFromDetail() {
+    if (!canEdit.value) return
+
     const period = detailPeriod.value;
 
     closeDetail();
@@ -224,6 +241,8 @@ function editFromDetail() {
 }
 
 function openEdit(period) {
+    if (!canEdit.value) return
+
     creating.value = false;
     editingPeriod.value = period;
     editForm.clearErrors();
@@ -240,6 +259,8 @@ function openEdit(period) {
 
 function submit() {
     if (creating.value) {
+        if (!canCreate.value) return
+
         form.post(route('admin.pendaftaran-ujian.simpan'), {
             preserveScroll: true,
             onSuccess: closeModal,
@@ -247,6 +268,8 @@ function submit() {
 
         return;
     }
+
+    if (!canEdit.value || !editingPeriod.value) return
 
     editForm.put(route('admin.pendaftaran-ujian.perbarui', editingPeriod.value.id), {
         preserveScroll: true,
@@ -259,6 +282,7 @@ function closeModal() {
 }
 
 async function destroy(period) {
+    if (!canDelete.value) return
     if (!await confirm.confirm(`Hapus periode pendaftaran "${period.nama}"?`)) return;
 
     router.delete(route('admin.pendaftaran-ujian.hapus', period.id), { preserveScroll: true });
@@ -297,7 +321,7 @@ async function destroy(period) {
                 search-placeholder="Cari periode atau ujian..."
                 title="Daftar Periode Pendaftaran"
             >
-                <template #actions>
+                <template v-if="canCreate" #actions>
                     <BaseTambahData @click="openCreate" />
                 </template>
             </AppDataTable>
@@ -314,6 +338,7 @@ async function destroy(period) {
             <DetailPeriodePendaftaranModal
                 :show="showDetailModal"
                 :periode="detailPeriod"
+                :can-edit="canEdit"
                 @close="closeDetail"
                 @edit="editFromDetail"
             />

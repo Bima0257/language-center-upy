@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\PendaftaranUjian;
 
+use App\Enums\ModeUjian;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SetujuiSemuaPendaftaranUjianRequest extends FormRequest
 {
@@ -17,7 +19,7 @@ class SetujuiSemuaPendaftaranUjianRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ujian_id' => ['required', 'uuid', 'exists:ujian,id'],
+            'ujian_id' => ['required', 'uuid', Rule::exists('ujian', 'id')->where('mode', ModeUjian::OFFICIAL->value)],
         ];
     }
 }

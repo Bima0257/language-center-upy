@@ -101,13 +101,21 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
 
     public function findOrFail(string $id): PeriodeUjian
     {
-        return PeriodeUjian::with('ujian.partUjian')->findOrFail($id);
+        return PeriodeUjian::with('ujian')->findOrFail($id);
     }
 
     public function semuaAktifDenganUjian(): Collection
     {
         return PeriodeUjian::with('ujian.programTes')
             ->where('aktif', true)
+            ->orderByDesc('tanggal_mulai')
+            ->orderBy('judul')
+            ->get();
+    }
+
+    public function semuaDenganUjian(): Collection
+    {
+        return PeriodeUjian::with('ujian.programTes')
             ->orderByDesc('tanggal_mulai')
             ->orderBy('judul')
             ->get();
@@ -157,7 +165,7 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
                 }
             })
             ->with([
-                'ujian:id,program_tes_id,judul,deskripsi,durasi_menit,mode,lingkup,aktif',
+                'ujian:id,program_tes_id,judul,deskripsi,durasi_menit,mode,pelaksanaan,lingkup,aktif',
                 'ujian.programTes:id,kode,nama',
                 'ujian.programStudi:id,nama',
                 'periodePendaftaran:id,periode_ujian_id,nama,tanggal_dibuka,jam_dibuka,tanggal_ditutup,jam_ditutup,aktif,catatan',
@@ -189,6 +197,10 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
 
     public function slotMendatang(int $batas = 5): Collection
     {
+        $sekarang = now();
+        $tanggalSekarang = $sekarang->toDateString();
+        $jamSekarang = $sekarang->format('H:i:s');
+
         return SlotUjian::query()
             ->with(['periodeUjian.ujian.programTes'])
             ->withCount([
@@ -196,8 +208,18 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
                     ->where('status', StatusPendaftaranUjian::APPROVED),
             ])
             ->where('aktif', true)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->whereHas('periodeUjian', fn (Builder $query) => $query->where('aktif', true))
+            ->where(function (Builder $query) use ($tanggalSekarang, $jamSekarang): void {
+                $query->whereDate('tanggal', '>', $tanggalSekarang)
+                    ->orWhere(function (Builder $query) use ($tanggalSekarang, $jamSekarang): void {
+                        $query->whereDate('tanggal', $tanggalSekarang)
+                            ->whereTime('waktu_selesai', '>=', $jamSekarang);
+                    });
+            })
+            ->whereHas('periodeUjian', fn (Builder $query) => $query
+                ->where('aktif', true)
+                ->whereHas('ujian', fn (Builder $ujianQuery) => $ujianQuery
+                    ->where('aktif', true)
+                    ->whereHas('programTes', fn (Builder $programQuery) => $programQuery->where('aktif', true))))
             ->orderBy('tanggal')
             ->orderBy('waktu_mulai')
             ->limit($batas)
@@ -279,10 +301,13 @@ class PenjadwalanRepository implements PenjadwalanRepositoryInterface
 
     public function memilikiTanggalTumpangTindih(string $ujianId, Carbon $tanggalMulai, Carbon $tanggalSelesai, ?string $kecualiId = null): bool
     {
-        return PeriodeUjian::where('ujian_id', $ujianId)
+        return PeriodeUjian::query()
+            ->where('ujian_id', $ujianId)
+            ->where('aktif', true)
             ->when($kecualiId, fn ($q) => $q->where('id', '!=', $kecualiId))
             ->where('tanggal_mulai', '<=', $tanggalSelesai->toDateString())
             ->where('tanggal_selesai', '>=', $tanggalMulai->toDateString())
-            ->exists();
+            ->lockForUpdate()
+            ->first(['id']) !== null;
     }
 }

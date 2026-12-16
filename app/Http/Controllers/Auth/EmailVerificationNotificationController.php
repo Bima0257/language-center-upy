@@ -7,6 +7,7 @@ use App\Models\Pengguna;
 use App\Services\LayananTujuanSetelahAutentikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class EmailVerificationNotificationController extends Controller
 {
@@ -26,7 +27,19 @@ class EmailVerificationNotificationController extends Controller
             return $this->tujuanSetelahAutentikasi->redirect($request, $pengguna);
         }
 
-        $pengguna->sendEmailVerificationNotification();
+        try {
+            $pengguna->sendEmailVerificationNotification();
+        } catch (\Throwable $exception) {
+            Log::error('Email verifikasi gagal dikirim ulang.', [
+                'pengguna_id' => $pengguna->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return back()->with(
+                'error',
+                'Gagal mengirim email verifikasi. Silakan coba lagi beberapa saat lagi.',
+            );
+        }
 
         return back()->with('status', 'verification-link-sent');
     }

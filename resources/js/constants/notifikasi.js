@@ -52,6 +52,28 @@ export function varianBadgeNotifikasi(tipe) {
     return 'neutral';
 }
 
+export function urlNotifikasiAman(url) {
+    if (typeof url !== 'string' || url.trim() === '') {
+        return null;
+    }
+
+    try {
+        const tujuan = new URL(url, window.location.origin);
+
+        if (!['http:', 'https:'].includes(tujuan.protocol)) {
+            return null;
+        }
+
+        if (tujuan.origin !== window.location.origin) {
+            return null;
+        }
+
+        return `${tujuan.pathname}${tujuan.search}${tujuan.hash}`;
+    } catch {
+        return null;
+    }
+}
+
 export function formatWaktuNotifikasi(value) {
     const tanggal = new Date(value);
 

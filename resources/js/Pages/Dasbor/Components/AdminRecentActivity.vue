@@ -22,12 +22,12 @@ function formatDateTime(value) {
 
 <template>
     <BaseCard>
-        <div class="mb-4 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <IconHistory :size="20" class="text-secondary" />
-                <h2 class="text-title-lg font-semibold text-text-heading">Aktivitas Terbaru</h2>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div class="flex min-w-0 items-center gap-2">
+                <IconHistory :size="20" class="shrink-0 text-secondary" />
+                <h2 class="text-base font-semibold leading-snug text-text-heading sm:text-title-lg">Aktivitas Terbaru</h2>
             </div>
-            <Link :href="route('admin.catatan-aktivitas.daftar')" class="text-label-md font-semibold text-secondary hover:underline">
+            <Link :href="route('admin.catatan-aktivitas.daftar')" class="shrink-0 text-label-md font-semibold text-secondary hover:underline">
                 Lihat semua
             </Link>
         </div>

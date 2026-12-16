@@ -2,21 +2,28 @@
 
 namespace App\Modules\DataInduk\Services;
 
+use App\Enums\PelaksanaanUjian;
 use App\Enums\StatusSertifikat;
 use App\Models\Sertifikat;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
+use App\Modules\PendaftaranUjian\Repositories\Contracts\PendaftaranUjianRepositoryInterface;
 use App\Services\LayananQrCode;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 
 class LayananSertifikat
 {
-    private const KEPALA_NAMA = 'Rudha Widagsa, Ph.D';
+    private const KEPALA_NAMA = 'Rudha Widagsa, Ph.D.';
 
-    private const KEPALA_NOMOR = '1985 0102 2013101 001';
+    private const KEPALA_NIDN = '0502018501';
+
+    private const INSTITUTION_NAME = 'Language Center Universitas PGRI Yogyakarta';
+
+    private const INSTITUTION_ADDRESS = 'Jl. PGRI I No. 117, Sonosewu, Bantul, D.I. Yogyakarta 55182';
 
     public function __construct(
         private SertifikatRepositoryInterface $sertifikatRepo,
+        private PendaftaranUjianRepositoryInterface $pendaftaranRepo,
         private LayananQrCode $layananQrCode,
     ) {}
 
@@ -69,6 +76,12 @@ class LayananSertifikat
                 'token' => $sertifikat->verifikasi_token,
             ], absolute: true),
         );
+        $pendaftaran = $sesi->slot_ujian_id !== null
+            ? $this->pendaftaranRepo->temukanUntukSlotDanPengguna($sesi->slot_ujian_id, $sesi->pengguna_id)
+            : null;
+        $testMode = $ujian === null
+            ? '-'
+            : ($ujian->pelaksanaan === PelaksanaanUjian::OFFLINE ? 'Paper' : 'Online');
 
         return [
             'certificateNo' => $sertifikat->nomor_sertifikat,
@@ -85,8 +98,16 @@ class LayananSertifikat
                 data_get($sesi, 'slotUjian.tanggal') ?? $sesi->diserahkan_pada,
             ),
             'validUntil' => $this->formatTanggal($sertifikat->berlaku_hingga),
+            'studyProgram' => $snapshotIdentitas['program_studi'] ?? $profil?->programStudi?->nama,
+            'faculty' => $snapshotIdentitas['fakultas'] ?? $profil?->fakultas?->nama,
+            'testMode' => $testMode,
+            'administrationDate' => $this->formatTanggal(
+                data_get($pendaftaran, 'created_at') ?? $sesi->created_at ?? $sesi->dimulai_pada,
+            ),
             'headName' => self::KEPALA_NAMA,
-            'headNis' => self::KEPALA_NOMOR,
+            'headNidn' => self::KEPALA_NIDN,
+            'institutionName' => self::INSTITUTION_NAME,
+            'institutionAddress' => self::INSTITUTION_ADDRESS,
             'qrDataUri' => $qrDataUri,
             'verificationToken' => $sertifikat->verifikasi_token,
             'judulUjian' => $ujian ? $ujian->judul : null,

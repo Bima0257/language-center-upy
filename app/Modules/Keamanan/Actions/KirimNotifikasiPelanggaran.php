@@ -4,14 +4,14 @@ namespace App\Modules\Keamanan\Actions;
 
 use App\Enums\TipeNotifikasi;
 use App\Models\SesiUjian;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
 use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
-use App\Modules\Pengguna\Repositories\Contracts\PenggunaRepositoryInterface;
 
 class KirimNotifikasiPelanggaran
 {
     public function __construct(
-        private PenggunaRepositoryInterface $penggunaRepo,
+        private IdentityContract $identity,
         private KirimNotifikasi $kirimNotifikasi,
     ) {}
 
@@ -30,7 +30,7 @@ class KirimNotifikasiPelanggaran
             'slotUjian.periodeUjian.ujian:id,judul',
         ]);
 
-        $penggunaIds = $this->penggunaRepo
+        $penggunaIds = $this->identity
             ->penggunaDenganPermission('pengawas.sesi.detail')
             ->pluck('id')
             ->map(fn (mixed $id): string => (string) $id)
@@ -55,7 +55,7 @@ class KirimNotifikasiPelanggaran
             judul: 'Pelanggaran melebihi batas',
             pesan: "Sesi {$namaPeserta} pada {$judulUjian} mencapai {$jumlahPelanggaran} strike "
                 ."(batas {$batasPelanggaran}). Tinjau sesi dan putuskan apakah dihentikan.",
-            url: route('pengawas.sesi.detail', $sesi->id),
+            url: route('pengawas.sesi.detail', $sesi->id, false),
             data: [
                 'sesi_ujian_id' => $sesi->id,
                 'jumlah_pelanggaran' => $jumlahPelanggaran,

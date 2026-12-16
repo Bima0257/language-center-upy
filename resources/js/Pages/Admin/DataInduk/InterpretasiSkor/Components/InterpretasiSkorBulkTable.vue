@@ -11,6 +11,7 @@ const props = defineProps({
     interpretasiSkor: { type: Array, default: () => [] },
     maxRows: { type: Number, default: 10 },
     tableKey: { type: String, default: 'interpretasi-skor-bulk' },
+    locked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create', 'edit', 'delete']);
@@ -71,8 +72,9 @@ const columns = [
                     {
                         variant: 'secondary',
                         iconOnly: true,
-                        title: 'Ubah',
-                        'aria-label': 'Ubah',
+                        disabled: props.locked,
+                        title: props.locked ? 'Tidak dapat mengubah daftar interpretasi skor' : 'Ubah',
+                        'aria-label': props.locked ? 'Tidak dapat mengubah daftar interpretasi skor' : 'Ubah',
                         onClick: () => emit('edit', index),
                     },
                     () => h(IconEdit, { size: 16 }),
@@ -82,8 +84,9 @@ const columns = [
                     {
                         variant: 'danger',
                         iconOnly: true,
-                        title: 'Hapus',
-                        'aria-label': 'Hapus',
+                        disabled: props.locked,
+                        title: props.locked ? 'Tidak dapat mengubah daftar interpretasi skor' : 'Hapus',
+                        'aria-label': props.locked ? 'Tidak dapat mengubah daftar interpretasi skor' : 'Hapus',
                         onClick: () => emit('delete', index),
                     },
                     () => h(IconTrash, { size: 16 }),
@@ -106,7 +109,7 @@ const columns = [
         <template #actions>
             <span class="text-label-md text-text-muted">{{ props.interpretasiSkor.length }}/{{ props.maxRows }} data</span>
             <BaseTambahData
-                :disabled="props.interpretasiSkor.length >= props.maxRows"
+                :disabled="props.locked || props.interpretasiSkor.length >= props.maxRows"
                 @click="emit('create')"
             />
         </template>

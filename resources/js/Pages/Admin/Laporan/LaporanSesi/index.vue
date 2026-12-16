@@ -1,12 +1,11 @@
 <script setup>
-import { computed, h, ref, watch } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { computed, h } from 'vue'
+import { Head, usePage } from '@inertiajs/vue3'
 import { IconDownload, IconEye } from '@tabler/icons-vue'
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue'
 import AppDataTable from '@/Components/Ui/AppDataTable.vue'
 import BaseBadge from '@/Components/Base/BaseBadge.vue'
 import BaseButton from '@/Components/Base/BaseButton.vue'
-import BaseDatePicker from '@/Components/Base/BaseDatePicker.vue'
 import {
     jenisPesertaIdentitasLabel,
     jenisPesertaLabel,
@@ -18,11 +17,14 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
     programTes: { type: Array, default: () => [] },
     ujian: { type: Array, default: () => [] },
+    periodeUjian: { type: Array, default: () => [] },
     statuses: { type: Array, default: () => [] },
 })
 
-const tanggalMulai = ref(props.filters.tanggal_mulai || '')
-const tanggalSelesai = ref(props.filters.tanggal_selesai || '')
+const page = usePage()
+const userPermissions = computed(() => page.props.auth?.permissions || [])
+const canExport = computed(() => userPermissions.value.includes('admin.laporan.sesi.ekspor'))
+const canDetail = computed(() => userPermissions.value.includes('pengawas.sesi.detail'))
 
 const statusLabels = {
     submitted: 'Selesai',
@@ -33,12 +35,11 @@ const statusLabels = {
 
 const tinjauanLabels = {
     sah: 'Sah',
-    ujian_ulang: 'Ujian Ulang',
-    dibatalkan: 'Dibatalkan',
+    tidak_sah: 'Tidak Sah',
 }
 
-function hasilDibatalkan(row) {
-    return ['ujian_ulang', 'dibatalkan'].includes(row.status_tinjauan)
+function hasilTidakSah(row) {
+    return row.status_tinjauan === 'tidak_sah'
 }
 
 const tableFilters = [
@@ -53,40 +54,68 @@ const tableFilters = [
         options: props.ujian,
     },
     {
+        key: 'periode_ujian_id',
+        label: 'Periode Ujian',
+        options: props.periodeUjian,
+    },
+    {
         key: 'status',
         label: 'Status',
         options: props.statuses,
+    },
+    {
+        key: 'pelaksanaan',
+        label: 'Pelaksanaan',
+        options: [
+            { value: 'online', label: 'Online' },
+            { value: 'offline', label: 'Offline' },
+        ],
+    },
+    {
+        key: 'tanggal_mulai',
+        label: 'Dari Tanggal',
+        type: 'date',
+    },
+    {
+        key: 'tanggal_selesai',
+        label: 'Sampai Tanggal',
+        type: 'date',
     },
 ]
 
 const initialFilters = {
     program_tes_id: props.filters.program_tes_id || undefined,
     ujian_id: props.filters.ujian_id || undefined,
+    periode_ujian_id: props.filters.periode_ujian_id || undefined,
     status: props.filters.status || undefined,
-}
-
-const fixedFilters = computed(() => ({
-    tanggal_mulai: tanggalMulai.value || undefined,
-    tanggal_selesai: tanggalSelesai.value || undefined,
-}))
-
-watch(() => props.filters, filters => {
-    tanggalMulai.value = filters.tanggal_mulai || ''
-    tanggalSelesai.value = filters.tanggal_selesai || ''
-})
-
-function resetTanggal() {
-    tanggalMulai.value = ''
-    tanggalSelesai.value = ''
+    pelaksanaan: props.filters.pelaksanaan || undefined,
+    tanggal_mulai: props.filters.tanggal_mulai || undefined,
+    tanggal_selesai: props.filters.tanggal_selesai || undefined,
 }
 
 function eksporExcel() {
+    if (!canExport.value) return
+
     const query = new URLSearchParams(window.location.search)
 
     window.location.assign(`${route('admin.laporan.sesi.ekspor')}?${query.toString()}`)
 }
 
-const columns = [
+function ujianUntuk(sesi) {
+    return sesi.ujian ?? sesi.slot_ujian?.periode_ujian?.ujian ?? null
+}
+
+function labelUjian(sesi) {
+    const ujian = ujianUntuk(sesi)
+    const bagian = [
+        ujian?.program_tes?.nama?.trim(),
+        ujian?.judul?.trim(),
+    ].filter(Boolean)
+
+    return bagian.length ? bagian.join(' - ') : '-'
+}
+
+const columns = computed(() => [
     {
         accessorKey: 'pengguna',
         header: 'Peserta',
@@ -116,7 +145,7 @@ const columns = [
         accessorKey: 'ujian',
         header: 'Ujian',
         enableSorting: false,
-        cell: info => info.row.original.ujian?.judul || info.row.original.slot_ujian?.periode_ujian?.ujian?.judul || '-',
+        cell: info => labelUjian(info.row.original),
     },
     {
         accessorKey: 'status',
@@ -137,7 +166,7 @@ const columns = [
             return h(
                 BaseBadge,
                 {
-                    variant: value === 'sah' ? 'success' : (value === 'ujian_ulang' ? 'warning' : 'danger'),
+                    variant: value === 'sah' ? 'success' : 'danger',
                 },
                 () => tinjauanLabels[value] || value,
             )
@@ -146,7 +175,7 @@ const columns = [
     {
         accessorKey: 'skor_total',
         header: 'Skor',
-        cell: info => (hasilDibatalkan(info.row.original) || info.getValue() === null
+        cell: info => (hasilTidakSah(info.row.original) || info.getValue() === null
             ? '-'
             : `${info.getValue()}/${info.row.original.skor_total_maksimum ?? '-'}`),
     },
@@ -154,6 +183,22 @@ const columns = [
         accessorKey: 'jumlah_pelanggaran',
         header: 'Pelanggaran',
         cell: info => info.getValue() || 0,
+    },
+    {
+        accessorKey: 'lulus',
+        header: 'Kelulusan',
+        enableSorting: false,
+        cell: info => {
+            const sesi = info.row.original
+
+            if (hasilTidakSah(sesi) || sesi.lulus === null) return '-'
+
+            return h(
+                BaseBadge,
+                { variant: sesi.lulus ? 'success' : 'danger' },
+                () => (sesi.lulus ? 'Lulus' : 'Tidak Lulus'),
+            )
+        },
     },
     {
         accessorKey: 'created_at',
@@ -165,48 +210,30 @@ const columns = [
         header: 'Aksi',
         enableSorting: false,
         meta: { align: 'center' },
-        cell: info => h(
-            BaseButton,
-            {
-                href: route('pengawas.sesi.detail', info.row.original.id),
-                variant: 'secondary',
-                iconOnly: true,
-                title: 'Lihat detail sesi',
-                'aria-label': 'Lihat detail sesi',
-            },
-            () => h(IconEye, { size: 16 }),
-        ),
+        cell: info => {
+            if (!canDetail.value || !info.row.original.slot_ujian_id) {
+                return h('span', { class: 'text-label-md text-text-muted' }, '-')
+            }
+
+            return h(
+                BaseButton,
+                {
+                    href: route('pengawas.sesi.detail', info.row.original.id),
+                    variant: 'secondary',
+                    iconOnly: true,
+                    title: 'Lihat detail sesi',
+                    'aria-label': 'Lihat detail sesi',
+                },
+                () => h(IconEye, { size: 16 }),
+            )
+        },
     },
-]
+])
 </script>
 
 <template>
     <Head title="Laporan Sesi" />
     <TataLetakDasbor title="Laporan Sesi" subtitle="Tinjau hasil, skor, dan pelanggaran sesi ujian">
-        <div class="mb-4 flex flex-wrap items-end gap-3">
-            <div class="w-full sm:w-52">
-                <label class="mb-1.5 block text-label-md font-medium text-text-heading">
-                    Dari tanggal dibuat
-                </label>
-                <BaseDatePicker v-model="tanggalMulai" placeholder="Mulai tanggal dibuat" />
-            </div>
-            <div class="w-full sm:w-52">
-                <label class="mb-1.5 block text-label-md font-medium text-text-heading">
-                    Sampai tanggal dibuat
-                </label>
-                <BaseDatePicker v-model="tanggalSelesai" :min="tanggalMulai" placeholder="Sampai tanggal dibuat" />
-            </div>
-            <BaseButton
-                v-if="tanggalMulai || tanggalSelesai"
-                type="button"
-                variant="ghost"
-                size="sm"
-                @click="resetTanggal"
-            >
-                Reset tanggal
-            </BaseButton>
-        </div>
-
         <AppDataTable
             table-key="admin-laporan-sesi"
             :data="sesiUjian.data"
@@ -219,12 +246,11 @@ const columns = [
             :reload-only="['sesiUjian', 'filters']"
             :filters="tableFilters"
             :initial-filters="initialFilters"
-            :fixed-filters="fixedFilters"
             :page-size="Number(sesiUjian.per_page) || 10"
             :page-size-options="[10, 25, 50, 100]"
         >
             <template #actions>
-                <BaseButton type="button" variant="secondary" size="sm" @click="eksporExcel">
+                <BaseButton v-if="canExport" type="button" variant="secondary" size="sm" @click="eksporExcel">
                     <IconDownload :size="16" />
                     Ekspor Excel
                 </BaseButton>

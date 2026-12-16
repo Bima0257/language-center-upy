@@ -9,9 +9,11 @@ import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 const props = defineProps({
     section: { type: Array, default: () => [] },
     reordering: { type: Boolean, default: false },
-    canManage: { type: Boolean, default: false },
     canCreate: { type: Boolean, default: false },
-    canReorder: { type: Boolean, default: true },
+    canEdit: { type: Boolean, default: false },
+    canDelete: { type: Boolean, default: false },
+    canReorder: { type: Boolean, default: false },
+    reorderLocked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create', 'reorder', 'edit', 'delete', 'detail']);
@@ -28,18 +30,18 @@ watch(
 );
 
 watch(
-    () => props.canReorder,
-    (canReorder) => {
-        if (!canReorder) isEditingOrder.value = false;
+    [() => props.canReorder, () => props.reorderLocked],
+    ([canReorder, reorderLocked]) => {
+        if (!canReorder || reorderLocked) isEditingOrder.value = false;
     },
     { immediate: true },
 );
 
 const bisaDrag = computed(
-    () => props.canManage
-        && isEditingOrder.value
+    () => isEditingOrder.value
         && !props.reordering
         && props.canReorder
+        && !props.reorderLocked
         && localSections.value.length > 1,
 );
 
@@ -102,7 +104,7 @@ const columns = [
                 ),
             ];
 
-            if (props.canManage) {
+            if (props.canEdit) {
                 actions.push(
                     h(
                         BaseButton,
@@ -116,6 +118,11 @@ const columns = [
                         },
                         () => h(IconEdit, { size: 16 }),
                     ),
+                );
+            }
+
+            if (props.canDelete) {
+                actions.push(
                     h(
                         BaseButton,
                         {
@@ -181,15 +188,15 @@ function onRowDrop({ from, to }) {
     >
         <template #actions>
             <div class="flex flex-wrap items-center justify-end gap-3">
-                <span v-if="props.canManage && props.section.length" class="text-label-md text-text-muted">
+                <span v-if="props.canReorder && props.section.length" class="text-label-md text-text-muted">
                     {{ isEditingOrder ? 'Seret ikon ⠿ untuk mengubah urutan' : 'Aktifkan Edit urutan untuk mengatur posisi' }}
                 </span>
                 <BaseButton
-                    v-if="props.canManage && props.section.length"
+                    v-if="props.canReorder && props.section.length"
                     variant="secondary"
                     size="sm"
-                    :disabled="props.reordering || !props.canReorder"
-                    :title="props.canReorder ? undefined : 'Tidak bisa diubah karena program tes dipakai ujian aktif'"
+                    :disabled="props.reordering || props.reorderLocked"
+                    :title="props.reorderLocked ? 'Tidak bisa diubah karena program tes dipakai ujian aktif' : undefined"
                     @click="isEditingOrder = !isEditingOrder"
                 >
                     <IconEdit :size="16" />

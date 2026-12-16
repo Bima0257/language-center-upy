@@ -72,7 +72,7 @@ class WelcomeTest extends TestCase
 
     public function test_pengguna_login_diarahkan_ke_dasbor_dari_landing(): void
     {
-        $pengguna = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         $this->actingAs($pengguna)
             ->get('/')
@@ -214,19 +214,21 @@ class WelcomeTest extends TestCase
     {
         TentangKami::query()->firstOrFail()->update([
             'judul' => 'Tentang UPY Language Test',
+            'nama' => 'Universitas PGRI Yogyakarta',
             'deskripsi' => 'Deskripsi tentang.',
             'poin' => [
                 ['judul' => 'Poin Pertama', 'deskripsi' => 'Deskripsi poin pertama.'],
                 ['judul' => 'Poin Kedua', 'deskripsi' => null],
             ],
             'gambar' => null,
-            'teks_alternatif' => 'Gedung kampus',
             'aktif' => true,
         ]);
 
         $page = $this->get('/')->assertOk()->inertiaPage();
 
         $this->assertSame('Tentang UPY Language Test', $page['props']['tentang']['judul']);
+        $this->assertSame('Universitas PGRI Yogyakarta', $page['props']['tentang']['nama']);
+        $this->assertArrayNotHasKey('nama_unit', $page['props']['tentang']);
         $this->assertNull($page['props']['tentang']['gambar_url']);
         $this->assertSame(
             ['Poin Pertama', 'Poin Kedua'],

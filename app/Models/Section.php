@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\JenisSection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,9 @@ use Illuminate\Support\Carbon;
  * @property string $program_tes_id
  * @property string $kode
  * @property string $nama
+ * @property JenisSection|null $system_key
  * @property string|null $deskripsi
+ * @property string|null $petunjuk_pengerjaan
  * @property int $urutan
  * @property int $durasi_menit
  * @property bool $aktif
@@ -40,7 +43,9 @@ class Section extends Model
         'program_tes_id',
         'kode',
         'nama',
+        'system_key',
         'deskripsi',
+        'petunjuk_pengerjaan',
         'urutan',
         'durasi_menit',
         'aktif',
@@ -49,10 +54,16 @@ class Section extends Model
     protected function casts(): array
     {
         return [
+            'system_key' => JenisSection::class,
             'urutan' => 'integer',
             'durasi_menit' => 'integer',
             'aktif' => 'boolean',
         ];
+    }
+
+    public function berjenis(JenisSection $jenis): bool
+    {
+        return $this->system_key === $jenis;
     }
 
     public function partSoal(): HasMany

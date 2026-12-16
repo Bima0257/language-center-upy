@@ -109,6 +109,11 @@ class MulaiSesiUjian
                 }
 
                 $ujian = $slot->periodeUjian->ujian;
+
+                if ($ujian->adalahOffline()) {
+                    throw new PesanPenggunaException('Ujian ini dilaksanakan secara offline. Hadir sesuai jadwal ujian.');
+                }
+
                 $ujian->loadMissing('programTes');
 
                 if (! $ujian->aktif || ! $ujian->programTes->aktif) {

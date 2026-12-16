@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Ujian;
 
+use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
+use App\Enums\PelaksanaanUjian;
 use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSesi;
 use App\Models\BankSoal;
@@ -13,6 +15,7 @@ use App\Models\PeriodePendaftaranUjian;
 use App\Models\PeriodeUjian;
 use App\Models\ProgramStudi;
 use App\Models\ProgramTes;
+use App\Models\Role;
 use App\Models\Section;
 use App\Models\SesiUjian;
 use App\Models\SlotUjian;
@@ -42,7 +45,7 @@ class PendaftaranUjianTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -72,6 +75,45 @@ class PendaftaranUjianTest extends TestCase
         PeriodePendaftaranUjian::create([
             'periode_ujian_id' => $periode->id,
             'nama' => 'Pendaftaran '.strtoupper($mode),
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => now()->subDay()->format('H:i:s'),
+            'tanggal_ditutup' => now()->addDays(2)->toDateString(),
+            'jam_ditutup' => now()->addDays(2)->format('H:i:s'),
+            'aktif' => true,
+        ]);
+
+        return SlotUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'tanggal' => $tanggal->toDateString(),
+            'waktu_mulai' => $tanggal->format('H:i:s'),
+            'waktu_selesai' => $tanggal->copy()->addHours(2)->format('H:i:s'),
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => $kapasitas,
+            'aktif' => true,
+        ]);
+    }
+
+    private function buatSlotOffline(Carbon $tanggal, int $kapasitas = 30): SlotUjian
+    {
+        $programTes = ProgramTes::firstOrFail();
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Offline '.uniqid(),
+            'mode' => ModeUjian::OFFICIAL->value,
+            'pelaksanaan' => PelaksanaanUjian::OFFLINE->value,
+            'durasi_menit' => 90,
+            'aktif' => true,
+        ]);
+        $periode = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Offline '.strtoupper(uniqid()),
+            'tanggal_mulai' => $tanggal->copy()->subDay()->toDateString(),
+            'tanggal_selesai' => $tanggal->copy()->addDay()->toDateString(),
+            'aktif' => true,
+        ]);
+        PeriodePendaftaranUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'nama' => 'Pendaftaran '.$periode->judul,
             'tanggal_dibuka' => now()->subDay()->toDateString(),
             'jam_dibuka' => now()->subDay()->format('H:i:s'),
             'tanggal_ditutup' => now()->addDays(2)->toDateString(),
@@ -254,13 +296,49 @@ class PendaftaranUjianTest extends TestCase
         $this->assertSame('16:00', substr($periode->jam_ditutup, 0, 5));
     }
 
+    public function test_admin_dapat_membuat_periode_pendaftaran_untuk_ujian_offline_tanpa_soal(): void
+    {
+        $this->masukSebagai('admin');
+
+        $ujian = Ujian::create([
+            'program_tes_id' => ProgramTes::firstOrFail()->id,
+            'judul' => 'Ujian Offline Periode Pendaftaran',
+            'mode' => ModeUjian::OFFICIAL->value,
+            'pelaksanaan' => PelaksanaanUjian::OFFLINE->value,
+            'durasi_menit' => 90,
+            'aktif' => true,
+        ]);
+        $periodeUjian = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Offline Pendaftaran',
+            'tanggal_mulai' => now()->addDays(40)->toDateString(),
+            'tanggal_selesai' => now()->addDays(42)->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $this->post('/admin/pendaftaran-ujian', [
+            'periode_ujian_id' => $periodeUjian->id,
+            'nama' => 'Pendaftaran Offline',
+            'tanggal_dibuka' => now()->subDay()->format('Y-m-d'),
+            'jam_dibuka' => '08:30',
+            'tanggal_ditutup' => now()->addDays(2)->format('Y-m-d'),
+            'jam_ditutup' => '16:00',
+            'aktif' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('periode_pendaftaran_ujian', [
+            'periode_ujian_id' => $periodeUjian->id,
+            'nama' => 'Pendaftaran Offline',
+        ]);
+    }
+
     public function test_admin_tidak_dapat_mengubah_tanggal_periode_pendaftaran_jika_sudah_ada_pendaftaran(): void
     {
         $this->masukSebagai('admin');
 
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $periode = $slot->periodeUjian->periodePendaftaran;
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
 
         PendaftaranUjian::create([
             'slot_ujian_id' => $slot->id,
@@ -376,7 +454,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $programTesId = $slot->periodeUjian->ujian->program_tes_id;
 
         PendaftaranUjian::create([
@@ -402,7 +480,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $programTesId = $slot->periodeUjian->ujian->program_tes_id;
 
         PendaftaranUjian::create([
@@ -432,7 +510,7 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slotDenganPendaftaran = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $slotTanpaPendaftaran = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $programTesId = $slotDenganPendaftaran->periodeUjian->ujian->program_tes_id;
 
         PendaftaranUjian::create([
@@ -456,7 +534,7 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slotPending = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $slotApproved = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $programTesId = $slotPending->periodeUjian->ujian->program_tes_id;
 
         PendaftaranUjian::create([
@@ -493,8 +571,8 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $ujian = $slot->periodeUjian->ujian;
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
 
         $pendaftaranPending = PendaftaranUjian::create([
             'slot_ujian_id' => $slot->id,
@@ -528,8 +606,8 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $ujian = $slot->periodeUjian->ujian;
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $pendaftaranPending = $this->buatPendaftaran($slot, $mahasiswa);
         $pendaftaranApproved = $this->buatPendaftaran($slot, $dosen, StatusPendaftaranUjian::APPROVED);
 
@@ -556,7 +634,7 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $ujian = $slot->periodeUjian->ujian;
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $this->buatPendaftaran($slot, $mahasiswa);
 
         $page = $this->get('/admin/pendaftaran-ujian/approval')
@@ -575,7 +653,7 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $ujian = $slot->periodeUjian->ujian;
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $this->buatPendaftaran($slot, $dosen, StatusPendaftaranUjian::APPROVED);
 
         $page = $this->get('/admin/pendaftaran-ujian/approval')
@@ -592,8 +670,8 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $ujian = $slot->periodeUjian->ujian;
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $pendaftaranPending = $this->buatPendaftaran($slot, $mahasiswa);
         $pendaftaranApproved = $this->buatPendaftaran($slot, $dosen, StatusPendaftaranUjian::APPROVED);
 
@@ -717,7 +795,7 @@ class PendaftaranUjianTest extends TestCase
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         SesiUjian::create([
             'slot_ujian_id' => $slot->id,
-            'pengguna_id' => Pengguna::where('email', 'peserta@toefl.test')->value('id'),
+            'pengguna_id' => Pengguna::where('email', 'peserta@ept.test')->value('id'),
             'status' => StatusSesi::SUBMITTED,
             'dimulai_pada' => now(),
             'diserahkan_pada' => now()->addMinutes(30),
@@ -736,7 +814,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $mahasiswa = Pengguna::create([
             'name' => 'Mahasiswa Tanpa Approval',
-            'email' => 'unverified-peserta@toefl.test',
+            'email' => 'unverified-peserta@ept.test',
             'password' => bcrypt('password'),
             'email_verified_at' => now(),
             'aktif' => true,
@@ -1106,7 +1184,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $pendaftaran = $this->buatPendaftaran($slot, $mahasiswa);
 
         $this->patch('/admin/pendaftaran-ujian/'.$pendaftaran->id.'/tolak', [
@@ -1124,8 +1202,8 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $pendaftaranMahasiswa = $this->buatPendaftaran($slot, $mahasiswa);
         $pendaftaranDosen = $this->buatPendaftaran($slot, $dosen);
 
@@ -1149,8 +1227,8 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $pendaftaranLengkap = $this->buatPendaftaran($slot, $mahasiswa);
         $pendaftaranTanpaBukti = $this->buatPendaftaran($slot, $dosen, buktiPembayaran: null);
 
@@ -1173,8 +1251,8 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('superadmin');
         $slotPertama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $slotKedua = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $pendaftaranPertama = $this->buatPendaftaran($slotPertama, $mahasiswa);
         $pendaftaranKedua = $this->buatPendaftaran($slotKedua, $dosen);
 
@@ -1197,8 +1275,8 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('superadmin');
         $slotPertama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $slotKedua = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $pendaftaranPertama = $this->buatPendaftaran($slotPertama, $mahasiswa);
         $pendaftaranKedua = $this->buatPendaftaran($slotKedua, $dosen);
 
@@ -1225,7 +1303,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('superadmin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $pendaftaran = $this->buatPendaftaran($slot, $mahasiswa);
 
         $this->patch('/admin/pendaftaran-ujian/bulk/tolak-semua', [
@@ -1633,7 +1711,7 @@ class PendaftaranUjianTest extends TestCase
             }
         }
 
-        $this->post("/ujian/sesi/{$sesi->id}/serahkan")->assertRedirect(route('ujian.hasil', $sesi->id));
+        $this->post("/ujian/sesi/{$sesi->id}/serahkan")->assertRedirect(route('dasbor'));
 
         $sesi->refresh();
 
@@ -1641,6 +1719,34 @@ class PendaftaranUjianTest extends TestCase
         $this->assertSame($snapshotAwal, $sesi->snapshot_penilaian);
         $this->assertSame('204.0', $sesi->skor_total);
         $this->assertFalse($sesi->lulus);
+    }
+
+    private function buatSlotDalamPeriode(SlotUjian $slotAcuan, Carbon $tanggal): SlotUjian
+    {
+        return SlotUjian::create([
+            'periode_ujian_id' => $slotAcuan->periode_ujian_id,
+            'tanggal' => $tanggal->toDateString(),
+            'waktu_mulai' => $tanggal->format('H:i:s'),
+            'waktu_selesai' => $tanggal->copy()->addHours(2)->format('H:i:s'),
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+    }
+
+    private function buatSesiUntukSlot(
+        SlotUjian $slot,
+        Pengguna $pengguna,
+        StatusSesi $status = StatusSesi::SUBMITTED,
+    ): SesiUjian {
+        return SesiUjian::create([
+            'slot_ujian_id' => $slot->id,
+            'ujian_id' => $slot->periodeUjian->ujian_id,
+            'pengguna_id' => $pengguna->id,
+            'status' => $status,
+            'dimulai_pada' => now()->subHour(),
+            'diserahkan_pada' => now(),
+        ]);
     }
 
     private function buatSlotUntukUjian(Ujian $ujian, Carbon $tanggal, int $kapasitas = 30): SlotUjian
@@ -1678,7 +1784,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $mahasiswa = $this->masukSebagai('peserta');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0), 1);
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
 
         $this->buatPendaftaran($slot, $dosen, StatusPendaftaranUjian::PENDING);
 
@@ -1696,8 +1802,8 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0), 1);
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
-        $dosen = Pengguna::where('email', 'dosen@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
 
         $pendaftaran = $this->buatPendaftaran($slot, $peserta);
         $this->buatPendaftaran($slot, $dosen);
@@ -1834,6 +1940,7 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('peserta');
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => '9999999998',
             'fakultas_id' => $mahasiswa->profilPeserta->fakultas_id,
             'program_studi_id' => $mahasiswa->profilPeserta->program_studi_id,
@@ -1874,7 +1981,7 @@ class PendaftaranUjianTest extends TestCase
         $prodi = ProgramStudi::firstOrFail();
         $mahasiswa = Pengguna::create([
             'name' => 'Peserta Baru Tanpa Riwayat',
-            'email' => 'peserta-baru-'.uniqid().'@toefl.test',
+            'email' => 'peserta-baru-'.uniqid().'@ept.test',
             'password' => bcrypt('password'),
             'email_verified_at' => now(),
             'aktif' => true,
@@ -1941,6 +2048,73 @@ class PendaftaranUjianTest extends TestCase
         ]);
     }
 
+    public function test_retake_ditolak_pada_periode_yang_sama_setelah_sesi_selesai(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slotLama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+        $this->buatPendaftaran($slotLama, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+        $this->buatSesiUntukSlot($slotLama, $mahasiswa);
+
+        $slotBaru = $this->buatSlotDalamPeriode($slotLama, now()->addDays(2)->setTime(8, 0));
+
+        $this->post('/ujian/slot/'.$slotBaru->id.'/pendaftaran', [
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
+        ])->assertRedirect()
+            ->assertSessionHas('error', 'Pendaftaran ulang hanya dapat dilakukan pada periode ujian yang berbeda.');
+
+        $this->assertDatabaseMissing('pendaftaran_ujian', [
+            'slot_ujian_id' => $slotBaru->id,
+            'pengguna_id' => $mahasiswa->id,
+        ]);
+    }
+
+    public function test_retake_ditolak_pada_periode_yang_sama_setelah_sesi_dihentikan(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slotLama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+        $this->buatPendaftaran($slotLama, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+        $this->buatSesiUntukSlot($slotLama, $mahasiswa, StatusSesi::TERMINATED);
+
+        $slotBaru = $this->buatSlotDalamPeriode($slotLama, now()->addDays(2)->setTime(8, 0));
+
+        $this->post('/ujian/slot/'.$slotBaru->id.'/pendaftaran', [
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
+        ])->assertRedirect()
+            ->assertSessionHas('error', 'Pendaftaran ulang hanya dapat dilakukan pada periode ujian yang berbeda.');
+
+        $this->assertDatabaseMissing('pendaftaran_ujian', [
+            'slot_ujian_id' => $slotBaru->id,
+            'pengguna_id' => $mahasiswa->id,
+        ]);
+    }
+
+    public function test_admin_tidak_dapat_menyetujui_retake_pada_periode_yang_sama(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slotLama = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+        $this->buatPendaftaran($slotLama, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+        $this->buatSesiUntukSlot($slotLama, $mahasiswa);
+
+        $slotBaru = $this->buatSlotDalamPeriode($slotLama, now()->addDays(2)->setTime(8, 0));
+        $pendaftaranKedua = $this->buatPendaftaran(
+            $slotBaru,
+            $mahasiswa,
+            StatusPendaftaranUjian::PENDING,
+        );
+
+        $this->post('/logout');
+        $this->masukSebagai('admin');
+
+        $this->patch('/admin/pendaftaran-ujian/'.$pendaftaranKedua->id.'/setujui')
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Peserta sudah memiliki pendaftaran pada periode ujian yang sama.');
+
+        $this->assertSame(
+            StatusPendaftaranUjian::PENDING,
+            $pendaftaranKedua->fresh()->status,
+        );
+    }
+
     public function test_admin_tidak_dapat_menyetujui_pendaftaran_yang_bentrok(): void
     {
         $mahasiswa = $this->masukSebagai('peserta');
@@ -1991,7 +2165,7 @@ class PendaftaranUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->subDay()->setTime(8, 0));
-        $mahasiswa = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $this->buatPendaftaran($slot, $mahasiswa, StatusPendaftaranUjian::EXPIRED);
 
         $page = $this->get('/admin/pendaftaran-ujian/approval?f_status=expired')
@@ -2003,5 +2177,272 @@ class PendaftaranUjianTest extends TestCase
 
         $this->assertNotNull($baris);
         $this->assertSame(1, $baris['expiredCount']);
+    }
+
+    public function test_ujian_offline_tidak_ditandai_no_show_otomatis(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slot = $this->buatSlotOffline(now()->subDay()->setTime(8, 0));
+        $pendaftaran = $this->buatPendaftaran($slot, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+
+        app(TandaiPendaftaranKedaluwarsaAction::class)->execute();
+
+        $this->assertSame(StatusPendaftaranUjian::APPROVED, $pendaftaran->fresh()->status);
+    }
+
+    public function test_ujian_offline_tidak_dapat_memulai_sesi_online(): void
+    {
+        $this->travelTo(now()->setTime(10, 0));
+
+        try {
+            $mahasiswa = $this->masukSebagai('peserta');
+            $slot = $this->buatSlotOffline(now());
+            $this->buatPendaftaran($slot, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+
+            $pesan = 'Ujian ini dilaksanakan secara offline. Hadir sesuai jadwal ujian.';
+
+            $this->get('/ujian/slot/'.$slot->id.'/pemeriksaan-awal')
+                ->assertRedirect(route('ujian.jadwal'))
+                ->assertSessionHas('error', $pesan);
+
+            $this->post('/ujian/slot/'.$slot->id.'/mulai', [
+                'swafoto' => UploadedFile::fake()->image('selfie.jpg'),
+            ])->assertSessionHas('error', $pesan);
+
+            $this->assertSame(0, SesiUjian::where('slot_ujian_id', $slot->id)->count());
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_retake_offline_ditolak_pada_periode_yang_sama(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slotLama = $this->buatSlotOffline(now()->subDay()->setTime(8, 0));
+        $this->buatPendaftaran($slotLama, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+
+        app(TandaiPendaftaranKedaluwarsaAction::class)->execute();
+
+        $slotBaru = $this->buatSlotDalamPeriode($slotLama, now()->addDay()->setTime(8, 0));
+
+        $this->post('/ujian/slot/'.$slotBaru->id.'/pendaftaran', [
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
+        ])->assertRedirect()
+            ->assertSessionHas('error', 'Pendaftaran ulang hanya dapat dilakukan pada periode ujian yang berbeda.');
+
+        $this->assertDatabaseMissing('pendaftaran_ujian', [
+            'slot_ujian_id' => $slotBaru->id,
+            'pengguna_id' => $mahasiswa->id,
+        ]);
+    }
+
+    public function test_retake_offline_diperbolehkan_pada_periode_yang_berbeda(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slotLama = $this->buatSlotOffline(now()->subDay()->setTime(8, 0));
+        $this->buatPendaftaran($slotLama, $mahasiswa, StatusPendaftaranUjian::APPROVED);
+
+        app(TandaiPendaftaranKedaluwarsaAction::class)->execute();
+
+        $slotBaru = $this->buatSlotUntukUjian(
+            $slotLama->periodeUjian->ujian,
+            now()->addDays(5)->setTime(8, 0),
+        );
+
+        $this->post('/ujian/slot/'.$slotBaru->id.'/pendaftaran', [
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('pendaftaran_ujian', [
+            'slot_ujian_id' => $slotBaru->id,
+            'pengguna_id' => $mahasiswa->id,
+            'status' => StatusPendaftaranUjian::PENDING->value,
+        ]);
+    }
+
+    public function test_catatan_periode_pendaftaran_disimpan_tersanitasi(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Sanitasi Catatan Pendaftaran',
+            'mode' => ModeUjian::OFFICIAL->value,
+            'pelaksanaan' => PelaksanaanUjian::OFFLINE->value,
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+        $periodeUjian = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Sanitasi Catatan',
+            'tanggal_mulai' => now()->addDays(60)->toDateString(),
+            'tanggal_selesai' => now()->addDays(62)->toDateString(),
+            'aktif' => true,
+        ]);
+
+        $this->post('/admin/pendaftaran-ujian', [
+            'periode_ujian_id' => $periodeUjian->id,
+            'nama' => 'Pendaftaran Sanitasi Catatan',
+            'tanggal_dibuka' => now()->subDay()->toDateString(),
+            'jam_dibuka' => '08:00',
+            'tanggal_ditutup' => now()->addDay()->toDateString(),
+            'jam_ditutup' => '16:00',
+            'aktif' => true,
+            'catatan' => '<p><strong>Catatan</strong> pembayaran</p><script>alert(1)</script>',
+        ])->assertRedirect();
+
+        $periode = PeriodePendaftaranUjian::where('periode_ujian_id', $periodeUjian->id)->firstOrFail();
+
+        $this->assertStringContainsString('<strong>Catatan</strong>', (string) $periode->catatan);
+        $this->assertStringNotContainsString('<script', (string) $periode->catatan);
+    }
+
+    public function test_filter_closed_tidak_memasukkan_periode_nonaktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::firstOrFail();
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Filter Closed Nonaktif',
+            'mode' => ModeUjian::OFFICIAL->value,
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+        $periodeUjianA = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Filter A',
+            'tanggal_mulai' => now()->addDays(30)->toDateString(),
+            'tanggal_selesai' => now()->addDays(32)->toDateString(),
+            'aktif' => true,
+        ]);
+        $periodeUjianB = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => 'Periode Filter B',
+            'tanggal_mulai' => now()->addDays(40)->toDateString(),
+            'tanggal_selesai' => now()->addDays(42)->toDateString(),
+            'aktif' => true,
+        ]);
+        $closed = PeriodePendaftaranUjian::create([
+            'periode_ujian_id' => $periodeUjianA->id,
+            'nama' => 'Pendaftaran Closed',
+            'tanggal_dibuka' => now()->subDays(3)->toDateString(),
+            'jam_dibuka' => '08:00:00',
+            'tanggal_ditutup' => now()->subDays(2)->toDateString(),
+            'jam_ditutup' => '17:00:00',
+            'aktif' => true,
+        ]);
+        $inactive = PeriodePendaftaranUjian::create([
+            'periode_ujian_id' => $periodeUjianB->id,
+            'nama' => 'Pendaftaran Nonaktif',
+            'tanggal_dibuka' => now()->subDays(3)->toDateString(),
+            'jam_dibuka' => '08:00:00',
+            'tanggal_ditutup' => now()->subDays(2)->toDateString(),
+            'jam_ditutup' => '17:00:00',
+            'aktif' => false,
+        ]);
+
+        $pageClosed = $this->get('/admin/pendaftaran-ujian?f_program_tes_id='.$programTes->id.'&f_status=closed')
+            ->assertOk()
+            ->inertiaPage();
+        $idsClosed = collect($pageClosed['props']['periodePendaftaranUjian']['data'])->pluck('id');
+
+        $this->assertContains($closed->id, $idsClosed);
+        $this->assertNotContains($inactive->id, $idsClosed);
+
+        $pageInactive = $this->get('/admin/pendaftaran-ujian?f_program_tes_id='.$programTes->id.'&f_status=inactive')
+            ->assertOk()
+            ->inertiaPage();
+        $idsInactive = collect($pageInactive['props']['periodePendaftaranUjian']['data'])->pluck('id');
+
+        $this->assertContains($inactive->id, $idsInactive);
+        $this->assertNotContains($closed->id, $idsInactive);
+    }
+
+    public function test_tolak_pendaftaran_dengan_catatan_kosong_menyimpan_null_dan_catatan_panjang_tidak_dipotong(): void
+    {
+        $this->masukSebagai('admin');
+
+        $slotKosong = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $pendaftaranKosong = $this->buatPendaftaran($slotKosong, $mahasiswa);
+
+        $this->patch('/admin/pendaftaran-ujian/'.$pendaftaranKosong->id.'/tolak', [
+            'catatan_admin' => '<p><br></p>',
+        ])->assertRedirect();
+
+        $this->assertSame(StatusPendaftaranUjian::REJECTED, $pendaftaranKosong->fresh()->status);
+        $this->assertNull($pendaftaranKosong->fresh()->catatan_admin);
+
+        $slotPanjang = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDays(2)->setTime(8, 0));
+        $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
+        $pendaftaranPanjang = $this->buatPendaftaran($slotPanjang, $dosen);
+        $catatanPanjang = str_repeat('a', 600);
+
+        $this->patch('/admin/pendaftaran-ujian/'.$pendaftaranPanjang->id.'/tolak', [
+            'catatan_admin' => $catatanPanjang,
+        ])->assertRedirect();
+
+        $this->assertStringContainsString($catatanPanjang, (string) $pendaftaranPanjang->fresh()->catatan_admin);
+    }
+
+    public function test_admin_tidak_dapat_menyetujui_pendaftaran_di_luar_lingkup_prodi(): void
+    {
+        $this->masukSebagai('admin');
+        $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+        $ujian = $slot->periodeUjian->ujian;
+        $ujian->update(['lingkup' => LingkupUjian::PRODI->value]);
+        $ujian->programStudi()->sync([]);
+
+        $mahasiswa = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $pendaftaran = $this->buatPendaftaran($slot, $mahasiswa);
+
+        $this->patch('/admin/pendaftaran-ujian/'.$pendaftaran->id.'/setujui')
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Ujian ini tidak tersedia untuk program studi Anda.');
+
+        $this->assertSame(StatusPendaftaranUjian::PENDING, $pendaftaran->fresh()->status);
+    }
+
+    public function test_halaman_approval_dan_bulk_tolak_menolak_ujian_tryout(): void
+    {
+        $this->masukSebagai('admin');
+        $tryout = $this->buatUjianTryout();
+
+        $this->get('/admin/pendaftaran-ujian/approval?ujian_id='.$tryout->id)
+            ->assertRedirect()
+            ->assertSessionHasErrors('ujian_id');
+
+        $this->post('/logout');
+        $this->masukSebagai('superadmin');
+
+        $this->patch('/admin/pendaftaran-ujian/bulk/tolak-semua', [
+            'ujian_id' => $tryout->id,
+            'catatan_admin' => 'Tidak boleh memproses ujian tryout.',
+        ])->assertRedirect()->assertSessionHasErrors('ujian_id');
+    }
+
+    public function test_bukti_pembayaran_dapat_diakses_role_dengan_permission_approval_tanpa_role_admin(): void
+    {
+        $mahasiswa = $this->masukSebagai('peserta');
+        $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
+
+        $this->post('/ujian/slot/'.$slot->id.'/pendaftaran', [
+            'bukti_pembayaran' => UploadedFile::fake()->image('bukti.png'),
+        ])->assertRedirect();
+
+        $pendaftaran = PendaftaranUjian::where('slot_ujian_id', $slot->id)
+            ->where('pengguna_id', $mahasiswa->id)
+            ->firstOrFail();
+        $url = route('media.privat', ['path' => $pendaftaran->lokasi_bukti_pembayaran]);
+
+        $role = Role::create(['name' => 'verifikator-pendaftaran', 'guard_name' => 'web']);
+        $role->syncPermissions(['admin.pendaftaran-ujian.approval']);
+        $verifikator = Pengguna::factory()->create();
+        $verifikator->assignRole($role);
+
+        $this->post('/logout');
+        $this->actingAs($verifikator)->get($url)->assertOk();
     }
 }

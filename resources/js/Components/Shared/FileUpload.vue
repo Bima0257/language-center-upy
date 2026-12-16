@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from "vue";
 import { usePage } from "@inertiajs/vue3";
-import { IconUpload, IconX } from "@tabler/icons-vue";
+import { IconPencil, IconUpload, IconX } from "@tabler/icons-vue";
 
 const props = defineProps({
     modelValue: { type: Object, default: null },
@@ -13,6 +13,11 @@ const props = defineProps({
     mediaType: { type: String, default: "image" },
     previewUrl: { type: String, default: null },
     previewInDropzone: { type: Boolean, default: false },
+    previewAction: {
+        type: String,
+        default: "remove",
+        validator: (value) => ["remove", "edit"].includes(value),
+    },
     required: { type: Boolean, default: false },
     error: { type: String, default: null },
     maxSizeMb: { type: Number, default: null },
@@ -28,6 +33,23 @@ const inputRef = ref(null);
 const fileError = ref(null);
 
 const errorMessage = computed(() => props.error || fileError.value);
+const modeGantiPratinjau = computed(() => props.previewAction === "edit");
+const labelAksiPratinjau = computed(() => {
+    const aksi = modeGantiPratinjau.value ? "Ganti" : "Hapus";
+    const media = props.mediaType === "audio" ? "audio" : "gambar";
+
+    return `${aksi} ${media}`;
+});
+
+function jalankanAksiPratinjau() {
+    if (modeGantiPratinjau.value) {
+        inputRef.value?.click();
+
+        return;
+    }
+
+    remove();
+}
 
 const TIPE_GAMBAR_DIIZINKAN = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const EKSTENSI_AUDIO_DIIZINKAN = ["mp3"];
@@ -176,7 +198,7 @@ function remove() {
                 :aria-disabled="props.disabled"
             >
                 <IconUpload :size="18" class="text-text-muted" />
-                <span class="text-label-md text-text-body">{{ displayName }}</span>
+                <span class="break-words text-label-md text-text-body">{{ displayName }}</span>
                 <input
                     ref="inputRef"
                     type="file"
@@ -198,7 +220,7 @@ function remove() {
                         'border-error-red': errorMessage,
                         'pointer-events-none opacity-60': props.disabled,
                     },
-                    showInlineImagePreview ? 'p-3' : 'p-6',
+                    showInlineImagePreview ? 'p-3' : 'p-4 sm:p-6',
                 ]"
                 :aria-disabled="props.disabled"
                 @click="!props.disabled && inputRef?.click()"
@@ -213,18 +235,23 @@ function remove() {
                     <button
                         v-if="!props.disabled"
                         type="button"
-                        @click.stop="remove"
-                        class="absolute -top-2 -right-2 w-6 h-6 bg-error-red text-on-error rounded-full flex items-center justify-center hover:bg-error-container hover:text-on-error-container transition-colors shadow-xs font-semibold"
-                        title="Hapus gambar"
+                        @click.stop="jalankanAksiPratinjau"
+                        class="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center transition-colors shadow-xs font-semibold"
+                        :class="modeGantiPratinjau
+                            ? 'bg-secondary text-on-secondary hover:bg-secondary/90'
+                            : 'bg-error-red text-on-error hover:bg-error-container hover:text-on-error-container'"
+                        :title="labelAksiPratinjau"
+                        :aria-label="labelAksiPratinjau"
                     >
-                        <IconX :size="14" />
+                        <IconPencil v-if="modeGantiPratinjau" :size="14" />
+                        <IconX v-else :size="14" />
                     </button>
                 </template>
                 <template v-else>
                     <IconUpload class="mx-auto text-text-muted mb-2" :size="24" stroke="1.5" />
-                    <p class="text-label-md text-text-body font-medium">{{ displayName }}</p>
+                    <p class="break-words text-label-md text-text-body font-medium">{{ displayName }}</p>
                 </template>
-                <p v-if="hint" class="text-xs text-text-muted mt-1">{{ hint }}</p>
+                <p v-if="hint" class="mt-1 break-words text-xs text-text-muted">{{ hint }}</p>
             </div>
             <input
                 ref="inputRef"
@@ -255,11 +282,16 @@ function remove() {
                 <button
                     v-if="!props.disabled"
                     type="button"
-                    @click="remove"
-                     class="absolute -top-2 -right-2 w-6 h-6 bg-error-red text-on-error rounded-full flex items-center justify-center hover:bg-error-container hover:text-on-error-container transition-colors shadow-xs font-semibold"
-                    :title="mediaType === 'audio' ? 'Hapus audio' : 'Hapus gambar'"
+                    @click="jalankanAksiPratinjau"
+                    class="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center transition-colors shadow-xs font-semibold"
+                    :class="modeGantiPratinjau
+                        ? 'bg-secondary text-on-secondary hover:bg-secondary/90'
+                        : 'bg-error-red text-on-error hover:bg-error-container hover:text-on-error-container'"
+                    :title="labelAksiPratinjau"
+                    :aria-label="labelAksiPratinjau"
                 >
-                    <IconX :size="14" />
+                    <IconPencil v-if="modeGantiPratinjau" :size="14" />
+                    <IconX v-else :size="14" />
                 </button>
             </div>
         </template>

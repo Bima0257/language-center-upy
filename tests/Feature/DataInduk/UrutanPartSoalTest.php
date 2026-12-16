@@ -25,7 +25,7 @@ class UrutanPartSoalTest extends TestCase
 
     private function masukAdmin(): void
     {
-        $pengguna = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -151,7 +151,7 @@ class UrutanPartSoalTest extends TestCase
         $this->assertSame($idsAwal, $urutanAktif);
     }
 
-    public function test_pengurutan_menyinkronkan_ujian_nonaktif(): void
+    public function test_pengurutan_global_tidak_menimpa_urutan_ujian_nonaktif(): void
     {
         $this->masukAdmin();
 
@@ -181,7 +181,12 @@ class UrutanPartSoalTest extends TestCase
             ->orderBy('urutan')
             ->pluck('part_soal_id')
             ->all();
+        $urutanGlobal = PartSoal::whereIn('id', $reversed)
+            ->orderBy('urutan')
+            ->pluck('id')
+            ->all();
 
-        $this->assertSame($reversed, $urutanNonaktif);
+        $this->assertSame($idsAwal, $urutanNonaktif);
+        $this->assertSame($reversed, $urutanGlobal);
     }
 }

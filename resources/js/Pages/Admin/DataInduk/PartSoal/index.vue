@@ -46,12 +46,6 @@ const showDetail = ref(false);
 const partSoalDetail = ref(null);
 
 const modalForm = computed(() => creating.value ? form : editForm);
-const izinAkses = computed(() => page.props.auth?.permissions || []);
-const punyaIzin = (nama) => izinAkses.value.includes(nama);
-const canCreatePart = computed(() => punyaIzin('admin.data-induk.part-soal.simpan'));
-const canReorderPart = computed(() => punyaIzin('admin.data-induk.part-soal.urutkan'));
-const canUpdatePart = computed(() => punyaIzin('admin.data-induk.part-soal.perbarui'));
-const canDeletePart = computed(() => punyaIzin('admin.data-induk.part-soal.hapus'));
 
 const bankFilter = ref(props.bankSoalTerpilihId ? String(props.bankSoalTerpilihId) : '');
 const programTesFilter = ref(props.programTesTerpilihId ? String(props.programTesTerpilihId) : '');
@@ -79,6 +73,17 @@ watch(bankFilter, () => {
 
 const bankSoalTerpilih = computed(() => props.bankSoal.find((bank) => String(bank.id) === String(bankFilter.value)) || null);
 const programTesTerpilih = computed(() => props.programTes.find((programTes) => String(programTes.id) === String(programTesFilter.value)) || null);
+const izinAkses = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => izinAkses.value.includes(nama);
+const bankNonaktif = computed(() => bankSoalTerpilih.value !== null && bankSoalTerpilih.value.aktif === false);
+const canCreatePart = computed(() =>
+    punyaIzin('admin.data-induk.part-soal.simpan')
+    && !bankNonaktif.value
+    && props.opsiSection.length > 0,
+);
+const canReorderPart = computed(() => punyaIzin('admin.data-induk.part-soal.urutkan') && !bankNonaktif.value);
+const canUpdatePart = computed(() => punyaIzin('admin.data-induk.part-soal.perbarui') && !bankNonaktif.value);
+const canDeletePart = computed(() => punyaIzin('admin.data-induk.part-soal.hapus') && !bankNonaktif.value);
 
 const ringkasanBankSoal = computed(() => {
     const groups = new Map(props.bankSoal.map((bank) => [String(bank.id), {
@@ -163,7 +168,7 @@ watch(kelompokSection, (groups) => {
 }, { immediate: true });
 
 function onReorder(sectionId, evt) {
-    if (!canReorderPart.value || reordering.value) return;
+    if (!canReorderPart.value || bankNonaktif.value || reordering.value) return;
 
     const adaPartTerkunci = props.partSoal.some(
         (part) => String(part.section_id) === String(sectionId) && part.dipakai_ujian_aktif,
@@ -215,7 +220,7 @@ function submit() {
 }
 
 function startEdit(partSoal) {
-    if (!canUpdatePart.value || partSoal.dipakai_ujian_aktif) return;
+    if (!canUpdatePart.value || partSoal.dipakai_ujian_aktif || bankNonaktif.value) return;
 
     creating.value = false;
     partSoalYangDiedit.value = partSoal;
@@ -230,7 +235,7 @@ function startEdit(partSoal) {
 }
 
 function saveEdit() {
-    if (!canUpdatePart.value) return;
+    if (!canUpdatePart.value || bankNonaktif.value) return;
 
     editForm.put(route('admin.data-induk.part-soal.perbarui', partSoalYangDiedit.value.id), {
         preserveScroll: true,
@@ -253,9 +258,9 @@ function closeDetail() {
 }
 
 async function destroy(partSoal) {
-    if (!canDeletePart.value || partSoal.dipakai_ujian_aktif) return;
+    if (!canDeletePart.value || partSoal.dipakai_ujian_aktif || bankNonaktif.value) return;
 
-    if (!await confirm.confirm(`Hapus partSoal "${partSoal.nama}"?`)) return;
+    if (!await confirm.confirm(`Hapus part soal "${partSoal.nama}"? Part yang masih dipakai ujian nonaktif akan dilepas dari ujian tersebut.`)) return;
     router.delete(route('admin.data-induk.part-soal.hapus', partSoal.id), { preserveScroll: true });
 }
 </script>
@@ -292,6 +297,9 @@ async function destroy(partSoal) {
                 />
 
                 <BaseCard :padding="false" class="border-t-0! overflow-hidden">
+                    <div v-if="bankNonaktif" class="border-b border-outline-variant/30 bg-surface-container-low px-5 py-3 text-sm text-text-muted">
+                        Bank soal nonaktif. Part soal hanya dapat dilihat dan tidak dapat ditambah, diubah, diurutkan, atau dihapus.
+                    </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30 px-5 py-3.5">
                         <h2 class="text-title-lg font-semibold text-text-heading">Daftar Part Soal</h2>
                         <div class="flex items-center gap-2">

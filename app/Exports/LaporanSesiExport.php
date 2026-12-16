@@ -57,6 +57,7 @@ class LaporanSesiExport implements FromQuery, WithColumnWidths, WithHeadings, Wi
 
         $ujian = $sesi->ujian ?? $sesi->slotUjian?->periodeUjian?->ujian;
         $status = $sesi->status;
+        $tidakSah = $sesi->status_tinjauan === 'tidak_sah';
 
         return [
             $this->nomor,
@@ -67,15 +68,13 @@ class LaporanSesiExport implements FromQuery, WithColumnWidths, WithHeadings, Wi
             $sesi->created_at?->format('d/m/Y H:i') ?? '-',
             $this->statusLabel($status),
             $this->tinjauanLabel($sesi->status_tinjauan),
-            in_array($sesi->status_tinjauan, ['ujian_ulang', 'dibatalkan'], true)
-                || $sesi->skor_total === null
-                    ? '-'
-                    : $sesi->skor_total.'/'.($sesi->skor_total_maksimum ?? '-'),
+            $tidakSah || $sesi->skor_total === null
+                ? '-'
+                : $sesi->skor_total.'/'.($sesi->skor_total_maksimum ?? '-'),
             $sesi->jumlah_pelanggaran,
-            in_array($sesi->status_tinjauan, ['ujian_ulang', 'dibatalkan'], true)
-                || $sesi->lulus === null
-                    ? '-'
-                    : ($sesi->lulus ? 'Lulus' : 'Tidak Lulus'),
+            $tidakSah || $sesi->lulus === null
+                ? '-'
+                : ($sesi->lulus ? 'Lulus' : 'Tidak Lulus'),
         ];
     }
 
@@ -103,8 +102,7 @@ class LaporanSesiExport implements FromQuery, WithColumnWidths, WithHeadings, Wi
     {
         return match ($status) {
             'sah' => 'Sah',
-            'ujian_ulang' => 'Ujian Ulang',
-            'dibatalkan' => 'Dibatalkan',
+            'tidak_sah' => 'Tidak Sah',
             default => '-',
         };
     }

@@ -25,7 +25,7 @@ class InterpretasiSkorTest extends TestCase
 
     private function masukSebagai(string $peran): Pengguna
     {
-        $pengguna = Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $pengguna->email,
@@ -287,6 +287,25 @@ class InterpretasiSkorTest extends TestCase
         $this->assertDatabaseMissing('interpretasi_skor', ['id' => $interpretasiSkor->id]);
     }
 
+    public function test_menghapus_rentang_atas_menandai_interpretasi_belum_lengkap(): void
+    {
+        $this->masukSebagai('superadmin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $skema = $this->skema($programTes);
+        $interpretasiSkor = InterpretasiSkor::where('skema_penilaian_id', $skema->id)
+            ->where('skor_minimum', 380)
+            ->firstOrFail();
+
+        $this->delete("/admin/data-induk/interpretasi-skor/{$interpretasiSkor->id}")
+            ->assertRedirect();
+
+        $page = $this->get("/admin/data-induk/aturan-penilaian/program-tes/{$programTes->id}")
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertFalse($page['props']['interpretasiLengkap']);
+    }
+
     public function test_admin_dapat_menyimpan_interpretasi_skor_secara_massal(): void
     {
         $this->masukSebagai('admin');
@@ -416,6 +435,62 @@ class InterpretasiSkorTest extends TestCase
         $this->assertDatabaseMissing('interpretasi_skor', [
             'skema_penilaian_id' => $skema->id,
             'skor_minimum' => 401,
+        ]);
+    }
+
+    public function test_bulk_interpretasi_skor_menolak_skema_dari_program_tes_lain(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $programTesLain = ProgramTes::create([
+            'kode' => '779',
+            'nama' => 'Program Tes Lain Interpretasi Skor',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+        $skema = $this->skema($programTes);
+
+        $this->post("/admin/data-induk/interpretasi-skor/program-tes/{$programTesLain->id}/tambah-massal", [
+            'skema_penilaian_id' => $skema->id,
+            'interpretasi_skor' => [
+                [
+                    'skor_minimum' => 401,
+                    'skor_maksimum' => 449,
+                    'tingkat_cefr' => 'C1',
+                    'label_tingkat' => 'Advanced',
+                    'lulus' => true,
+                ],
+            ],
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('interpretasi_skor', [
+            'skema_penilaian_id' => $skema->id,
+            'skor_minimum' => 401,
+        ]);
+    }
+
+    public function test_bulk_interpretasi_skor_dengan_gap_ditolak(): void
+    {
+        $this->masukSebagai('admin');
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $skema = $this->skema($programTes);
+
+        $this->post("/admin/data-induk/interpretasi-skor/program-tes/{$programTes->id}/tambah-massal", [
+            'skema_penilaian_id' => $skema->id,
+            'interpretasi_skor' => [
+                [
+                    'skor_minimum' => 402,
+                    'skor_maksimum' => 449,
+                    'tingkat_cefr' => 'C1',
+                    'label_tingkat' => 'Advanced',
+                    'lulus' => true,
+                ],
+            ],
+        ])->assertSessionHasErrors('interpretasi_skor');
+
+        $this->assertDatabaseMissing('interpretasi_skor', [
+            'skema_penilaian_id' => $skema->id,
+            'skor_minimum' => 402,
         ]);
     }
 }

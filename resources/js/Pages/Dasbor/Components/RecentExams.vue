@@ -10,17 +10,13 @@ function judulSesi(sesi) {
     return sesi.ujian?.judul || sesi.slot_ujian?.periode_ujian?.ujian?.judul || 'Ujian';
 }
 
-function hasilDibatalkan(sesi) {
-    return ['ujian_ulang', 'dibatalkan'].includes(sesi.status_tinjauan);
+function hasilTidakSah(sesi) {
+    return sesi.status_tinjauan === 'tidak_sah';
 }
 
 function statusSesi(sesi) {
-    if (sesi.status_tinjauan === 'ujian_ulang') {
-        return { label: 'Ujian Ulang', class: 'text-warning' };
-    }
-
-    if (sesi.status_tinjauan === 'dibatalkan') {
-        return { label: 'Dibatalkan', class: 'text-error-red' };
+    if (sesi.status_tinjauan === 'tidak_sah') {
+        return { label: 'Tidak Sah', class: 'text-error-red' };
     }
 
     if (sesi.status === 'in_progress') {
@@ -35,12 +31,8 @@ function statusSesi(sesi) {
 }
 
 function tautanSesi(sesi) {
-    if (hasilDibatalkan(sesi)) {
+    if (hasilTidakSah(sesi)) {
         return null;
-    }
-
-    if (sesi.status === 'submitted') {
-        return route('ujian.hasil', sesi.id);
     }
 
     if (sesi.status === 'in_progress') {
@@ -76,7 +68,7 @@ function tautanSesi(sesi) {
                 <div class="flex shrink-0 items-center gap-2">
                     <div class="text-right">
                         <p
-                            v-if="sesi.status === 'submitted' && !hasilDibatalkan(sesi)"
+                            v-if="sesi.status === 'submitted' && !hasilTidakSah(sesi)"
                             class="text-title-lg font-bold"
                             :class="sesi.lulus ? 'text-success' : 'text-warning'"
                         >

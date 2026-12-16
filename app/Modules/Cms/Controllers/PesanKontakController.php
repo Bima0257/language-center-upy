@@ -3,6 +3,7 @@
 namespace App\Modules\Cms\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Cms\FilterPesanKontakRequest;
 use App\Models\PesanKontak;
 use App\Modules\Cms\Services\LayananPesanKontak;
 use Illuminate\Http\RedirectResponse;
@@ -15,10 +16,18 @@ class PesanKontakController extends Controller
         private LayananPesanKontak $layananPesanKontak,
     ) {}
 
-    public function index(): Response
+    public function index(FilterPesanKontakRequest $request): Response
     {
+        $validated = $request->validated();
+        $filters = [
+            'q' => $validated['q'] ?? null,
+            'status' => $validated['f_status'] ?? null,
+        ];
+        $perPage = (int) ($validated['per_page'] ?? 15);
+
         return Inertia::render('Admin/Cms/PesanKontak/index', [
-            'pesanKontak' => $this->layananPesanKontak->dataDaftar(),
+            'pesanKontak' => $this->layananPesanKontak->dataDaftar($filters, $perPage),
+            'filters' => $filters,
         ]);
     }
 

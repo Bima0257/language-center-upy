@@ -8,6 +8,7 @@ import {
     jenisPesertaOptions,
     labelIdentitasPeserta,
 } from '@/constants/jenisPeserta';
+import { jenisKelaminOptions } from '@/constants/jenisKelamin';
 
 const props = defineProps({
     profil: { type: Object, default: null },
@@ -19,18 +20,22 @@ const props = defineProps({
     fakultas: { type: Array, default: () => [] },
     programStudi: { type: Array, default: () => [] },
     fotoUrl: { type: String, default: null },
+    ktmUrl: { type: String, default: null },
 });
 
 const form = useForm({
     jenis_peserta: props.profil?.jenis_peserta || props.jenisPeserta || 'mahasiswa',
+    jenis_kelamin: props.profil?.jenis_kelamin || '',
     nomor_identitas: props.profil?.nomor_identitas || '',
     fakultas_id: props.profil?.fakultas_id || '',
     program_studi_id: props.profil?.program_studi_id || '',
     tahun_mulai: props.profil?.tahun_mulai || '',
     foto: null,
+    ktm: null,
 });
 
 const jenis = computed(() => form.jenis_peserta || 'mahasiswa');
+const dataIdentitasTerkunci = computed(() => props.identitasTerkunci || props.prodiTerkunci);
 const memerlukanAkademik = computed(() => ['mahasiswa', 'dosen'].includes(jenis.value));
 const memerlukanTahun = computed(() => jenis.value === 'mahasiswa');
 const memerlukanNomorAngka = computed(() => ['mahasiswa', 'dosen'].includes(jenis.value));
@@ -41,6 +46,14 @@ const programStudiTersaring = computed(() => {
 
     return props.programStudi.filter((prodi) => prodi.fakultas_id === form.fakultas_id);
 });
+
+function labelFakultas(item) {
+    return `${item.nama}${item.aktif === false ? ' — nonaktif' : ''}`;
+}
+
+function labelProgramStudi(item) {
+    return `${item.nama}${item.aktif === false ? ' — nonaktif' : ''}`;
+}
 const nomorIdentitas = computed({
     get: () => form.nomor_identitas,
     set: (nilai) => {
@@ -67,6 +80,9 @@ watch(jenis, (jenisBaru) => {
 });
 
 const bisaSimpan = computed(() => {
+    if (!form.foto && !props.fotoUrl) return false;
+    if (jenis.value === 'mahasiswa' && !form.ktm && !props.ktmUrl) return false;
+    if (!form.jenis_kelamin) return false;
     if (!form.nomor_identitas) return false;
     if (memerlukanAkademik.value && (!form.fakultas_id || !form.program_studi_id)) return false;
     if (memerlukanTahun.value && !form.tahun_mulai) return false;
@@ -109,9 +125,26 @@ function submit() {
                                 preview-in-dropzone
                                 preview-height-class="max-h-44"
                                 placeholder="Pilih foto wajah"
-                                :hint="`Opsional. Gunakan foto wajah yang jelas. Foto ini tampil di profil dan digunakan untuk verifikasi identitas. Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, dimensi maks. ${$page.props.image?.maxDimension ?? 6000}×${$page.props.image?.maxDimension ?? 6000}px, otomatis dikompres.`"
+                                :hint="`Wajib. Gunakan foto wajah yang jelas. Foto ini tampil di profil dan digunakan untuk verifikasi identitas. Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, dimensi maks. ${$page.props.image?.maxDimension ?? 6000}×${$page.props.image?.maxDimension ?? 6000}px, otomatis dikompres.`"
                                 :preview-url="fotoUrl"
                                 :error="form.errors.foto"
+                                required
+                            />
+                        </div>
+
+                        <div v-if="jenis === 'mahasiswa'" class="min-w-0 sm:col-span-2">
+                            <FileUpload
+                                v-model="form.ktm"
+                                label="Kartu Tanda Mahasiswa (KTM)"
+                                accept="image/jpeg,image/png,image/webp"
+                                variant="dropzone"
+                                preview-in-dropzone
+                                preview-height-class="max-h-44"
+                                placeholder="Pilih foto/scan KTM"
+                                :hint="`Wajib untuk mahasiswa. Gunakan foto/scan KTM yang jelas. Maks. ${$page.props.image?.uploadMaxMb ?? 5}MB, dimensi maks. ${$page.props.image?.maxDimension ?? 6000}×${$page.props.image?.maxDimension ?? 6000}px, otomatis dikompres.`"
+                                :preview-url="ktmUrl"
+                                :error="form.errors.ktm"
+                                required
                             />
                         </div>
 
@@ -131,10 +164,22 @@ function submit() {
                         </div>
 
                         <div class="min-w-0">
+                            <BaseFieldLabel value="Jenis Kelamin" required />
+                            <BaseRadio
+                                v-model="form.jenis_kelamin"
+                                name="jenis_kelamin"
+                                :options="jenisKelaminOptions"
+                                inline
+                                :disabled="dataIdentitasTerkunci"
+                            />
+                            <BaseInputError :message="form.errors.jenis_kelamin" />
+                        </div>
+
+                        <div class="min-w-0">
                             <BaseFieldLabel
                                 for="identitas-nomor"
                                 :value="labelIdentitas"
-                                :required="!identitasTerkunci"
+                                :required="!dataIdentitasTerkunci"
                             />
                             <BaseInput
                                 id="identitas-nomor"
@@ -145,16 +190,16 @@ function submit() {
                                 :pattern="memerlukanNomorAngka ? '[0-9]*' : undefined"
                                 maxlength="30"
                                 :placeholder="`Masukkan ${labelIdentitas}`"
-                                :disabled="identitasTerkunci"
-                                :required="!identitasTerkunci"
+                                :disabled="dataIdentitasTerkunci"
+                                :required="!dataIdentitasTerkunci"
                                 :aria-invalid="Boolean(form.errors.nomor_identitas)"
                             />
                             <BaseInputError :message="form.errors.nomor_identitas" />
                             <p
-                                v-if="identitasTerkunci"
+                                v-if="dataIdentitasTerkunci"
                                 class="mt-2 rounded-lg border border-info/25 bg-info-container px-3 py-2 text-[13px] leading-relaxed text-on-info-container"
                             >
-                                Nomor identitas terkunci karena pendaftaran ujian sudah disetujui. Hubungi admin untuk perubahan.
+                                Data identitas (nomor identitas, jenis kelamin, dan tahun angkatan) terkunci karena pendaftaran ujian sudah disetujui. Hubungi admin untuk perubahan.
                             </p>
                         </div>
 
@@ -165,7 +210,7 @@ function submit() {
                                     :options="fakultas"
                                     label="Fakultas"
                                     placeholder="Pilih fakultas"
-                                    option-label="nama"
+                                    :option-label="labelFakultas"
                                     option-value="id"
                                     size="form"
                                     wrap-options
@@ -181,7 +226,7 @@ function submit() {
                                     :options="programStudiTersaring"
                                     label="Program Studi"
                                     :placeholder="form.fakultas_id ? 'Pilih program studi' : 'Pilih fakultas terlebih dahulu'"
-                                    option-label="nama"
+                                    :option-label="labelProgramStudi"
                                     option-value="id"
                                     size="form"
                                     wrap-options
@@ -207,6 +252,7 @@ function submit() {
                                     min="2000"
                                     :max="tahunMaksimal"
                                     placeholder="Contoh: 2025"
+                                    :disabled="dataIdentitasTerkunci"
                                     required
                                     :aria-invalid="Boolean(form.errors.tahun_mulai)"
                                 />

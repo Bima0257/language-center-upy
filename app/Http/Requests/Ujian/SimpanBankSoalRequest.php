@@ -23,7 +23,13 @@ class SimpanBankSoalRequest extends FormRequest
                 'uuid',
                 Rule::exists('program_tes', 'id')->where(fn ($query) => $query->where('aktif', true)),
             ],
-            'nama' => ['required', 'string', 'max:255'],
+            'nama' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('bank_soal', 'nama')
+                    ->where(fn ($query) => $query->where('program_tes_id', (string) $this->input('program_tes_id'))),
+            ],
             'deskripsi' => ['nullable', 'string'],
             'aktif' => ['boolean'],
         ];

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import InformasiPeserta from '@/Pages/Pengawas/TinjauanSesi/Components/InformasiPeserta.vue';
@@ -32,11 +32,25 @@ const koreksiForm = useForm({
     catatan_koreksi: '',
 });
 
-function submitReview() {
-    reviewForm.post(route('pengawas.sesi.tinjauan', props.sesiUjian.id));
+async function submitReview() {
+    if (!canReview.value) return;
+
+    if (reviewForm.status_tinjauan === 'tidak_sah') {
+        const lanjut = await confirm.confirm(
+            'Keputusan Tidak Sah akan mencabut sertifikat peserta (jika ada) dan membuka kesempatan ujian ulang. Lanjutkan?',
+        );
+
+        if (!lanjut) return;
+    }
+
+    reviewForm.post(route('pengawas.sesi.tinjauan', props.sesiUjian.id), {
+        preserveScroll: true,
+    });
 }
 
 function bukaKoreksi() {
+    if (!canCorrect.value) return;
+
     koreksiForm.clearErrors();
     koreksiForm.status_tinjauan = props.sesiUjian.status_tinjauan || '';
     koreksiForm.catatan_koreksi = '';
@@ -44,6 +58,8 @@ function bukaKoreksi() {
 }
 
 function submitKoreksi() {
+    if (!canCorrect.value) return;
+
     koreksiForm.post(route('admin.pengawasan.sesi.koreksi', props.sesiUjian.id), {
         preserveScroll: true,
         onSuccess: () => {
@@ -53,18 +69,46 @@ function submitKoreksi() {
 }
 
 const terminateForm = useForm({
-    alasan: 'Dihentikan oleh pengawas.',
+    alasan: '',
 });
 
 async function terminateSession() {
-    if (!await confirm.confirm('Yakin ingin menghentikan sesi ujian ini?')) return;
-    terminateForm.post(route('pengawas.sesi.hentikan', props.sesiUjian.id));
+    if (!canTerminate.value) return;
+    if (!await confirm.confirm('Yakin ingin menghentikan sesi ujian ini? Sesi akan ditandai untuk ditinjau.')) return;
+
+    terminateForm.post(route('pengawas.sesi.hentikan', props.sesiUjian.id), {
+        preserveScroll: true,
+    });
 }
 
-function refresh() {
-    router.reload({ preserveScroll: true, only: ['sesiUjian'] });
+const REFRESH_INTERVAL_MS = 10000;
+let refreshInterval = null;
+let refreshInFlight = false;
+
+function refreshSesi() {
+    if (refreshInFlight) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (reviewForm.processing || koreksiForm.processing || terminateForm.processing) return;
+
+    refreshInFlight = true;
+
+    router.reload({
+        only: ['sesiUjian'],
+        preserveScroll: true,
+        preserveState: true,
+        onFinish: () => {
+            refreshInFlight = false;
+        },
+    });
 }
 
+onMounted(() => {
+    refreshInterval = setInterval(refreshSesi, REFRESH_INTERVAL_MS);
+});
+
+onUnmounted(() => {
+    if (refreshInterval) clearInterval(refreshInterval);
+});
 </script>
 
 <template>
@@ -75,12 +119,6 @@ function refresh() {
         :back-href="route('pengawas.dasbor')"
         back-label="Monitoring Ujian"
     >
-        <div class="flex justify-end mb-4">
-            <button @click="refresh"
-                    class="bg-surface-white border border-outline-variant text-primary px-5 py-2 rounded-full text-label-md font-semibold hover:bg-surface-container-low transition-all active:scale-95">
-                Refresh → Segarkan
-            </button>
-        </div>
         <div class="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)] lg:gap-5">
             <InformasiPeserta
                 :sesi-ujian="sesiUjian"

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Identity;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
@@ -48,6 +49,7 @@ class StoreUserBulkRequest extends FormRequest
             'users.*.role_ids' => ['required', 'array', 'min:1'],
             'users.*.role_ids.*' => ['uuid', 'exists:roles,id'],
             'users.*.jenis_peserta' => ['nullable', Rule::enum(JenisPeserta::class)],
+            'users.*.jenis_kelamin' => ['nullable', Rule::enum(JenisKelamin::class)],
             'users.*.nomor_identitas' => ['nullable', 'string', 'max:30', Rule::unique('profil_peserta', 'nomor_identitas')],
             'users.*.program_studi_id' => ['nullable', 'uuid', Rule::exists('program_studi', 'id')->where('aktif', true)],
             'users.*.tahun_mulai' => ['nullable', 'integer', 'min:2000', 'max:'.(date('Y') + 1)],
@@ -66,8 +68,35 @@ class StoreUserBulkRequest extends FormRequest
             }
 
             $nomorTerpakai = [];
+            $usernameTerpakai = [];
+            $emailTerpakai = [];
 
             foreach ((array) $this->input('users', []) as $index => $user) {
+                $username = trim((string) ($user['username'] ?? ''));
+                $email = Str::lower(trim((string) ($user['email'] ?? '')));
+
+                if ($username !== '') {
+                    if (isset($usernameTerpakai[$username])) {
+                        $validator->errors()->add(
+                            "users.{$index}.username",
+                            'Username duplikat dalam daftar.',
+                        );
+                    } else {
+                        $usernameTerpakai[$username] = true;
+                    }
+                }
+
+                if ($email !== '') {
+                    if (isset($emailTerpakai[$email])) {
+                        $validator->errors()->add(
+                            "users.{$index}.email",
+                            'Email duplikat dalam daftar.',
+                        );
+                    } else {
+                        $emailTerpakai[$email] = true;
+                    }
+                }
+
                 $roleIds = array_values(array_filter((array) ($user['role_ids'] ?? [])));
 
                 if ($roleIds === []) {
@@ -86,6 +115,14 @@ class StoreUserBulkRequest extends FormRequest
                 $jenisPeserta = JenisPeserta::tryFrom((string) ($user['jenis_peserta'] ?? ''))
                     ?? JenisPeserta::MAHASISWA;
                 $nomorIdentitas = trim((string) ($user['nomor_identitas'] ?? ''));
+                $jenisKelamin = trim((string) ($user['jenis_kelamin'] ?? ''));
+
+                if ($jenisKelamin === '') {
+                    $validator->errors()->add(
+                        "users.{$index}.jenis_kelamin",
+                        'Jenis kelamin wajib dipilih untuk peserta.',
+                    );
+                }
 
                 if ($nomorIdentitas === '') {
                     $validator->errors()->add(

@@ -7,7 +7,6 @@ use App\Enums\StatusSertifikat;
 use App\Enums\StatusSesi;
 use App\Enums\TipeNotifikasi;
 use App\Exceptions\PesanPenggunaException;
-use App\Models\Pengaturan;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
@@ -20,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 
 class TerbitkanSertifikat
 {
+    private const MASA_BERLAKU_HARI = 365;
+
     public function __construct(
         private SertifikatRepositoryInterface $sertifikatRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
@@ -60,7 +61,7 @@ class TerbitkanSertifikat
         }
 
         if ($sesi->status_tinjauan !== null && $sesi->status_tinjauan !== 'sah') {
-            throw new PesanPenggunaException('Sertifikat tidak dapat diterbitkan karena hasil ujian sudah dibatalkan atau menunggu ujian ulang.');
+            throw new PesanPenggunaException('Sertifikat tidak dapat diterbitkan karena hasil ujian tidak sah.');
         }
 
         if ($sesi->ditandai && $sesi->status_tinjauan !== 'sah') {
@@ -106,8 +107,9 @@ class TerbitkanSertifikat
                     tipe: TipeNotifikasi::SERTIFIKAT_TERBIT,
                     judul: 'Sertifikat aktif kembali',
                     pesan: "Sertifikat Anda untuk ujian {$ujian->judul} telah diaktifkan kembali.",
-                    url: route('ujian.sertifikat.detail', $sertifikat->id),
+                    url: route('ujian.sertifikat.detail', $sertifikat->id, false),
                     data: ['sertifikat_id' => $sertifikat->id],
+                    kunci: "sertifikat-aktif-kembali:{$sertifikat->id}:".($sertifikat->updated_at?->getTimestamp() ?? now()->getTimestamp()),
                 ));
 
                 return $sertifikat;
@@ -123,13 +125,12 @@ class TerbitkanSertifikat
         }
 
         $diterbitkanPada = now();
-        $validityDays = max(1, (int) Pengaturan::ambil('certificate_validity_days', 365));
 
         $sertifikat = $this->sertifikatRepo->create([
             'sesi_ujian_id' => $sesi->id,
             'nomor_sertifikat' => $this->layananNomor->buat($ujian->programTes, $diterbitkanPada),
             'diterbitkan_pada' => $diterbitkanPada,
-            'berlaku_hingga' => $diterbitkanPada->copy()->addDays($validityDays)->toDateString(),
+            'berlaku_hingga' => $diterbitkanPada->copy()->addDays(self::MASA_BERLAKU_HARI)->toDateString(),
             'status' => StatusSertifikat::AKTIF->value,
         ]);
 
@@ -148,8 +149,9 @@ class TerbitkanSertifikat
             tipe: TipeNotifikasi::SERTIFIKAT_TERBIT,
             judul: 'Sertifikat terbit',
             pesan: "Sertifikat Anda untuk ujian {$ujian->judul} telah diterbitkan.",
-            url: route('ujian.sertifikat.detail', $sertifikat->id),
+            url: route('ujian.sertifikat.detail', $sertifikat->id, false),
             data: ['sertifikat_id' => $sertifikat->id],
+            kunci: "sertifikat-terbit:{$sertifikat->id}",
         ));
 
         $this->bersihkanKegagalan($sesi);
@@ -159,7 +161,7 @@ class TerbitkanSertifikat
 
     private function bolehDiterbitkan(SesiUjian $sesi): bool
     {
-        if (in_array($sesi->status_tinjauan, ['ujian_ulang', 'dibatalkan'], true)) {
+        if ($sesi->status_tinjauan === 'tidak_sah') {
             return false;
         }
 

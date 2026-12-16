@@ -26,7 +26,7 @@ class UnggahIdentitasTest extends TestCase
 
         $this->seed();
 
-        $this->pengguna = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $this->pengguna = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $this->fakultas = Fakultas::where('kode', 'FKIP')->firstOrFail();
         $this->programStudi = ProgramStudi::where('kode', 'PBI')->firstOrFail();
 
@@ -43,6 +43,7 @@ class UnggahIdentitasTest extends TestCase
     {
         return [
             'jenis_peserta' => 'mahasiswa',
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => '2200010001',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -50,15 +51,25 @@ class UnggahIdentitasTest extends TestCase
         ];
     }
 
+    public function test_jenis_kelamin_wajib_dipilih(): void
+    {
+        $payload = $this->dataIdentitas();
+        unset($payload['jenis_kelamin']);
+
+        $this->post('/onboarding/upload-identity', $payload)
+            ->assertSessionHasErrors('jenis_kelamin');
+    }
+
     public function test_dosen_wajib_mengisi_fakultas_dan_prodi(): void
     {
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'dosen@toefl.test',
+            'email' => 'dosen@ept.test',
             'password' => 'password',
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => '2200010002',
         ])->assertSessionHasErrors(['fakultas_id', 'program_studi_id']);
     }
@@ -67,11 +78,12 @@ class UnggahIdentitasTest extends TestCase
     {
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'dosen@toefl.test',
+            'email' => 'dosen@ept.test',
             'password' => 'password',
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'perempuan',
             'nomor_identitas' => '2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -79,6 +91,7 @@ class UnggahIdentitasTest extends TestCase
 
         $this->assertDatabaseHas('profil_peserta', [
             'jenis_peserta' => 'dosen',
+            'jenis_kelamin' => 'perempuan',
             'nomor_identitas' => '2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -89,11 +102,12 @@ class UnggahIdentitasTest extends TestCase
     {
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'dosen@toefl.test',
+            'email' => 'dosen@ept.test',
             'password' => 'password',
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => '2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -122,6 +136,7 @@ class UnggahIdentitasTest extends TestCase
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => '2200010001',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $programStudiLain->id,
@@ -132,6 +147,7 @@ class UnggahIdentitasTest extends TestCase
     public function test_mahasiswa_wajib_mengisi_tahun_angkatan(): void
     {
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => '2200010001',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -163,11 +179,12 @@ class UnggahIdentitasTest extends TestCase
     {
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'dosen@toefl.test',
+            'email' => 'dosen@ept.test',
             'password' => 'password',
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => 'NIDN2200010002',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -178,11 +195,12 @@ class UnggahIdentitasTest extends TestCase
     {
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'dosen@toefl.test',
+            'email' => 'dosen@ept.test',
             'password' => 'password',
         ]);
 
         $this->post('/onboarding/upload-identity', [
+            'jenis_kelamin' => 'perempuan',
             'nomor_identitas' => '2200019997',
             'fakultas_id' => $this->fakultas->id,
             'program_studi_id' => $this->programStudi->id,
@@ -192,6 +210,77 @@ class UnggahIdentitasTest extends TestCase
             'jenis_peserta' => 'dosen',
             'nomor_identitas' => '2200019997',
         ]);
+    }
+
+    public function test_mahasiswa_baru_wajib_mengunggah_foto_dan_ktm(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $penggunaBaru = Pengguna::factory()->create();
+        $penggunaBaru->assignRole('peserta');
+
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => $penggunaBaru->email,
+            'password' => 'password',
+        ]);
+
+        $dataMahasiswa = [
+            ...$this->dataIdentitas(),
+            'nomor_identitas' => '2200019996',
+        ];
+
+        $this->post('/onboarding/upload-identity', $dataMahasiswa)
+            ->assertSessionHasErrors(['foto', 'ktm']);
+
+        $this->post('/onboarding/upload-identity', [
+            ...$dataMahasiswa,
+            'foto' => UploadedFile::fake()->image('wajah.jpg', 600, 600),
+        ])->assertSessionHasErrors('ktm');
+
+        $this->post('/onboarding/upload-identity', [
+            ...$dataMahasiswa,
+            'foto' => UploadedFile::fake()->image('wajah.jpg', 600, 600),
+            'ktm' => UploadedFile::fake()->image('ktm.jpg', 1200, 800),
+        ])->assertRedirect(route('dasbor'));
+
+        $profil = $penggunaBaru->fresh()->profilPeserta;
+
+        $this->assertNotNull($profil?->lokasi_ktm);
+        $this->assertTrue(Storage::disk('local')->exists($profil->lokasi_ktm));
+    }
+
+    public function test_dosen_baru_wajib_foto_tetapi_tidak_wajib_ktm(): void
+    {
+        Storage::fake('public');
+
+        $penggunaBaru = Pengguna::factory()->create();
+        $penggunaBaru->assignRole('peserta');
+
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => $penggunaBaru->email,
+            'password' => 'password',
+        ]);
+
+        $dataDosen = [
+            'jenis_peserta' => 'dosen',
+            'jenis_kelamin' => 'laki-laki',
+            'nomor_identitas' => '2200019998',
+            'fakultas_id' => $this->fakultas->id,
+            'program_studi_id' => $this->programStudi->id,
+        ];
+
+        $this->post('/onboarding/upload-identity', $dataDosen)
+            ->assertSessionHasErrors('foto');
+
+        $this->post('/onboarding/upload-identity', [
+            ...$dataDosen,
+            'foto' => UploadedFile::fake()->image('wajah.jpg', 600, 600),
+        ])->assertRedirect(route('dasbor'));
+
+        $this->assertNull($penggunaBaru->fresh()->profilPeserta?->lokasi_ktm);
     }
 
     public function test_foto_profil_opsional_dapat_diunggah_saat_onboarding(): void
@@ -222,13 +311,14 @@ class UnggahIdentitasTest extends TestCase
     public function test_foto_identitas_menolak_dimensi_lebih_dari_6000(): void
     {
         Storage::fake('public');
+        $fotoLama = $this->pengguna->foto;
 
         $this->post('/onboarding/upload-identity', [
             ...$this->dataIdentitas(),
             'foto' => UploadedFile::fake()->image('lebar.jpg', 6001, 100),
         ])->assertSessionHasErrors('foto');
 
-        $this->assertNull($this->pengguna->fresh()->foto);
+        $this->assertSame($fotoLama, $this->pengguna->fresh()->foto);
     }
 
     public function test_foto_profil_lama_tetap_disimpan_jika_tidak_mengunggah_baru(): void
@@ -272,7 +362,7 @@ class UnggahIdentitasTest extends TestCase
     {
         $this->post('/logout');
         $this->post('/login', [
-            'email' => 'admin@toefl.test',
+            'email' => 'admin@ept.test',
             'password' => 'password',
         ]);
 

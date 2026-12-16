@@ -30,6 +30,7 @@ class FilterPeriodeUjianRequest extends FormRequest
             'program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'ujian_id' => ['nullable', 'uuid', 'exists:ujian,id'],
             'aktif' => ['nullable', 'boolean'],
+            'pelaksanaan' => ['nullable', Rule::in(['online', 'offline'])],
         ];
     }
 }

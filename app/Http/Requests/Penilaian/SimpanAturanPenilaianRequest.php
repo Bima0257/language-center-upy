@@ -19,7 +19,7 @@ class SimpanAturanPenilaianRequest extends FormRequest
     {
         return [
             'tabel_konversi' => ['required', 'array', 'min:1'],
-            'tabel_konversi.*' => ['required', 'integer', 'min:0'],
+            'tabel_konversi.*' => ['required', 'integer', 'min:0', 'max:1000'],
             'skor_mentah_maksimum' => ['required', 'integer', 'min:1', 'max:500'],
             'skor_skala_minimum' => ['required', 'integer', 'min:0', 'max:1000'],
             'skor_skala_maksimum' => ['required', 'integer', 'min:1', 'max:1000', 'gte:skor_skala_minimum'],
@@ -46,6 +46,13 @@ class SimpanAturanPenilaianRequest extends FormRequest
                 $validator->errors()->add(
                     'tabel_konversi',
                     'Tabel konversi harus memiliki tepat satu nilai untuk setiap skor mentah (Raw) dari 0 sampai maksimum.',
+                );
+            }
+
+            if ($tabel !== [] && collect($tabel)->every(fn (mixed $nilai): bool => (int) $nilai === 0)) {
+                $validator->errors()->add(
+                    'tabel_konversi',
+                    'Nilai konversi maksimum harus lebih besar dari 0.',
                 );
             }
 

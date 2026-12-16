@@ -7,6 +7,8 @@ use App\Modules\Identity\Repositories\Contracts\AktivitasRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
 
 class AktivitasRepository implements AktivitasRepositoryInterface
@@ -24,8 +26,11 @@ class AktivitasRepository implements AktivitasRepositoryInterface
         'created_at' => 'created_at',
     ];
 
-    public function penggunaDenganAktivitas(array $filters, int $perPage = 10): LengthAwarePaginator
-    {
+    public function penggunaDenganAktivitas(
+        array $filters,
+        int $perPage = 10,
+        bool $sertakanSuperadmin = false,
+    ): LengthAwarePaginator {
         $search = $filters['q'] ?? $filters['search'] ?? null;
         $sort = $this->userSortColumn($filters['sort'] ?? null);
         $direction = $this->direction($filters['dir'] ?? 'desc');
@@ -35,7 +40,9 @@ class AktivitasRepository implements AktivitasRepositoryInterface
             ->where('causer_type', (new Pengguna)->getMorphClass())
             ->whereNotNull('causer_id');
 
-        $this->kecualikanCauserSuperadmin($aktivitas);
+        if (! $sertakanSuperadmin) {
+            $this->kecualikanCauserSuperadmin($aktivitas);
+        }
 
         $aktivitas->groupBy('causer_id');
 
@@ -65,16 +72,30 @@ class AktivitasRepository implements AktivitasRepositoryInterface
             ->withQueryString();
     }
 
-    public function logAktivitas(array $filters, int $perPage = 25): LengthAwarePaginator
-    {
+    public function logAktivitas(
+        array $filters,
+        int $perPage = 25,
+        bool $sertakanSuperadmin = false,
+    ): LengthAwarePaginator {
         $search = $filters['q'] ?? $filters['search'] ?? null;
         $sort = $this->logSortColumn($filters['sort'] ?? null);
         $direction = $this->direction($filters['dir'] ?? 'desc');
 
         $query = Activity::query()
-            ->select(['id', 'description', 'event', 'causer_id', 'created_at']);
+            ->select([
+                'id',
+                'description',
+                'event',
+                'subject_type',
+                'subject_id',
+                'properties',
+                'causer_id',
+                'created_at',
+            ]);
 
-        $this->kecualikanCauserSuperadmin($query);
+        if (! $sertakanSuperadmin) {
+            $this->kecualikanCauserSuperadmin($query);
+        }
 
         return $query
             ->when(
@@ -114,6 +135,69 @@ class AktivitasRepository implements AktivitasRepositoryInterface
     public function temukanPengguna(string $id): ?Pengguna
     {
         return Pengguna::query()->find($id);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function daftarEvent(bool $sertakanSuperadmin = false): array
+    {
+        $query = Activity::query()
+            ->select('event')
+            ->whereNotNull('event')
+            ->where('event', '!=', '')
+            ->distinct()
+            ->orderBy('event');
+
+        if (! $sertakanSuperadmin) {
+            $this->kecualikanCauserSuperadmin($query);
+        }
+
+        return $query->pluck('event')->filter()->values()->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function daftarSubjectType(bool $sertakanSuperadmin = false): array
+    {
+        $query = Activity::query()
+            ->select('subject_type')
+            ->whereNotNull('subject_type')
+            ->where('subject_type', '!=', '')
+            ->distinct()
+            ->orderBy('subject_type');
+
+        if (! $sertakanSuperadmin) {
+            $this->kecualikanCauserSuperadmin($query);
+        }
+
+        return $query->pluck('subject_type')->filter()->values()->all();
+    }
+
+    /**
+     * @return Collection<int, Activity>
+     */
+    public function aktivitasTerbaru(int $batas = 6, bool $sertakanSuperadmin = false): Collection
+    {
+        $query = Activity::query()
+            ->select(['id', 'description', 'event', 'causer_type', 'causer_id', 'created_at'])
+            ->with(['causer' => fn ($causerQuery) => $causerQuery->select('id', 'name')])
+            ->latest('created_at')
+            ->limit($batas);
+
+        if (! $sertakanSuperadmin) {
+            $this->kecualikanCauserSuperadmin($query);
+        }
+
+        return $query->get();
+    }
+
+    public function hitungAktivitasSejak(Carbon $waktu): int
+    {
+        return Activity::query()
+            ->where('created_at', '>=', $waktu)
+            ->count();
     }
 
     private function kecualikanCauserSuperadmin(Builder $query): void

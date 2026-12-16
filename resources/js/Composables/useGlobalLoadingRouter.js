@@ -43,7 +43,6 @@ const blockingExactOperations = [
     { path: '/admin/identity/permission-modules', methods: ['put'] },
     { path: '/admin/identity/permissions/scan', methods: ['post'] },
     { path: '/admin/pendaftaran-ujian', methods: ['post'] },
-    { path: '/admin/pengaturan', methods: ['patch'] },
     { path: '/admin/sertifikat', methods: ['post'] },
     { path: '/profil', methods: ['patch'] },
     { path: '/profil/foto', methods: ['post'] },

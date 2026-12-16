@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/vue3';
 import { IconCalendarEvent, IconUsers } from '@tabler/icons-vue';
 import BaseCompactCard from '@/Components/Base/BaseCompactCard.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
+import { formatTanggalWib } from '@/utils/tanggal';
 import {
     slotPenuh,
     slotStatus,
@@ -40,13 +41,7 @@ function bisaDaftar(slot) {
 }
 
 function formatDate(value) {
-    if (!value) return '-';
-
-    return new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
+    return formatTanggalWib(value, { month: 'short' });
 }
 
 function formatTime(value) {
@@ -56,11 +51,11 @@ function formatTime(value) {
 
 <template>
     <div>
-        <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-title-lg font-bold text-text-heading">Jadwal Ujian Resmi</h3>
+        <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <h3 class="min-w-0 text-base font-bold leading-snug text-text-heading sm:text-title-lg">Jadwal Ujian Resmi</h3>
             <Link
                 :href="route('ujian.pendaftaran.daftar')"
-                class="text-label-md font-semibold text-primary hover:underline"
+                class="shrink-0 text-label-md font-semibold text-primary hover:underline"
             >
                 Lihat Semua
             </Link>
@@ -89,6 +84,7 @@ function formatTime(value) {
                     <BaseButton
                         :href="route('ujian.pendaftaran.daftar', { slot_ujian_id: slot.id })"
                         size="sm"
+                        class="w-full justify-center sm:w-auto"
                     >
                         Daftar Ujian
                     </BaseButton>

@@ -8,10 +8,17 @@ use App\Models\ProfilPeserta;
 use App\Models\ProgramStudi;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
+
+    private const FOTO_PESERTA = 'photos/demo-peserta.png';
+
+    private const FOTO_DOSEN = 'photos/demo-dosen.png';
+
+    private const KTM_PESERTA = 'ktm/demo-peserta.png';
 
     public function run(): void
     {
@@ -36,19 +43,19 @@ class DatabaseSeeder extends Seeder
     private function buatPengguna(): void
     {
         $superadmin = $this->buatAkun(
-            'superadmin@toefl.test',
+            'superadmin@ept.test',
             'Super Admin',
             'superadmin',
         );
 
         $admin = $this->buatAkun(
-            'admin@toefl.test',
+            'admin@ept.test',
             'Admin Akademik',
             'admin',
         );
 
         $mahasiswa = $this->buatAkun(
-            'peserta@toefl.test',
+            'peserta@ept.test',
             'Peserta Demo',
             'peserta',
         );
@@ -60,11 +67,15 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
+        $this->simpanDokumenDemo();
+        $mahasiswa->update(['foto' => self::FOTO_PESERTA]);
+
         ProfilPeserta::updateOrCreate(
             ['pengguna_id' => $mahasiswa->id],
             [
                 'jenis_peserta' => 'mahasiswa',
                 'nomor_identitas' => '2200010001',
+                'lokasi_ktm' => self::KTM_PESERTA,
                 'fakultas_id' => $fkip->id,
                 'program_studi_id' => $pbi->id,
                 'tahun_mulai' => 2022,
@@ -73,10 +84,12 @@ class DatabaseSeeder extends Seeder
         $mahasiswa->programStudis()->sync([$pbi->id]);
 
         $dosen = $this->buatAkun(
-            'dosen@toefl.test',
+            'dosen@ept.test',
             'Dosen Demo',
             'peserta',
         );
+
+        $dosen->update(['foto' => self::FOTO_DOSEN]);
 
         ProfilPeserta::updateOrCreate(
             ['pengguna_id' => $dosen->id],
@@ -89,6 +102,17 @@ class DatabaseSeeder extends Seeder
             ],
         );
         $dosen->programStudis()->sync([$pbi->id]);
+    }
+
+    private function simpanDokumenDemo(): void
+    {
+        $gambar = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+        );
+
+        Storage::disk('public')->put(self::FOTO_PESERTA, $gambar);
+        Storage::disk('public')->put(self::FOTO_DOSEN, $gambar);
+        Storage::disk('local')->put(self::KTM_PESERTA, $gambar);
     }
 
     private function buatAkun(string $email, string $nama, string $role): Pengguna

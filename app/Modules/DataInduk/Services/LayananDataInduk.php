@@ -73,7 +73,7 @@ class LayananDataInduk
         return [
             'programTes' => $programTes,
             'section' => $section,
-            'kebijakanMateriSoal' => $this->kebijakanMateri->semuaUntukFrontend(),
+            'kebijakanMateriSoal' => $this->kebijakanMateri->semuaUntukFrontend($programTes->id),
             'memilikiUjianAktif' => $this->layananUjian->adaUjianAktifUntukProgramTes($programTes->id),
         ];
     }
@@ -322,7 +322,18 @@ class LayananDataInduk
 
     public function dataDaftarPartSoal(?string $bankSoalId = null, ?string $programTesId = null): array
     {
-        $partSoal = $this->partSoalRepo->semuaDenganJumlahSoal();
+        $bankSoalTerpilih = $bankSoalId !== null ? $this->bankSoalRepo->find($bankSoalId) : null;
+        $programTesId = $bankSoalTerpilih !== null ? $bankSoalTerpilih->program_tes_id : $programTesId;
+        $bankSoal = $this->bankSoalRepo->semuaAktifDenganProgramTesBerurutan($programTesId);
+
+        if ($bankSoalTerpilih !== null && ! $bankSoal->contains('id', $bankSoalTerpilih->id)) {
+            $bankSoal = $bankSoal->push($bankSoalTerpilih)->sortBy('nama')->values();
+        }
+
+        $bankIds = $bankSoalId !== null
+            ? ($bankSoalTerpilih !== null ? [$bankSoalTerpilih->id] : [])
+            : $bankSoal->pluck('id')->all();
+        $partSoal = $this->partSoalRepo->semuaDenganJumlahSoal($bankIds);
         $partSoalDalamUjianAktif = array_fill_keys(
             $this->layananUjian->idPartSoalDalamUjianAktif($partSoal->pluck('id')->all()),
             true,
@@ -331,23 +342,16 @@ class LayananDataInduk
             'dipakai_ujian_aktif',
             isset($partSoalDalamUjianAktif[$part->id]),
         ));
-        $bankSoalTerpilih = $bankSoalId !== null ? $this->bankSoalRepo->find($bankSoalId) : null;
-        $programTesId = $bankSoalTerpilih !== null ? $bankSoalTerpilih->program_tes_id : $programTesId;
-        $bankSoal = $this->bankSoalRepo->semuaAktifDenganProgramTesBerurutan($programTesId);
-
-        if ($bankSoalId !== null) {
-            $partSoal = $partSoal->where('bank_soal_id', $bankSoalId)->values();
-        } elseif ($programTesId !== null) {
-            $partSoal = $partSoal->whereIn('bank_soal_id', $bankSoal->pluck('id'))->values();
-        }
 
         return [
             'partSoal' => $partSoal,
-            'bankSoal' => $bankSoal,
+            'bankSoal' => $bankSoal->values(),
             'programTes' => $this->programTesRepo->semuaAktifBerurutan(),
-            'bankSoalTerpilihId' => $bankSoalId,
+            'bankSoalTerpilihId' => $bankSoalTerpilih !== null ? $bankSoalTerpilih->id : $bankSoalId,
             'programTesTerpilihId' => $programTesId,
-            'opsiSection' => $this->sectionRepo->semuaAktifBerurutan($programTesId)->map(fn (Section $section) => ['value' => $section->id, 'label' => $section->nama, 'kode' => $section->kode])->toArray(),
+            'opsiSection' => $bankSoalTerpilih !== null
+                ? $this->sectionRepo->semuaAktifBerurutan($bankSoalTerpilih->program_tes_id)->map(fn (Section $section) => ['value' => $section->id, 'label' => $section->nama, 'kode' => $section->kode])->toArray()
+                : [],
         ];
     }
 
@@ -363,7 +367,23 @@ class LayananDataInduk
             $data['aktif'] = $data['aktif'] ?? true;
 
             $partSoal = $this->partSoalRepo->create($data);
-            $this->layananUjian->sinkronkanPartSoalGlobal(new Collection([$partSoal]));
+
+            if ($partSoal->aktif) {
+                $this->layananUjian->lampirkanPartSoalKeUjianNonaktif(new Collection([$partSoal]));
+            }
+
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($partSoal)
+                    ->event('created')
+                    ->withProperties([
+                        'bank_soal_id' => $partSoal->bank_soal_id,
+                        'section_id' => $partSoal->section_id,
+                        'nama' => $partSoal->nama,
+                        'urutan' => $partSoal->urutan,
+                    ])
+                    ->log('part_soal_created');
+            }
         });
     }
 
@@ -375,6 +395,15 @@ class LayananDataInduk
 
         DB::transaction(function () use ($partSoal, $data, $bankSoalKonteksId): void {
             $partSoalSaatIni = $this->partSoalRepo->find($partSoal->id) ?? $partSoal;
+            $this->pastikanBankSoalKonteks($bankSoalKonteksId, $partSoalSaatIni->bank_soal_id);
+            $this->pastikanBankSoalAktif($partSoalSaatIni->bank_soal_id);
+
+            $bankSoalId = $data['bank_soal_id'];
+            $sectionId = $data['section_id'];
+            $pindahGrup = $bankSoalId !== $partSoalSaatIni->bank_soal_id
+                || $sectionId !== $partSoalSaatIni->section_id;
+            $aktifSebelum = (bool) $partSoalSaatIni->aktif;
+
             $partSoalSaatIni->fill($data);
             $kolomBerubah = array_keys($partSoalSaatIni->getDirty());
 
@@ -382,9 +411,6 @@ class LayananDataInduk
                 return;
             }
 
-            $bankSoalId = $data['bank_soal_id'];
-            $sectionId = $data['section_id'];
-            $this->pastikanBankSoalKonteks($bankSoalKonteksId, $bankSoalId);
             $this->pastikanSectionMilikBank($bankSoalId, $sectionId);
 
             $partSoalDipakaiUjianAktif = $this->layananUjian
@@ -396,9 +422,6 @@ class LayananDataInduk
                     'part_soal' => 'Part soal tidak dapat mengubah metadata karena sedang dipakai ujian aktif.',
                 ]);
             }
-
-            $pindahGrup = $bankSoalId !== $partSoalSaatIni->bank_soal_id
-                || $sectionId !== $partSoalSaatIni->section_id;
 
             if ($pindahGrup && $partSoalSaatIni->soal()->exists()) {
                 throw ValidationException::withMessages([
@@ -412,7 +435,27 @@ class LayananDataInduk
             }
 
             $partSoalDiperbarui = $this->partSoalRepo->update($partSoalSaatIni, $data);
-            $this->layananUjian->sinkronkanPartSoalGlobal(new Collection([$partSoalDiperbarui]));
+
+            if ($pindahGrup || ! $partSoalDiperbarui->aktif) {
+                $this->layananUjian->hapusPartSoalDariUjianNonaktif([$partSoalDiperbarui->id]);
+            }
+
+            if ($partSoalDiperbarui->aktif && ($pindahGrup || ! $aktifSebelum)) {
+                $this->layananUjian->lampirkanPartSoalKeUjianNonaktif(new Collection([$partSoalDiperbarui]));
+            }
+
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($partSoalDiperbarui)
+                    ->event('updated')
+                    ->withProperties([
+                        'bank_soal_id' => $partSoalDiperbarui->bank_soal_id,
+                        'section_id' => $partSoalDiperbarui->section_id,
+                        'nama' => $partSoalDiperbarui->nama,
+                        'changed_fields' => $kolomBerubah,
+                    ])
+                    ->log('part_soal_updated');
+            }
         });
     }
 
@@ -424,12 +467,6 @@ class LayananDataInduk
     public function susunUlangPartSoal(array $ids): void
     {
         $ids = array_values($ids);
-
-        if ($this->layananUjian->idPartSoalDalamUjianAktif($ids) !== []) {
-            throw ValidationException::withMessages([
-                'part_soal' => 'Urutan part soal tidak dapat diubah karena dipakai ujian aktif.',
-            ]);
-        }
 
         DB::transaction(function () use ($ids): void {
             $partSoal = $this->partSoalRepo->temukanBanyak($ids);
@@ -451,6 +488,14 @@ class LayananDataInduk
 
             $partGrup = $kelompok->first();
             $partPertama = $partGrup->first();
+            $this->pastikanBankSoalAktif($partPertama->bank_soal_id);
+
+            if ($this->layananUjian->idPartSoalDalamUjianAktif($ids) !== []) {
+                throw ValidationException::withMessages([
+                    'part_soal' => 'Urutan part soal tidak dapat diubah karena dipakai ujian aktif.',
+                ]);
+            }
+
             $idsTersedia = $this->partSoalRepo->idBerurutanDenganBankDanSection(
                 $partPertama->bank_soal_id,
                 $partPertama->section_id,
@@ -467,14 +512,25 @@ class LayananDataInduk
                 $this->partSoalRepo->update($partSoalById[$id], ['urutan' => -($index + 1)]);
             }
 
-            $partSoalDiperbarui = new Collection;
             foreach ($ids as $index => $id) {
-                $partSoalDiperbarui->push(
-                    $this->partSoalRepo->update($partSoalById[$id], ['urutan' => $index + 1]),
-                );
+                $this->partSoalRepo->update($partSoalById[$id], ['urutan' => $index + 1]);
             }
 
-            $this->layananUjian->sinkronkanPartSoalGlobal($partSoalDiperbarui);
+            if (auth()->check()) {
+                $bankSoal = $this->bankSoalRepo->find($partPertama->bank_soal_id);
+
+                if ($bankSoal !== null) {
+                    activity()
+                        ->performedOn($bankSoal)
+                        ->event('updated')
+                        ->withProperties([
+                            'bank_soal_id' => $partPertama->bank_soal_id,
+                            'section_id' => $partPertama->section_id,
+                            'part_soal_ids' => $ids,
+                        ])
+                        ->log('part_soal_reordered');
+                }
+            }
         });
     }
 
@@ -483,6 +539,7 @@ class LayananDataInduk
         DB::transaction(function () use ($partSoal, $bankSoalKonteksId): void {
             $partSoalSaatIni = $this->partSoalRepo->find($partSoal->id) ?? $partSoal;
             $this->pastikanBankSoalKonteks($bankSoalKonteksId, $partSoalSaatIni->bank_soal_id);
+            $this->pastikanBankSoalAktif($partSoalSaatIni->bank_soal_id);
 
             if ($this->layananUjian->idPartSoalDalamUjianAktif([$partSoalSaatIni->id]) !== []) {
                 throw new PesanPenggunaException('Part soal tidak bisa dihapus karena sedang dipakai ujian aktif.');
@@ -493,6 +550,19 @@ class LayananDataInduk
             }
 
             $this->layananUjian->hapusPartSoalDariUjianNonaktif([$partSoalSaatIni->id]);
+
+            if (auth()->check()) {
+                activity()
+                    ->performedOn($partSoalSaatIni)
+                    ->event('deleted')
+                    ->withProperties([
+                        'bank_soal_id' => $partSoalSaatIni->bank_soal_id,
+                        'section_id' => $partSoalSaatIni->section_id,
+                        'nama' => $partSoalSaatIni->nama,
+                    ])
+                    ->log('part_soal_deleted');
+            }
+
             $this->partSoalRepo->delete($partSoalSaatIni);
         });
     }
@@ -545,6 +615,10 @@ class LayananDataInduk
     {
         if ($fakultas->programStudi()->exists()) {
             throw new PesanPenggunaException('Fakultas tidak dapat dihapus karena masih memiliki program studi.');
+        }
+
+        if ($this->penggunaRepo->memilikiProfilDenganFakultas($fakultas->id)) {
+            throw new PesanPenggunaException('Fakultas tidak dapat dihapus karena masih digunakan profil peserta.');
         }
 
         $this->fakultasRepo->delete($fakultas);
@@ -875,6 +949,11 @@ class LayananDataInduk
         return $this->programStudiRepo->semuaAktifBerurutan();
     }
 
+    public function programStudiUntukFormUjian(): Collection
+    {
+        return $this->programStudiRepo->semuaBerurutan();
+    }
+
     public function partSoalAktif(): Collection
     {
         return $this->partSoalRepo->semuaAktifBerurutan();
@@ -932,7 +1011,7 @@ class LayananDataInduk
             ->values()
             ->all();
 
-        $skema = $this->skemaRepo->temukanDenganRelasi($skemaPenilaianId);
+        $skema = $this->skemaRepo->temukanRingkas($skemaPenilaianId);
 
         if ($skema === null) {
             throw ValidationException::withMessages([
@@ -951,7 +1030,7 @@ class LayananDataInduk
 
     private function bersihkanTeksOpsional(array $data): array
     {
-        foreach (['deskripsi', 'petunjuk'] as $kolom) {
+        foreach (['deskripsi', 'petunjuk', 'petunjuk_pengerjaan'] as $kolom) {
             if (! empty($data[$kolom])) {
                 $data[$kolom] = Purifier::clean($data[$kolom]);
             }
@@ -1019,6 +1098,17 @@ class LayananDataInduk
         if ($this->bankSoalRepo->digunakanDalamUjian($bankSoalKonteksId)) {
             throw ValidationException::withMessages([
                 'bank_soal_konteks_id' => 'Data bank soal tidak dapat diubah karena sudah digunakan di ujian.',
+            ]);
+        }
+    }
+
+    private function pastikanBankSoalAktif(string $bankSoalId): void
+    {
+        $bankSoal = $this->bankSoalRepo->find($bankSoalId);
+
+        if ($bankSoal === null || ! $bankSoal->aktif) {
+            throw ValidationException::withMessages([
+                'bank_soal_id' => 'Bank soal tidak aktif atau tidak ditemukan.',
             ]);
         }
     }

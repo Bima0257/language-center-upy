@@ -51,13 +51,6 @@ defineEmits(['close', 'back']);
                                     </template>
                                 </template>
                             </p>
-                            <button
-                                type="button"
-                                @click="$emit('back')"
-                                class="mt-4 px-5 py-2.5 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all shadow-md active:scale-95 duration-150"
-                            >
-                                Kembali ke Ujian
-                            </button>
                         </div>
                         <BaseIconButton :size="36" aria-label="Tutup peringatan" @click="$emit('close')">
                             <IconX :size="20" />
@@ -65,6 +58,20 @@ defineEmits(['close', 'back']);
                     </div>
                 </div>
             </BaseModalHeader>
+        </template>
+
+        <template #footer>
+            <BaseModalFooter>
+                <div class="flex justify-end px-8 py-3">
+                    <button
+                        type="button"
+                        @click="$emit('back')"
+                        class="px-5 py-2.5 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all shadow-md active:scale-95 duration-150"
+                    >
+                        Kembali ke Ujian
+                    </button>
+                </div>
+            </BaseModalFooter>
         </template>
     </BaseModal>
 </template>

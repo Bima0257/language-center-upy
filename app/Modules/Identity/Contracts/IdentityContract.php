@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\PermissionCategory;
 use App\Models\Role;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 interface IdentityContract
 {
@@ -148,6 +149,19 @@ interface IdentityContract
      * @return array<int, string>
      */
     public function effectivePermissionNames(Pengguna $pengguna): array;
+
+    /**
+     * @param  array<int, string>|null  $namaPermission
+     * @return 'admin'|'peserta'|'none'
+     */
+    public function portalPengguna(Pengguna $pengguna, ?array $namaPermission = null): string;
+
+    public function jumlahRole(): int;
+
+    /**
+     * @return Collection<int, Pengguna>
+     */
+    public function penggunaDenganPermission(string $permission): Collection;
 
     public function userHasPermission(Pengguna $pengguna, string $permission): bool;
 

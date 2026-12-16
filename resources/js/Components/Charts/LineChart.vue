@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { Line } from 'vue-chartjs';
 import {
     Chart as ChartJS,
@@ -83,7 +83,11 @@ function buildOptions() {
         },
         scales: {
             x: {
-                ticks: { color: themeColor('--color-text-body') },
+                ticks: {
+                    color: themeColor('--color-text-body'),
+                    autoSkip: true,
+                    maxRotation: 30,
+                },
                 grid: { color: gridColor },
             },
             y: {
@@ -104,6 +108,19 @@ function refresh() {
     chartData.value = buildData();
     chartOptions.value = buildOptions();
 }
+
+watch(
+    () => [
+        props.labels,
+        props.data,
+        props.title,
+        props.colorToken,
+        props.suffix,
+        props.max,
+    ],
+    refresh,
+    { deep: true },
+);
 
 onMounted(() => document.addEventListener('dashboard-theme-changed', refresh));
 onUnmounted(() => document.removeEventListener('dashboard-theme-changed', refresh));

@@ -3,23 +3,22 @@ import { Head, usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
 import TataLetakDasbor from "@/Layouts/TataLetakDasbor.vue";
 import HeroBanner from "@/Pages/Dasbor/Components/HeroBanner.vue";
+import QuickActionMenu from "@/Pages/Dasbor/Components/QuickActionMenu.vue";
 import StatsGrid from "@/Pages/Dasbor/Components/StatsGrid.vue";
+import { getMenuUtamaPeserta } from "@/Composables/useNav";
 import AssignmentsList from "@/Pages/Dasbor/Components/AssignmentsList.vue";
-import RecentExams from "@/Pages/Dasbor/Components/RecentExams.vue";
 import AdminStatCards from "@/Pages/Dasbor/Components/AdminStatCards.vue";
 import SuperadminStatCards from "@/Pages/Dasbor/Components/SuperadminStatCards.vue";
 import AdminUpcomingExams from "@/Pages/Dasbor/Components/AdminUpcomingExams.vue";
 import AdminFlaggedSessions from "@/Pages/Dasbor/Components/AdminFlaggedSessions.vue";
 import AdminTrendCharts from "@/Pages/Dasbor/Components/AdminTrendCharts.vue";
-import DemoUjianCard from "@/Pages/Dasbor/Components/DemoUjianCard.vue";
+import AdminRecentActivity from "@/Pages/Dasbor/Components/AdminRecentActivity.vue";
 import JadwalUjianResmiCard from "@/Pages/Dasbor/Components/JadwalUjianResmiCard.vue";
 
 const props = defineProps({
-    sesiTerbaru: { type: Array, default: () => [] },
     jumlahUjianTersedia: { type: Number, default: 0 },
     statistik: { type: Object, default: () => ({}) },
     ujianMendatang: { type: Array, default: () => [] },
-    ujianDemo: { type: Array, default: () => [] },
     jadwalUjianResmi: { type: Array, default: () => [] },
     jumlahPendaftaranPending: { type: Number, default: 0 },
     statistikSistem: {
@@ -40,16 +39,48 @@ const props = defineProps({
         type: Object,
         default: () => ({ labels: [], lulus: [], persentase: [] }),
     },
+    ringkasanKelulusan: {
+        type: Object,
+        default: () => ({
+            total: 0,
+            peserta: 0,
+            lulus: 0,
+            tidak_lulus: 0,
+            persentase: null,
+        }),
+    },
+    aktivitasTerbaru: { type: Array, default: () => [] },
 });
 
-const roles = usePage().props.auth?.roles || [];
-const isPeserta = roles.includes("peserta");
+const page = usePage();
+const roles = page.props.auth?.roles || [];
+const permissions = computed(() => page.props.auth?.permissions || []);
+const portal = page.props.auth?.portal || (
+    roles.includes("peserta")
+        ? "peserta"
+        : (roles.includes("admin") || roles.includes("superadmin") ? "admin" : "none")
+);
+const isPeserta = portal === "peserta";
+const menuUtamaPeserta = computed(() => getMenuUtamaPeserta(roles, permissions.value, portal));
 const isSuperadmin = roles.includes("superadmin");
-const isAdmin = roles.includes("admin") || isSuperadmin;
+const isAdmin = portal === "admin";
+const can = (permission) => isSuperadmin || permissions.value.includes(permission);
 
 const adaUjianMendatang = computed(() => props.ujianMendatang.length > 0);
-const adaSesiTerbaru = computed(() => props.sesiTerbaru.length > 0);
-const adaAktivitas = computed(() => adaUjianMendatang.value || adaSesiTerbaru.value);
+
+const bisaApproval = computed(() => can("admin.pendaftaran-ujian.approval"));
+const bisaSesiDitandai = computed(() => can("pengawas.ditandai"));
+const bisaSesiAktif = computed(() => can("pengawas.dasbor"));
+const bisaSertifikat = computed(() => can("admin.sertifikat.daftar"));
+const bisaDetailSesi = computed(() => can("pengawas.sesi.detail"));
+const bisaTren = computed(() => can("admin.laporan.hasil"));
+const bisaDaftarPeriode = computed(() => can("admin.periode-ujian.daftar"));
+const bisaDetailPeriode = computed(() => can("admin.periode-ujian.detail"));
+const bisaJadwal = computed(() => bisaDaftarPeriode.value && bisaDetailPeriode.value);
+const bisaAktivitas = computed(() => can("admin.catatan-aktivitas.daftar"));
+const adaKartuAdmin = computed(() => (
+    bisaApproval.value || bisaSesiDitandai.value || bisaSesiAktif.value || bisaSertifikat.value
+));
 
 </script>
 
@@ -65,20 +96,16 @@ const adaAktivitas = computed(() => adaUjianMendatang.value || adaSesiTerbaru.va
                     :ujian-mendatang="ujianMendatang"
                 />
 
+                <div class="md:hidden">
+                    <QuickActionMenu :items="menuUtamaPeserta" />
+                </div>
+
                 <StatsGrid :statistik="statistik" />
 
                 <JadwalUjianResmiCard :jadwal="jadwalUjianResmi" />
 
-                <div
-                    v-if="adaAktivitas"
-                    class="grid grid-cols-1 gap-4"
-                    :class="adaUjianMendatang && adaSesiTerbaru ? 'lg:grid-cols-2' : ''"
-                >
-                    <AssignmentsList
-                        v-if="adaUjianMendatang"
-                        :ujian-mendatang="ujianMendatang"
-                    />
-                    <RecentExams v-if="adaSesiTerbaru" :sesi-terbaru="sesiTerbaru" />
+                <div v-if="adaUjianMendatang" class="grid grid-cols-1 gap-4">
+                    <AssignmentsList :ujian-mendatang="ujianMendatang" />
                 </div>
 
                 <div
@@ -105,7 +132,6 @@ const adaAktivitas = computed(() => adaUjianMendatang.value || adaSesiTerbaru.va
                     </div>
                 </div>
 
-                <DemoUjianCard :ujian="ujianDemo" />
             </div>
         </template>
 
@@ -120,7 +146,7 @@ const adaAktivitas = computed(() => adaUjianMendatang.value || adaSesiTerbaru.va
                 :activity-href="route('admin.catatan-aktivitas.daftar')"
             />
             <AdminStatCards
-                v-else
+                v-if="adaKartuAdmin"
                 :jumlah-sesi-aktif="jumlahSesiAktif"
                 :jumlah-sesi-ditandai="jumlahSesiDitandai"
                 :jumlah-pendaftaran-pending="jumlahPendaftaranPending"
@@ -129,14 +155,51 @@ const adaAktivitas = computed(() => adaUjianMendatang.value || adaSesiTerbaru.va
                 :active-href="route('pengawas.dasbor')"
                 :flagged-href="route('pengawas.ditandai')"
                 :certificates-href="route('admin.sertifikat.daftar')"
+                :can-pending="bisaApproval"
+                :can-flagged="bisaSesiDitandai"
+                :can-active="bisaSesiAktif"
+                :can-certificates="bisaSertifikat"
             />
 
-            <div class="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-                <AdminTrendCharts class="xl:h-[19rem]" :tren-kelulusan="trenKelulusan" />
-                <AdminFlaggedSessions class="xl:h-[19rem]" :sesi="sesiDitandaiTerbaru" />
+            <div
+                v-if="bisaTren || bisaSesiDitandai"
+                class="mb-6 grid grid-cols-1 gap-6"
+                :class="bisaTren && bisaSesiDitandai ? 'xl:grid-cols-2' : 'xl:grid-cols-1'"
+            >
+                <AdminTrendCharts
+                    v-if="bisaTren"
+                    class="xl:h-[19rem]"
+                    :tren-kelulusan="trenKelulusan"
+                    :ringkasan-kelulusan="ringkasanKelulusan"
+                />
+                <AdminFlaggedSessions
+                    v-if="bisaSesiDitandai"
+                    class="xl:h-[19rem]"
+                    :sesi="sesiDitandaiTerbaru"
+                    :can-detail="bisaDetailSesi"
+                />
             </div>
 
-            <AdminUpcomingExams :jadwal="jadwalMendatang" />
+            <AdminUpcomingExams
+                v-if="bisaJadwal"
+                class="mb-6"
+                :jadwal="jadwalMendatang"
+                :can-detail-periode="bisaDetailPeriode"
+                :can-daftar-periode="bisaDaftarPeriode"
+            />
+
+            <AdminRecentActivity v-if="bisaAktivitas" :aktivitas="aktivitasTerbaru" />
+        </template>
+
+        <template v-else>
+            <div class="rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-6 text-center">
+                <p class="text-body-md font-semibold text-text-heading">
+                    Akun Anda belum memiliki akses fitur
+                </p>
+                <p class="mt-1 text-label-md text-text-muted">
+                    Hubungi administrator untuk mendapatkan role atau permission yang sesuai.
+                </p>
+            </div>
         </template>
 
     </TataLetakDasbor>

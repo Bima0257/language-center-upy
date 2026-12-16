@@ -30,7 +30,7 @@ function ujianLabel(programTes) {
         <div v-if="programTes">
             <DetailFieldRow>
                 <DetailField label="Kode" :value="programTes.kode || '—'" />
-                <DetailField label="Maks. Strikes" :value="programTes.batas_pelanggaran ?? 3" />
+                <DetailField label="Batas Pelanggaran" :value="programTes.batas_pelanggaran ?? 3" />
             </DetailFieldRow>
             <DetailFieldRow>
                 <DetailField label="Section" :value="programTes.section_count ?? 0" />

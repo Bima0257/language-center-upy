@@ -32,7 +32,7 @@ function stopVerificationStatusPolling() {
 }
 
 async function checkVerificationStatus() {
-    if (checkingVerificationStatus || hasRedirected) return;
+    if (checkingVerificationStatus || hasRedirected || document.hidden) return;
 
     checkingVerificationStatus = true;
 

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\JenisSection;
 use App\Models\BankSoal;
 use App\Models\PartSoal;
 use App\Models\ProgramTes;
@@ -16,8 +17,12 @@ class KelolaSoalTestingSeeder extends Seeder
         $this->call(KebijakanMateriSoalSeeder::class);
 
         $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
-        $listening = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->firstOrFail();
-        $reading = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->firstOrFail();
+        $listening = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::LISTENING->value)
+            ->firstOrFail();
+        $reading = Section::where('program_tes_id', $ept->id)
+            ->where('system_key', JenisSection::READING->value)
+            ->firstOrFail();
 
         $bankUjiCoba = BankSoal::firstOrCreate(
             ['program_tes_id' => $ept->id, 'nama' => 'Bank Soal EPT - Uji Coba'],

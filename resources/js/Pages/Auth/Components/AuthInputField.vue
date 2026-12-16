@@ -38,6 +38,8 @@ const emit = defineEmits(['update:modelValue', 'toggle-password']);
                 :autofocus="autofocus"
                 :autocomplete="autocomplete"
                 :placeholder="placeholder"
+                :aria-invalid="error ? 'true' : undefined"
+                :aria-describedby="error ? `${id}-error` : undefined"
                 :class="[
                     'w-full pl-11 py-3 bg-surface-container-lowest border border-outline-variant rounded-2xl text-body-md transition-all placeholder:text-text-muted focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20',
                     inputTextClass,
@@ -58,6 +60,13 @@ const emit = defineEmits(['update:modelValue', 'toggle-password']);
         </div>
 
         <slot name="after-input" />
-        <p v-if="error" class="text-error-red text-xs mt-1 ml-1">{{ error }}</p>
+        <p
+            v-if="error"
+            :id="`${id}-error`"
+            class="text-error-red text-xs mt-1 ml-1"
+            role="alert"
+        >
+            {{ error }}
+        </p>
     </div>
 </template>

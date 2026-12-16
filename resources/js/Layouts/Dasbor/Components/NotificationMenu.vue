@@ -10,6 +10,7 @@ import { useNotifikasi } from '@/Composables/useNotifikasi';
 import {
     formatWaktuNotifikasi,
     ikonNotifikasi,
+    urlNotifikasiAman,
     varianIconNotifikasi,
 } from '@/constants/notifikasi';
 
@@ -17,6 +18,7 @@ const {
     jumlahBelumDibaca,
     terbaru,
     loading,
+    muat,
     tandaiDibaca,
     tandaiSemuaDibaca,
 } = useNotifikasi();
@@ -24,10 +26,15 @@ const {
 const open = ref(false);
 const menuRef = ref(null);
 const memprosesSemua = ref(false);
+const membukaId = ref(null);
 const errorMessage = ref('');
 
 function toggleMenu() {
     open.value = !open.value;
+
+    if (open.value) {
+        muat();
+    }
 }
 
 function tutupMenu() {
@@ -57,15 +64,22 @@ onUnmounted(() => {
 });
 
 async function bukaNotifikasi(notifikasi) {
+    if (membukaId.value !== null) return;
+
+    membukaId.value = notifikasi.id;
+
     try {
         await tandaiDibaca(notifikasi);
     } catch {
         // Tetap buka halaman tujuan meski penandaan gagal.
     } finally {
         tutupMenu();
+        membukaId.value = null;
 
-        if (notifikasi.url) {
-            router.visit(notifikasi.url);
+        const tujuan = urlNotifikasiAman(notifikasi.url);
+
+        if (tujuan !== null) {
+            router.visit(tujuan);
         }
     }
 }
@@ -116,7 +130,7 @@ async function tandaiSemua() {
         >
             <div
                 v-show="open"
-                class="absolute right-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-outline-variant bg-surface-white shadow-soft dark:border-outline-variant/60 dark:bg-surface-container-low"
+                class="fixed left-4 right-4 top-[72px] z-50 overflow-hidden rounded-2xl border border-outline-variant bg-surface-white shadow-soft dark:border-outline-variant/60 dark:bg-surface-container-low sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[360px] sm:max-w-[calc(100vw-2rem)]"
             >
                 <div class="flex items-center justify-between gap-3 border-b border-outline-variant/30 px-4 py-3">
                     <div class="min-w-0">
@@ -152,6 +166,7 @@ async function tandaiSemua() {
                             type="button"
                             class="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-container-low/70"
                             :class="notifikasi.dibaca ? '' : 'bg-primary-container/5'"
+                            :aria-busy="membukaId === notifikasi.id"
                             @click="bukaNotifikasi(notifikasi)"
                         >
                             <BaseIconBadge :size="36" :variant="varianIconNotifikasi(notifikasi.tipe)">

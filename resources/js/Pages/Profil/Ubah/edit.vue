@@ -97,16 +97,16 @@ const activeTab = ref('data-diri');
             :tampilkan-statistik="adalahPeserta"
         />
 
-        <InformasiAkunCard :user="pengguna" class="mt-6" />
+        <InformasiAkunCard :user="pengguna" class="mt-4 sm:mt-6" />
 
         <AppTabs
             v-if="adalahPeserta"
             v-model="activeTab"
-            class="relative z-10 mt-6 pl-3"
+            class="relative z-10 mt-4 pl-3 sm:mt-6"
             :tabs="tabs"
         />
 
-        <div :class="adalahPeserta ? '-mt-px' : 'mt-6'">
+        <div :class="adalahPeserta ? '-mt-px' : 'mt-4 sm:mt-6'">
             <template v-if="adalahPeserta">
                 <div
                     v-show="activeTab === 'data-diri'"

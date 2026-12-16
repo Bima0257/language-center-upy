@@ -15,8 +15,7 @@ class ProgramStudiRepository implements ProgramStudiRepositoryInterface
 
     public function semuaDenganFakultasId(string $fakultasId): Collection
     {
-        return ProgramStudi::with('fakultas')
-            ->where('fakultas_id', $fakultasId)
+        return ProgramStudi::where('fakultas_id', $fakultasId)
             ->orderBy('nama')
             ->get();
     }
@@ -25,6 +24,13 @@ class ProgramStudiRepository implements ProgramStudiRepositoryInterface
     {
         return ProgramStudi::where('aktif', true)
             ->whereHas('fakultas', fn ($query) => $query->where('aktif', true))
+            ->orderBy('nama')
+            ->get();
+    }
+
+    public function semuaBerurutan(): Collection
+    {
+        return ProgramStudi::query()
             ->orderBy('nama')
             ->get();
     }

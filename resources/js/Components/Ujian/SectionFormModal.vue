@@ -13,6 +13,14 @@ defineProps({
 });
 
 const emit = defineEmits(['close', 'submit']);
+
+const jenisSectionOptions = [
+    { value: 'listening', label: 'Listening' },
+    { value: 'reading', label: 'Reading' },
+    { value: 'speaking', label: 'Speaking' },
+    { value: 'writing', label: 'Writing' },
+    { value: '', label: 'Kustom' },
+];
 </script>
 
 <template>
@@ -53,14 +61,28 @@ const emit = defineEmits(['close', 'submit']);
                     </div>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Section *</label>
-                        <input type="text" v-model="form.nama" required placeholder="Reading"
+                        <input type="text" v-model="form.nama" required maxlength="100" placeholder="Reading"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik di program tes ini.</p>
                         <p v-if="form.errors.nama" class="text-error-red text-xs mt-1">{{ form.errors.nama }}</p>
                     </div>
                     <div>
+                        <DropDown
+                            v-model="form.system_key"
+                            :options="jenisSectionOptions"
+                            label="Jenis Section"
+                            placeholder="Pilih jenis section"
+                            option-label="label"
+                            option-value="value"
+                        />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Dipakai sistem untuk mengenali jenis section. Pilih Kustom jika tidak terikat jenis bawaan.</p>
+                        <p v-if="form.errors.system_key" class="text-error-red text-xs mt-1">{{ form.errors.system_key }}</p>
+                    </div>
+                    <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Durasi Section (menit) *</label>
-                        <input type="number" v-model="form.durasi_menit" required min="1" max="600" placeholder="45"
+                        <input type="number" v-model="form.durasi_menit" required step="1" min="1" max="600" placeholder="45"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Isi 1–600 menit.</p>
                         <p v-if="form.errors.durasi_menit" class="text-error-red text-xs mt-1">{{ form.errors.durasi_menit }}</p>
                     </div>
                 </BaseFormGrid>
@@ -71,10 +93,20 @@ const emit = defineEmits(['close', 'submit']);
                 <div>
                     <label class="text-label-md font-medium text-text-heading block mb-1.5">Deskripsi</label>
                     <RichTextEditor v-model="form.deskripsi" placeholder="Jelaskan section ini..." :min-height="'120px'" />
+                    <p class="mt-1.5 text-xs leading-snug text-text-muted">Opsional. Ditampilkan sebagai deskripsi section.</p>
                     <p v-if="form.errors.deskripsi" class="text-error-red text-xs mt-1">{{ form.errors.deskripsi }}</p>
+                </div>
+                <div>
+                    <label class="text-label-md font-medium text-text-heading block mb-1.5">Petunjuk Pengerjaan</label>
+                    <RichTextEditor v-model="form.petunjuk_pengerjaan" placeholder="Tulis petunjuk pengerjaan section ini..." :min-height="'120px'" />
+                    <p class="mt-1.5 text-xs leading-snug text-text-muted">Opsional. Ditampilkan sebelum peserta mengerjakan section.</p>
+                    <p v-if="form.errors.petunjuk_pengerjaan" class="text-error-red text-xs mt-1">{{ form.errors.petunjuk_pengerjaan }}</p>
                 </div>
                 <KebijakanMateriSoalFields :form="form" />
                 <BaseToggle v-model="form.aktif" label="Section aktif" />
+                <p class="mt-1 text-xs leading-snug text-text-muted">
+                    Section yang masih memiliki part soal, soal, atau aturan penilaian tidak dapat dinonaktifkan.
+                </p>
                 <p v-if="form.errors.aktif" class="text-error-red text-xs mt-1">{{ form.errors.aktif }}</p>
             </form>
         </template>

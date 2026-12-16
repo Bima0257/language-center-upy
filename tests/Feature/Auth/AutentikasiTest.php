@@ -219,4 +219,19 @@ class AutentikasiTest extends TestCase
         $this->call('GET', '/profil', [], [$recallerName => $recallerValue])
             ->assertRedirect(route('login', absolute: false));
     }
+
+    public function test_login_route_dibatasi_setelah_sepuluh_percobaan(): void
+    {
+        foreach (range(1, 10) as $ignored) {
+            $this->post('/login', [
+                'email' => 'tidak-ada@example.com',
+                'password' => 'wrong-password',
+            ])->assertStatus(302);
+        }
+
+        $this->post('/login', [
+            'email' => 'tidak-ada@example.com',
+            'password' => 'wrong-password',
+        ])->assertStatus(429);
+    }
 }

@@ -33,7 +33,6 @@ class TentangController extends Controller
             $this->layananTentang->simpanAtauPerbarui(
                 $request->validated(),
                 $gambar,
-                $request->boolean('hapus_gambar'),
             );
         } catch (PesanPenggunaException $exception) {
             return back()->withErrors(['gambar' => $exception->getMessage()]);

@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { IconCalendarEvent } from '@tabler/icons-vue';
 import BaseCompactCard from '@/Components/Base/BaseCompactCard.vue';
+import { formatTanggalWib } from '@/utils/tanggal';
 import {
     statusPendaftaranLabel,
     statusPendaftaranVariant,
@@ -12,13 +13,7 @@ defineProps({
 });
 
 function formatDate(value) {
-    if (!value) return '-';
-
-    return new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
+    return formatTanggalWib(value, { month: 'short' });
 }
 
 function formatTime(value) {
@@ -28,11 +23,11 @@ function formatTime(value) {
 
 <template>
     <div>
-        <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-title-lg font-bold text-text-heading">Ujian Mendatang</h3>
+        <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <h3 class="min-w-0 text-base font-bold leading-snug text-text-heading sm:text-title-lg">Ujian Mendatang</h3>
             <Link
                 :href="route('ujian.pendaftaran.daftar')"
-                class="text-label-md font-semibold text-primary hover:underline"
+                class="shrink-0 text-label-md font-semibold text-primary hover:underline"
             >
                 Lihat Semua
             </Link>

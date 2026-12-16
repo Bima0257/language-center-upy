@@ -20,6 +20,7 @@ const activeTab = computed(() => props.filters?.tab || 'default');
 
 const tabs = [
     { value: 'default', label: 'Default' },
+    { value: 'system', label: 'System' },
     { value: 'custom', label: 'Custom' },
 ];
 

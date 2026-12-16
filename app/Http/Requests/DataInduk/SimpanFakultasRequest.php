@@ -3,12 +3,20 @@
 namespace App\Http\Requests\DataInduk;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 
 class SimpanFakultasRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('kode')) {
+            $this->merge(['kode' => Str::upper(trim((string) $this->input('kode')))]);
+        }
     }
 
     /**

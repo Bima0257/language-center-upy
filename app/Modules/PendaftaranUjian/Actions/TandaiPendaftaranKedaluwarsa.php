@@ -115,7 +115,7 @@ class TandaiPendaftaranKedaluwarsa
                 tipe: TipeNotifikasi::PENDAFTARAN_HANGUS,
                 judul: 'Pendaftaran ujian hangus',
                 pesan: 'Pendaftaran ujian Anda hangus karena tidak hadir pada slot yang dijadwalkan.',
-                url: route('ujian.pendaftaran.daftar'),
+                url: route('ujian.pendaftaran.daftar', absolute: false),
                 data: ['pendaftaran_id' => $pendaftaran->id],
             ));
 
@@ -162,7 +162,7 @@ class TandaiPendaftaranKedaluwarsa
                 tipe: TipeNotifikasi::PENDAFTARAN_DIBATALKAN,
                 judul: 'Pendaftaran ujian dibatalkan',
                 pesan: 'Pendaftaran ujian Anda dibatalkan karena slot ujian telah lewat sebelum diproses.',
-                url: route('ujian.pendaftaran.daftar'),
+                url: route('ujian.pendaftaran.daftar', absolute: false),
                 data: ['pendaftaran_id' => $pendaftaran->id],
             ));
 

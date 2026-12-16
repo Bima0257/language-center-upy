@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\DataInduk;
 
+use App\Enums\JenisSection;
 use App\Enums\KetentuanMedia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,15 @@ class PerbaruiSectionRequest extends FormRequest
                     ->where(fn ($query) => $query->where('program_tes_id', $section->program_tes_id))
                     ->ignore($section->id),
             ],
+            'system_key' => [
+                'nullable',
+                Rule::enum(JenisSection::class),
+                Rule::unique('section', 'system_key')
+                    ->where(fn ($query) => $query->where('program_tes_id', $section->program_tes_id))
+                    ->ignore($section->id),
+            ],
             'deskripsi' => ['nullable', 'string'],
+            'petunjuk_pengerjaan' => ['nullable', 'string'],
             'urutan' => [
                 'nullable',
                 'integer',

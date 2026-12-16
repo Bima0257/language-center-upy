@@ -23,11 +23,30 @@ const props = defineProps({
 
 const emit = defineEmits(['submit', 'cancel']);
 
-const inheritedIds = computed(() => new Set(props.role?.inherited_permission_ids ?? []));
 const grantIds = computed(() => new Set(props.form.grant_permission_ids ?? []));
 const denyIds = computed(() => new Set(props.form.deny_permission_ids ?? []));
 const showPermissionModal = ref(false);
 const activeCategoryId = ref(null);
+
+const parentRoleMap = computed(() => new Map(props.roles.map(role => [role.id, role])));
+
+const inheritedIds = computed(() => {
+    const selectedIds = Array.isArray(props.form.parent_role_ids) ? props.form.parent_role_ids : [];
+
+    if (selectedIds.length === 0) {
+        return new Set(props.role?.inherited_permission_ids ?? []);
+    }
+
+    const ids = new Set();
+
+    selectedIds.forEach((parentId) => {
+        const parent = parentRoleMap.value.get(parentId);
+
+        (parent?.effective_permission_ids ?? []).forEach((permissionId) => ids.add(permissionId));
+    });
+
+    return ids;
+});
 
 const parentOptions = computed(() => props.roles
     .filter(role => role.id !== props.role?.id)
@@ -90,6 +109,24 @@ function clearAll() {
 function resetAll() {
     props.form.grant_permission_ids = [];
     props.form.deny_permission_ids = [];
+}
+
+function resetCategory(category) {
+    const initialGrants = new Set(props.role?.grant_permission_ids ?? []);
+    const initialDenies = new Set(props.role?.deny_permission_ids ?? []);
+    const grants = new Set(props.form.grant_permission_ids ?? []);
+    const denies = new Set(props.form.deny_permission_ids ?? []);
+
+    category.permissions.forEach((permission) => {
+        grants.delete(permission.id);
+        denies.delete(permission.id);
+
+        if (initialGrants.has(permission.id)) grants.add(permission.id);
+        if (initialDenies.has(permission.id)) denies.add(permission.id);
+    });
+
+    props.form.grant_permission_ids = [...grants];
+    props.form.deny_permission_ids = [...denies];
 }
 
 function openPermissionModal(category) {
@@ -171,7 +208,7 @@ const permissionColumns = [
                     </p>
                 </div>
                 <div>
-                    <BaseFieldLabel>Parent Role</BaseFieldLabel>
+                    <BaseFieldLabel required>Parent Role</BaseFieldLabel>
                     <BaseCheckboxGroup
                         v-model="props.form.parent_role_ids"
                         :options="parentOptions"
@@ -198,7 +235,7 @@ const permissionColumns = [
             >
                 <template #actions>
                     <BaseButton variant="secondary" size="sm" @click="selectAll">Pilih Semua</BaseButton>
-                    <BaseButton variant="secondary" size="sm" @click="resetAll">Reset</BaseButton>
+                    <BaseButton variant="secondary" size="sm" @click="resetAll">Reset ke Warisan</BaseButton>
                     <BaseButton variant="danger" size="sm" @click="clearAll">Hapus Semua</BaseButton>
                 </template>
             </AppDataTable>
@@ -258,7 +295,7 @@ const permissionColumns = [
                         <BaseButton
                             variant="secondary"
                             size="xs"
-                            @click="activeCategory && selectCategory(activeCategory, false)"
+                            @click="activeCategory && resetCategory(activeCategory)"
                         >
                             Reset
                         </BaseButton>

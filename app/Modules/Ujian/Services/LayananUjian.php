@@ -4,16 +4,18 @@ namespace App\Modules\Ujian\Services;
 
 use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
+use App\Enums\PelaksanaanUjian;
 use App\Exceptions\PesanPenggunaException;
 use App\Models\BankSoal;
 use App\Models\PartSoal;
 use App\Models\PartUjian;
-use App\Models\Pengguna;
+use App\Models\ProgramStudi;
 use App\Models\ProgramTes;
 use App\Models\Section;
 use App\Models\Soal;
 use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\PartSoalRepositoryInterface;
+use App\Modules\DataInduk\Repositories\Contracts\ProgramStudiRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\SectionRepositoryInterface;
 use App\Modules\Penilaian\Services\LayananKesiapanPenilaian;
@@ -36,6 +38,7 @@ class LayananUjian
         private SoalRepositoryInterface $soalRepo,
         private BankSoalRepositoryInterface $bankSoalRepo,
         private ProgramTesRepositoryInterface $programTesRepo,
+        private ProgramStudiRepositoryInterface $programStudiRepo,
         private SectionRepositoryInterface $sectionRepo,
         private PartSoalRepositoryInterface $partSoalRepo,
         private LayananKesiapanPenilaian $kesiapanPenilaian,
@@ -44,19 +47,31 @@ class LayananUjian
     /**
      * @return array<string, mixed>
      */
-    public function dataDaftar(?string $programTesId = null): array
+    public function dataDaftar(?string $programTesId = null, ?string $pelaksanaan = null): array
     {
         $programTes = $this->programTesRepo->semuaAktifBerurutan();
         $jumlahUjianPerProgramTes = $this->ujianRepo->jumlahPerProgramTes();
         $programTesTerpilih = $programTes->first(
             fn (ProgramTes $jenis): bool => $jenis->id === $programTesId,
         );
+        $pelaksanaanTerpilih = PelaksanaanUjian::tryFrom((string) $pelaksanaan) ?? PelaksanaanUjian::ONLINE;
+
+        if ($programTesTerpilih !== null) {
+            $daftarUjian = $this->ujianRepo->semuaUntukDaftar(
+                $programTesTerpilih->id,
+                $pelaksanaanTerpilih,
+            );
+            $daftarUjian->each(function (Ujian $ujian): void {
+                $ujian->setAttribute('total_durasi_section', $this->totalDurasiSection($ujian));
+            });
+        } else {
+            $daftarUjian = new Collection;
+        }
 
         return [
-            'ujian' => $programTesTerpilih !== null
-                ? $this->ujianRepo->semuaUntukDaftar($programTesTerpilih->id)
-                : new Collection,
+            'ujian' => $daftarUjian,
             'programTes' => $programTes,
+            'pelaksanaanTerpilih' => $pelaksanaanTerpilih->value,
             'ringkasanProgramTes' => $programTes->map(fn (ProgramTes $jenis): array => [
                 'id' => $jenis->id,
                 'kode' => $jenis->kode,
@@ -83,13 +98,6 @@ class LayananUjian
         return $this->ujianRepo->memilikiSoal($ujian);
     }
 
-    public function bolehDemoPeserta(Pengguna $pengguna, Ujian $ujian): bool
-    {
-        $programStudiId = $pengguna->loadMissing('profilPeserta')->profilPeserta?->program_studi_id;
-
-        return $this->ujianRepo->adalahTryoutTersediaUntuk($ujian, $programStudiId);
-    }
-
     public function temukanDenganRelasi(string $id): ?Ujian
     {
         return $this->ujianRepo->temukanDenganRelasi($id);
@@ -97,9 +105,34 @@ class LayananUjian
 
     public function buatDenganPart(array $data): Ujian
     {
-        $bank = $this->pastikanDataPembuatanUjian($data);
         $data = $this->bersihkanDeskripsi($data);
+        $pelaksanaan = PelaksanaanUjian::tryFrom(
+            (string) ($data['pelaksanaan'] ?? PelaksanaanUjian::ONLINE->value),
+        ) ?? PelaksanaanUjian::ONLINE;
+        $data['pelaksanaan'] = $pelaksanaan->value;
         $programStudiIds = $this->programStudiIdsDariData($data);
+
+        if ($pelaksanaan === PelaksanaanUjian::OFFLINE
+            && ($data['mode'] ?? null) === ModeUjian::TRYOUT->value) {
+            throw ValidationException::withMessages([
+                'pelaksanaan' => 'Try Out hanya dapat dilaksanakan secara online.',
+            ]);
+        }
+
+        if ($pelaksanaan === PelaksanaanUjian::OFFLINE) {
+            return DB::transaction(function () use ($data, $programStudiIds): Ujian {
+                $this->pastikanProgramTesAktif($data['program_tes_id']);
+                unset($data['bank_soal_id']);
+
+                $ujian = $this->ujianRepo->create($data);
+                $this->ujianRepo->sinkronkanProgramStudi($ujian, $programStudiIds);
+                $this->catatUjianDibuat($ujian);
+
+                return $ujian;
+            });
+        }
+
+        $bank = $this->pastikanDataPembuatanUjian($data);
 
         return DB::transaction(function () use ($data, $bank, $programStudiIds) {
             $ujian = $this->ujianRepo->create($data);
@@ -137,26 +170,51 @@ class LayananUjian
                 $this->lampirkanSoal($ujian, $part, $section);
             }
 
+            $totalDurasiSection = $this->totalDurasiSection($ujian);
+
+            if ($totalDurasiSection > 0) {
+                $ujian->update(['durasi_menit' => $totalDurasiSection]);
+            }
+
             $this->pastikanDurasiSectionValid($ujian);
 
-            if ($ujian->mode === ModeUjian::OFFICIAL && ! $this->ujianRepo->memilikiSoal($ujian)) {
+            if (! $this->ujianRepo->memilikiSoal($ujian)) {
                 throw ValidationException::withMessages([
-                    'bank_soal_id' => 'Ujian resmi harus memiliki minimal satu soal sebelum dibuat.',
+                    'bank_soal_id' => $ujian->mode === ModeUjian::OFFICIAL
+                        ? 'Ujian resmi harus memiliki minimal satu soal sebelum dibuat.'
+                        : 'Bank soal belum memiliki soal yang dapat digunakan untuk ujian.',
                 ]);
             }
 
-            activity()
-                ->performedOn($ujian)
-                ->event('created')
-                ->withProperties([
-                    'judul' => $ujian->judul,
-                    'program_tes_id' => $ujian->program_tes_id,
-                    'mode' => $ujian->mode->value,
-                ])
-                ->log('Ujian dibuat');
+            $this->catatUjianDibuat($ujian);
 
             return $ujian;
         });
+    }
+
+    private function catatUjianDibuat(Ujian $ujian): void
+    {
+        activity()
+            ->performedOn($ujian)
+            ->event('created')
+            ->withProperties([
+                'judul' => $ujian->judul,
+                'program_tes_id' => $ujian->program_tes_id,
+                'mode' => $ujian->mode->value,
+                'pelaksanaan' => $ujian->pelaksanaan->value,
+            ])
+            ->log('Ujian dibuat');
+    }
+
+    private function pastikanProgramTesAktif(string $programTesId): void
+    {
+        $programTes = $this->programTesRepo->find($programTesId);
+
+        if ($programTes === null || ! $programTes->aktif) {
+            throw ValidationException::withMessages([
+                'program_tes_id' => 'Program tes tidak aktif atau tidak ditemukan.',
+            ]);
+        }
     }
 
     public function sinkronkanPart(Ujian $ujian): int
@@ -257,10 +315,9 @@ class LayananUjian
     /**
      * @param  Collection<int, PartSoal>  $partSoal
      */
-    public function sinkronkanPartSoalGlobal(Collection $partSoal): void
+    public function lampirkanPartSoalKeUjianNonaktif(Collection $partSoal): void
     {
-        $this->partRepo->hapusPartSoalDalamUjianNonaktif($partSoal->pluck('id')->all());
-        $this->partRepo->sinkronkanPartSoalDalamUjianNonaktif($partSoal);
+        $this->partRepo->lampirkanPartSoalKeUjianNonaktif($partSoal);
     }
 
     /**
@@ -277,6 +334,11 @@ class LayananUjian
         $targetProgramTesId = $data['program_tes_id'];
         $programTes = $this->programTesRepo->find($targetProgramTesId);
         $programStudiIds = $this->programStudiIdsDariData($data);
+        $pelaksanaanBaru = PelaksanaanUjian::tryFrom(
+            (string) ($data['pelaksanaan'] ?? $ujian->pelaksanaan->value),
+        ) ?? $ujian->pelaksanaan;
+        $data['pelaksanaan'] = $pelaksanaanBaru->value;
+        $offline = $pelaksanaanBaru === PelaksanaanUjian::OFFLINE;
 
         if ($programTes === null) {
             throw ValidationException::withMessages([
@@ -284,9 +346,23 @@ class LayananUjian
             ]);
         }
 
-        return DB::transaction(function () use ($ujian, $data, $targetProgramTesId, $programTes, $programStudiIds): Ujian {
+        return DB::transaction(function () use (
+            $ujian,
+            $data,
+            $targetProgramTesId,
+            $programTes,
+            $programStudiIds,
+            $pelaksanaanBaru,
+            $offline,
+        ): Ujian {
             $ujian = $this->ujianRepo->temukanUntukUpdate($ujian->id);
             $sebelumnyaAktif = $ujian->aktif;
+
+            if ($pelaksanaanBaru !== $ujian->pelaksanaan) {
+                throw ValidationException::withMessages([
+                    'pelaksanaan' => 'Pelaksanaan ujian tidak dapat diubah setelah ujian dibuat.',
+                ]);
+            }
 
             if ($targetProgramTesId !== $ujian->program_tes_id) {
                 if ($ujian->aktif) {
@@ -309,6 +385,15 @@ class LayananUjian
             }
 
             $this->pastikanPerubahanTerkunciDiizinkan($ujian, $data, $programStudiIds);
+            $this->pastikanProgramStudiValidUntukPerubahan($ujian, $programStudiIds);
+
+            if (! $offline) {
+                $totalDurasiSection = $this->totalDurasiSection($ujian);
+
+                if ($totalDurasiSection > 0) {
+                    $data['durasi_menit'] = $totalDurasiSection;
+                }
+            }
 
             $durasiBerubah = array_key_exists('durasi_menit', $data)
                 && (int) $data['durasi_menit'] !== (int) $ujian->durasi_menit;
@@ -322,6 +407,12 @@ class LayananUjian
             $modeBaru = ModeUjian::tryFrom((string) ($data['mode'] ?? $ujian->mode->value)) ?? $ujian->mode;
             $aktifBaru = (bool) ($data['aktif'] ?? $ujian->aktif);
 
+            if ($modeBaru === ModeUjian::TRYOUT && $offline) {
+                throw ValidationException::withMessages([
+                    'pelaksanaan' => 'Try Out hanya dapat dilaksanakan secara online.',
+                ]);
+            }
+
             if ($ujian->aktif
                 && ! $aktifBaru
                 && ($this->ujianRepo->memilikiPeriodeUjian($ujian) || $this->ujianRepo->memilikiSesi($ujian))) {
@@ -330,17 +421,27 @@ class LayananUjian
                 ]);
             }
 
-            if ($aktifBaru && $modeBaru === ModeUjian::OFFICIAL && ! $this->ujianRepo->memilikiSoal($ujian)) {
+            if ($aktifBaru
+                && $modeBaru === ModeUjian::OFFICIAL
+                && ! $offline
+                && ! $this->ujianRepo->memilikiSoal($ujian)) {
                 throw ValidationException::withMessages([
                     'aktif' => 'Ujian resmi harus memiliki minimal satu soal sebelum diaktifkan.',
                 ]);
             }
 
+            if ($aktifBaru && ! $sebelumnyaAktif) {
+                $this->pastikanBankDanSectionAktifUntukUjian($ujian);
+            }
+
             $ujian = $this->ujianRepo->update($ujian, $data);
             $this->ujianRepo->sinkronkanProgramStudi($ujian, $programStudiIds);
-            $this->pastikanDurasiSectionValid($ujian);
 
-            if (! $sebelumnyaAktif && $ujian->aktif) {
+            if (! $offline) {
+                $this->pastikanDurasiSectionValid($ujian);
+            }
+
+            if (! $offline && ! $sebelumnyaAktif && $ujian->aktif) {
                 $this->kesiapanPenilaian->pastikanSiap($ujian);
             }
 
@@ -351,6 +452,7 @@ class LayananUjian
                     'changed_fields' => array_keys($data),
                     'judul' => $ujian->judul,
                     'program_tes_id' => $ujian->program_tes_id,
+                    'pelaksanaan' => $ujian->pelaksanaan->value,
                 ])
                 ->log('Ujian diperbarui');
 
@@ -393,9 +495,7 @@ class LayananUjian
         return [
             'ujian' => $ujian,
             'ringkasanWaktu' => $this->ringkasanWaktu($ujian),
-            'opsiSection' => $this->sectionRepo->semuaAktifBerurutan($ujian->program_tes_id)->map(fn (Section $section) => ['value' => $section->id, 'label' => $section->nama, 'kode' => $section->kode])->toArray(),
             'partSoal' => $this->partSoalRepo->semuaAktifBerurutan(),
-            'bankSoal' => $this->bankSoalRepo->semuaAktifBerurutan(),
             'soalPerPart' => $this->partRepo->soalDikelompokkanDenganPart($partIds),
             'partSoalPerPart' => $this->partRepo->partSoalDikelompokkanDenganPart($partIds),
             'susunanTerkunci' => $this->ujianRepo->memilikiPeriodeUjian($ujian)
@@ -435,6 +535,15 @@ class LayananUjian
             'durasiValid' => $sectionTanpaDurasi === []
                 && $totalDurasiSection <= (int) $ujian->durasi_menit,
         ];
+    }
+
+    private function totalDurasiSection(Ujian $ujian): int
+    {
+        $ujian->loadMissing('partUjian.section');
+
+        return (int) $ujian->partUjian->sum(
+            fn (PartUjian $part): int => (int) $part->section->durasi_menit,
+        );
     }
 
     /**
@@ -500,6 +609,7 @@ class LayananUjian
                         'kode' => $part->section->kode,
                         'nama' => $part->section->nama,
                         'deskripsi' => $part->section->deskripsi,
+                        'petunjuk_pengerjaan' => $part->section->petunjuk_pengerjaan,
                         'durasi_menit' => $part->section->durasi_menit,
                     ],
                     'partSoal' => [
@@ -558,122 +668,6 @@ class LayananUjian
     }
 
     /**
-     * Data untuk demo layout ujian tanpa membuat sesi/periode.
-     *
-     * @return array<string, mixed>
-     */
-    public function dataDemoKerjakan(Ujian $ujian, string $namaPeserta): array
-    {
-        $pratinjau = $this->dataPratinjau($ujian);
-        $blocks = $pratinjau['blocks'] ?? [];
-        $soalBank = [];
-        $demoParts = [];
-        $kodeSectionTerdaftar = [];
-        $nomorUrut = 0;
-
-        foreach ($blocks as $block) {
-            $section = $block['section'] ?? null;
-
-            if (! is_array($section)) {
-                continue;
-            }
-
-            $kodeSection = (string) ($section['kode'] ?? '');
-
-            if ($kodeSection === '') {
-                continue;
-            }
-
-            $section['deskripsi'] = $this->deskripsiSectionDemo($section);
-
-            if (! isset($kodeSectionTerdaftar[$kodeSection])) {
-                $kodeSectionTerdaftar[$kodeSection] = true;
-                $demoParts[] = [
-                    'id' => 'demo-section-'.$kodeSection,
-                    'section_id' => $kodeSection,
-                    'section' => $section,
-                    'urutan' => count($demoParts) + 1,
-                ];
-            }
-
-            foreach (($block['soal'] ?? []) as $soal) {
-                $nomorUrut++;
-
-                $soalBank[] = [
-                    'id' => $soal['id'],
-                    'section_id' => $kodeSection,
-                    'section' => $section,
-                    'part_soal' => $block['partSoal'] ?? null,
-                    'teks_soal' => $soal['teks_soal'],
-                    'pilihan_a' => $soal['pilihan_a'],
-                    'pilihan_b' => $soal['pilihan_b'],
-                    'pilihan_c' => $soal['pilihan_c'],
-                    'pilihan_d' => $soal['pilihan_d'],
-                    'urutan' => $nomorUrut,
-                    'nomor_global' => $nomorUrut,
-                    'materi_soal' => $soal['materiSoal'] ?? null,
-                    'materi' => $soal['materi'] ?? 'text',
-                ];
-            }
-        }
-
-        $partPertama = $demoParts[0] ?? null;
-        $sectionPertama = $partPertama['section'] ?? [];
-        $durasiSection = (int) ($sectionPertama['durasi_menit'] ?? $ujian->durasi_menit);
-        $durasiTotal = (int) $ujian->durasi_menit;
-        $daftarSection = $demoParts;
-
-        return [
-            'sesiUjian' => [
-                'id' => 'demo',
-                'status' => 'demo',
-                'pengguna' => ['name' => $namaPeserta],
-                'ujian' => [
-                    'judul' => $pratinjau['overview']['judulUjian'] ?? $ujian->judul,
-                    'durasi_menit' => $durasiTotal,
-                ],
-                'part_ujian_aktif' => $partPertama,
-                'jawaban' => [],
-            ],
-            'soalBank' => $soalBank,
-            'demoParts' => $daftarSection,
-            'waktu' => [
-                'section' => [
-                    'part_ujian_id' => $partPertama['id'] ?? null,
-                    'nama' => $sectionPertama['nama'] ?? null,
-                    'urutan' => 1,
-                    'jumlah' => count($daftarSection),
-                    'terakhir' => count($daftarSection) <= 1,
-                    'sisa_detik' => $durasiSection * 60,
-                    'durasi_detik' => $durasiSection * 60,
-                ],
-                'total' => [
-                    'sisa_detik' => $durasiTotal * 60,
-                    'durasi_detik' => $durasiTotal * 60,
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $section
-     */
-    private function deskripsiSectionDemo(array $section): string
-    {
-        $deskripsi = trim((string) ($section['deskripsi'] ?? ''));
-
-        if ($deskripsi !== '') {
-            return $deskripsi;
-        }
-
-        return match (mb_strtolower(trim((string) ($section['nama'] ?? '')))) {
-            'listening' => '<p>Section Listening mengukur kemampuan memahami bahasa Inggris lisan. Anda akan mendengarkan percakapan pendek, percakapan panjang, dan ceramah, lalu menjawab pertanyaan berdasarkan audio yang diputar.</p><p>Pastikan audio sudah diputar dan volume perangkat cukup sebelum menjawab. Anda dapat memutar ulang audio sesuai kebutuhan.</p>',
-            'reading' => '<p>Section Reading mengukur kemampuan memahami teks akademik dalam bahasa Inggris. Anda akan membaca beberapa bacaan, lalu menjawab pertanyaan berdasarkan isi teks.</p><p>Beberapa soal bersifat mandiri dan tidak memerlukan bacaan. Bacalah setiap teks dengan cermat sebelum memilih jawaban terbaik.</p>',
-            default => '<p>Kerjakan setiap soal pada section ini sesuai petunjuk yang tersedia.</p><p>Pastikan Anda memahami petunjuk part sebelum melanjutkan.</p>',
-        };
-    }
-
-    /**
      * @return array<string, mixed>
      */
     private function petakanSoalPratinjau(Soal $soal, int $nomorGlobal): array
@@ -706,21 +700,43 @@ class LayananUjian
 
     public function dataTambah(): array
     {
+        return [
+            'bankDenganSection' => $this->bankDenganSection(),
+        ];
+    }
+
+    /**
+     * @return array<int, array{section_id: string, label: string, durasi_menit: int, bankSoal: SupportCollection<int, BankSoal>}>
+     */
+    public function bankDenganSection(): array
+    {
+        $bankById = [];
+
+        foreach ($this->bankSoalRepo->semuaAktifBerurutan() as $bank) {
+            $bankById[$bank->id] = $bank;
+        }
+
+        $bankIdsPerSection = $this->soalRepo->bankIdsPerSection();
         $bankDenganSection = [];
 
         foreach ($this->sectionRepo->semuaAktifBerurutan() as $section) {
+            $bankSoal = collect();
+
+            foreach ($bankIdsPerSection[$section->id] ?? [] as $bankId) {
+                if (isset($bankById[$bankId])) {
+                    $bankSoal->push($bankById[$bankId]);
+                }
+            }
+
             $bankDenganSection[] = [
                 'section_id' => $section->id,
                 'label' => $section->nama,
-                'bankSoal' => $this->soalRepo->bankDenganSectionDanProgramTes($section->id, null),
+                'durasi_menit' => (int) $section->durasi_menit,
+                'bankSoal' => $bankSoal->sortBy('nama')->values(),
             ];
         }
 
-        return [
-            'opsiSection' => $this->sectionRepo->semuaAktifBerurutan()->map(fn (Section $section) => ['value' => $section->id, 'label' => $section->nama, 'kode' => $section->kode])->toArray(),
-            'partSoal' => $this->partSoalRepo->semuaAktifBerurutan(),
-            'bankDenganSection' => $bankDenganSection,
-        ];
+        return $bankDenganSection;
     }
 
     public function bankSoalAktif(): Collection
@@ -780,6 +796,30 @@ class LayananUjian
     }
 
     /**
+     * @param  array<int, string>  $programStudiIds
+     */
+    private function pastikanProgramStudiValidUntukPerubahan(Ujian $ujian, array $programStudiIds): void
+    {
+        if ($programStudiIds === []) {
+            return;
+        }
+
+        $prodiSaatIni = $ujian->programStudi->pluck('id')->all();
+
+        $prodiBaruNonaktif = $this->programStudiRepo->semuaBerurutan()
+            ->whereIn('id', array_diff($programStudiIds, $prodiSaatIni))
+            ->filter(fn (ProgramStudi $programStudi): bool => ! $programStudi->aktif)
+            ->pluck('id')
+            ->all();
+
+        if ($prodiBaruNonaktif !== []) {
+            throw ValidationException::withMessages([
+                'program_studi_ids' => 'Program studi nonaktif tidak dapat ditambahkan. Pilih program studi yang aktif.',
+            ]);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @param  array<int, string>  $programStudiIds
      */
@@ -827,6 +867,26 @@ class LayananUjian
         $data['deskripsi'] = $teks === '' ? null : $bersih;
 
         return $data;
+    }
+
+    private function pastikanBankDanSectionAktifUntukUjian(Ujian $ujian): void
+    {
+        $partUjian = $this->partRepo->semuaUntukUjian($ujian);
+        $partUjian->loadMissing('bankSoal');
+
+        foreach ($partUjian as $part) {
+            if (! $part->bankSoal->aktif) {
+                throw ValidationException::withMessages([
+                    'aktif' => 'Ujian tidak dapat diaktifkan karena ada bank soal yang sudah nonaktif.',
+                ]);
+            }
+
+            if (! $part->section->aktif) {
+                throw ValidationException::withMessages([
+                    'aktif' => 'Ujian tidak dapat diaktifkan karena ada section yang sudah nonaktif.',
+                ]);
+            }
+        }
     }
 
     private function pastikanDurasiSectionValid(Ujian $ujian): void

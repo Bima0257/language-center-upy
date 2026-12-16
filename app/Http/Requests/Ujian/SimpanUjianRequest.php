@@ -16,7 +16,8 @@ class SimpanUjianRequest extends FormRequest
                 Rule::exists('program_tes', 'id')->where(fn ($query) => $query->where('aktif', true)),
             ],
             'bank_soal_id' => [
-                'required',
+                Rule::requiredIf(fn (): bool => $this->input('pelaksanaan', 'online') === 'online'),
+                'nullable',
                 'uuid',
                 Rule::exists('bank_soal', 'id')->where(fn ($query) => $query
                     ->where('aktif', true)
@@ -25,6 +26,14 @@ class SimpanUjianRequest extends FormRequest
             'judul' => ['required', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string'],
             'mode' => ['required', 'in:tryout,official'],
+            'pelaksanaan' => [
+                'nullable',
+                'in:online,offline',
+                Rule::when(
+                    $this->input('mode') === 'tryout' && $this->filled('pelaksanaan'),
+                    ['in:online'],
+                ),
+            ],
             'durasi_menit' => ['required', 'integer', 'min:1', 'max:480'],
             'lingkup' => ['required', 'in:umum,prodi'],
             'program_studi_ids' => [

@@ -1,5 +1,5 @@
 <script setup>
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { computed, ref } from 'vue';
 import { useConfirm } from '@/Composables/useConfirm';
@@ -8,6 +8,13 @@ import DaftarSlotUjian from '@/Pages/Admin/PeriodeUjian/Components/DaftarSlotUji
 import FormSlotUjianModal from '@/Pages/Admin/PeriodeUjian/Components/FormSlotUjianModal.vue';
 
 const confirm = useConfirm();
+const page = usePage();
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const punyaIzin = (nama) => userPermissions.value.includes(nama);
+const canCreateSlot = computed(() => punyaIzin('admin.periode-ujian.slot.simpan'));
+const canEditSlot = computed(() => punyaIzin('admin.periode-ujian.slot.perbarui'));
+const canDeleteSlot = computed(() => punyaIzin('admin.periode-ujian.slot.hapus'));
+const canViewDaftar = computed(() => punyaIzin('admin.periode-ujian.daftar'));
 
 const props = defineProps({
     periodeUjian: { type: Object, required: true },
@@ -41,6 +48,8 @@ const slotDateMin = computed(() => toDateInput(props.periodeUjian.tanggal_mulai)
 const slotDateMax = computed(() => toDateInput(props.periodeUjian.tanggal_selesai));
 
 function openCreate() {
+    if (!canCreateSlot.value) return;
+
     creating.value = true;
     editingSlot.value = null;
     form.clearErrors();
@@ -50,6 +59,8 @@ function openCreate() {
 }
 
 function openEdit(slotUjian) {
+    if (!canEditSlot.value) return;
+
     creating.value = false;
     editingSlot.value = slotUjian;
     editForm.clearErrors();
@@ -64,6 +75,9 @@ function openEdit(slotUjian) {
 }
 
 function submit() {
+    if (creating.value && !canCreateSlot.value) return;
+    if (!creating.value && !canEditSlot.value) return;
+
     const target = creating.value ? form : editForm;
     const onSuccess = () => {
         showModal.value = false;
@@ -81,7 +95,7 @@ function closeModal() {
 }
 
 async function destroy(slotUjian) {
-    if (slotUjian.sesi_ujian_count > 0 || slotUjian.pendaftaran_ujian_count > 0) return
+    if (!canDeleteSlot.value || slotUjian.sesi_ujian_count > 0 || slotUjian.pendaftaran_ujian_count > 0) return
     if (!await confirm.confirm(`Hapus sesi ${formatDate(slotUjian.tanggal)} ${slotUjian.waktu_mulai?.substring(0, 5)}-${slotUjian.waktu_selesai?.substring(0, 5)}?`)) return
     router.delete(route('admin.periode-ujian.slot.hapus', slotUjian.id), { preserveScroll: true })
 }
@@ -96,13 +110,16 @@ function formatDate(value) {
     <TataLetakDasbor
         :title="periodeUjian.judul"
         :subtitle="formatDate(periodeUjian.tanggal_mulai) + ' – ' + formatDate(periodeUjian.tanggal_selesai)"
-        :back-href="route('admin.periode-ujian.daftar')"
+        :back-href="canViewDaftar ? route('admin.periode-ujian.daftar') : null"
         back-label="Penjadwalan"
     >
         <div class="space-y-6">
             <DaftarSlotUjian
                 :slots="slotUjian"
                 :format-date="formatDate"
+                :can-create="canCreateSlot"
+                :can-edit="canEditSlot"
+                :can-delete="canDeleteSlot"
                 @create="openCreate"
                 @edit="openEdit"
                 @delete="destroy"
@@ -114,6 +131,7 @@ function formatDate(value) {
             :creating="creating"
             :form="modalForm"
             :periode-ujian="periodeUjian"
+            :original-slot="editingSlot"
             :slot-date-min="slotDateMin"
             :slot-date-max="slotDateMax"
             :format-date="formatDate"

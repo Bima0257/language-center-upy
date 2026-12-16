@@ -9,6 +9,9 @@ interface BankSoalRepositoryInterface
 {
     public function semuaDenganProgramTesDanJumlah(?string $programTesId = null): Collection;
 
+    /**
+     * @return Collection<int, BankSoal>
+     */
     public function semuaAktifBerurutan(): Collection;
 
     public function semuaAktifDenganProgramTesDanJumlah(?string $programTesId = null): Collection;
@@ -18,6 +21,8 @@ interface BankSoalRepositoryInterface
     public function find(string $id): ?BankSoal;
 
     public function digunakanDalamUjian(string $id): bool;
+
+    public function digunakanDalamUjianAktif(string $id): bool;
 
     public function adaAktif(string $id): bool;
 

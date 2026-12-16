@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { Head, useForm, router, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import ProgramTesTable from './Components/ProgramTesTable.vue';
 import ProgramTesFormModal from './Components/ProgramTesFormModal.vue';
@@ -12,6 +12,14 @@ defineProps({
 });
 
 const confirm = useConfirm();
+const page = usePage();
+
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const hasPermission = (permission) => userPermissions.value.includes(permission);
+const canCreate = computed(() => hasPermission('admin.data-induk.program-tes.simpan'));
+const canEdit = computed(() => hasPermission('admin.data-induk.program-tes.perbarui'));
+const canDelete = computed(() => hasPermission('admin.data-induk.program-tes.hapus'));
+const canManageSection = computed(() => hasPermission('admin.data-induk.section.program-tes.daftar'));
 
 const form = useForm({
     nama: '',
@@ -37,6 +45,8 @@ const detailType = ref(null);
 const modalForm = computed(() => creating.value ? form : editForm);
 
 function openCreate() {
+    if (!canCreate.value) return;
+
     creating.value = true;
     editingType.value = null;
     form.clearErrors();
@@ -45,6 +55,8 @@ function openCreate() {
 }
 
 function submit() {
+    if (!canCreate.value) return;
+
     form.post(route('admin.data-induk.program-tes.simpan'), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -61,10 +73,14 @@ function closeDetail() {
 }
 
 function kelolaSection(type) {
+    if (!canManageSection.value) return;
+
     router.visit(route('admin.data-induk.section.program-tes.daftar', type.id));
 }
 
 function startEdit(type) {
+    if (!canEdit.value) return;
+
     creating.value = false;
     editingType.value = type;
     editForm.clearErrors();
@@ -78,6 +94,8 @@ function startEdit(type) {
 }
 
 function saveEdit() {
+    if (!canEdit.value) return;
+
     editForm.put(route('admin.data-induk.program-tes.perbarui', editingType.value.id), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -89,6 +107,7 @@ function closeModal() {
 }
 
 async function destroy(type) {
+    if (!canDelete.value) return;
     if (!await confirm.confirm(`Hapus program tes "${type.nama}"?`)) return;
     router.delete(route('admin.data-induk.program-tes.hapus', type.id), { preserveScroll: true });
 }
@@ -99,6 +118,10 @@ async function destroy(type) {
     <TataLetakDasbor title="Data Induk Program Tes" subtitle="Kelola data program tes">
         <ProgramTesTable
             :program-tes="programTes"
+            :can-create="canCreate"
+            :can-edit="canEdit"
+            :can-delete="canDelete"
+            :can-manage-section="canManageSection"
             @create="openCreate"
             @edit="startEdit"
             @delete="destroy"

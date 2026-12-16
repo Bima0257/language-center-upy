@@ -50,7 +50,7 @@ interface PartUjianRepositoryInterface
     /**
      * @param  Collection<int, PartSoal>  $partSoal
      */
-    public function sinkronkanPartSoalDalamUjianNonaktif(Collection $partSoal): void;
+    public function lampirkanPartSoalKeUjianNonaktif(Collection $partSoal): void;
 
     /**
      * @return Collection<int, SoalPartUjian>

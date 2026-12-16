@@ -1,7 +1,8 @@
 <script setup>
+import { Link } from '@inertiajs/vue3';
 import RingkasanWaktuUjian from '@/Layouts/Ujian/Components/RingkasanWaktuUjian.vue';
 import ConfirmDialog from '@/Components/Shared/ConfirmDialog.vue';
-import { IconMoon, IconSun } from '@tabler/icons-vue';
+import { IconArrowLeft, IconMaximize, IconMinimize, IconMoon, IconSun } from '@tabler/icons-vue';
 
 defineProps({
     sesiUjian: { type: Object, required: true },
@@ -28,9 +29,14 @@ defineProps({
     surfaceHeader: { type: Boolean, default: false },
     primaryHeader: { type: Boolean, default: false },
     darkHeader: { type: Boolean, default: false },
+    backUrl: { type: String, default: null },
+    backTitle: { type: String, default: 'Kembali' },
+    badge: { type: String, default: '' },
+    showFullscreen: { type: Boolean, default: false },
+    isFullscreen: { type: Boolean, default: false },
 });
 
-defineEmits(['toggle-theme']);
+defineEmits(['toggle-theme', 'toggle-fullscreen']);
 </script>
 
 <template>
@@ -59,11 +65,35 @@ defineEmits(['toggle-theme']);
                 :class="compactHeader ? 'gap-3' : 'gap-5'"
             >
                 <slot name="header">
-                    <div class="flex min-w-0 flex-1 items-center">
+                    <div class="flex min-w-0 flex-1 items-center gap-3">
+                        <Link
+                            v-if="backUrl"
+                            :href="backUrl"
+                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-white text-text-body transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50"
+                            :aria-label="backTitle"
+                            :title="backTitle"
+                        >
+                            <IconArrowLeft :size="20" />
+                        </Link>
+
                         <span
-                            class="truncate font-body-md text-body-md font-bold"
-                            :class="softHeader || surfaceHeader ? 'text-text-heading' : 'text-on-primary-container'"
-                        >{{ title }}</span>
+                            v-if="backUrl"
+                            class="h-7 w-px shrink-0 bg-outline-variant"
+                            aria-hidden="true"
+                        ></span>
+
+                        <div class="min-w-0">
+                            <div class="flex min-w-0 items-center gap-2">
+                                <span
+                                    class="truncate text-base font-bold tracking-[-0.02em] sm:text-lg"
+                                    :class="softHeader || surfaceHeader ? 'text-text-heading' : 'text-on-primary-container'"
+                                >{{ title }}</span>
+                                <span
+                                    v-if="badge"
+                                    class="shrink-0 rounded-full bg-pastel-peach px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-text-pastel"
+                                >{{ badge }}</span>
+                            </div>
+                        </div>
                     </div>
                     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
                         <RingkasanWaktuUjian
@@ -101,6 +131,17 @@ defineEmits(['toggle-theme']);
                         >
                             <IconSun v-if="themeMode === 'dark'" :size="19" />
                             <IconMoon v-else :size="19" />
+                        </button>
+                        <button
+                            v-if="showFullscreen"
+                            type="button"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-container-high hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 font-semibold"
+                            :aria-label="isFullscreen ? 'Keluar dari layar penuh' : 'Tampilkan layar penuh'"
+                            :title="isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'"
+                            @click="$emit('toggle-fullscreen')"
+                        >
+                            <IconMinimize v-if="isFullscreen" :size="18" />
+                            <IconMaximize v-else :size="18" />
                         </button>
                     </div>
                 </slot>

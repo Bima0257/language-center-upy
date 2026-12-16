@@ -42,7 +42,7 @@ class AuditLogTest extends TestCase
 
     private function masukSebagaiAdmin(): Pengguna
     {
-        $admin = Pengguna::where('email', 'admin@toefl.test')->firstOrFail();
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         $this->post('/login', [
             'email' => $admin->email,
@@ -50,18 +50,6 @@ class AuditLogTest extends TestCase
         ]);
 
         return $admin;
-    }
-
-    private function masukSebagaiSuperadmin(): Pengguna
-    {
-        $superadmin = Pengguna::where('email', 'superadmin@toefl.test')->firstOrFail();
-
-        $this->post('/login', [
-            'email' => $superadmin->email,
-            'password' => 'password',
-        ]);
-
-        return $superadmin;
     }
 
     public function test_pembuatan_perubahan_dan_penghapusan_pengguna_dicatat(): void
@@ -75,7 +63,7 @@ class AuditLogTest extends TestCase
         $pengguna = $identitas->createUser([
             'name' => 'Pengguna Audit',
             'username' => 'pengguna-audit',
-            'email' => 'pengguna-audit@toefl.test',
+            'email' => 'pengguna-audit@ept.test',
             'password' => 'Password123!',
             'status' => true,
             'role_ids' => [$role->id],
@@ -168,7 +156,7 @@ class AuditLogTest extends TestCase
     {
         $this->masukSebagaiAdmin();
 
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $ujian = Ujian::where('judul', 'Ujian Resmi EPT')->firstOrFail();
         $sesi = SesiUjian::create([
             'ujian_id' => $ujian->id,
@@ -186,21 +174,6 @@ class AuditLogTest extends TestCase
         $this->assertDatabaseHas('activity_log', [
             'event' => 'created',
             'subject_type' => Sertifikat::class,
-        ]);
-    }
-
-    public function test_perubahan_pengaturan_dicatat(): void
-    {
-        $this->masukSebagaiSuperadmin();
-
-        $this->patch(route('admin.pengaturan.perbarui'), [
-            'nilai' => [
-                ['kunci' => 'certificate_validity_days', 'nilai' => '730'],
-            ],
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('activity_log', [
-            'event' => 'updated',
         ]);
     }
 
@@ -261,7 +234,7 @@ class AuditLogTest extends TestCase
     private function buatPendaftaranPending(): PendaftaranUjian
     {
         $programTes = ProgramTes::firstOrFail();
-        $peserta = Pengguna::where('email', 'peserta@toefl.test')->firstOrFail();
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $ujian = Ujian::create([
             'program_tes_id' => $programTes->id,
             'judul' => 'Ujian Audit Pendaftaran',

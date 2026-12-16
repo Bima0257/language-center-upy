@@ -5,7 +5,6 @@ namespace App\Modules\Pengguna\Repositories\Contracts;
 use App\Models\Pengguna;
 use App\Models\ProfilPeserta;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 
 interface PenggunaRepositoryInterface
 {
@@ -19,11 +18,6 @@ interface PenggunaRepositoryInterface
      */
     public function daftarNamaRole(): array;
 
-    /**
-     * @return Collection<int, Pengguna>
-     */
-    public function penggunaDenganPermission(string $permission): Collection;
-
     public function count(): int;
 
     public function countAktif(): int;
@@ -35,6 +29,8 @@ interface PenggunaRepositoryInterface
     public function temukanUntukUpdate(string $id): Pengguna;
 
     public function memilikiProfilDenganProgramStudi(string $programStudiId): bool;
+
+    public function memilikiProfilDenganFakultas(string $fakultasId): bool;
 
     public function memilikiPenggunaDenganProgramStudi(string $programStudiId): bool;
 

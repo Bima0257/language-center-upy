@@ -4,6 +4,7 @@ import BaseAvatar from '@/Components/Base/BaseAvatar.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
 import { jenisPesertaIdentitasLabel, jenisPesertaLabel } from '@/constants/jenisPeserta';
+import { FOTO_PROFIL_DEFAULT, fotoProfilUrl } from '@/constants/profil';
 
 const props = defineProps({
     sesiUjian: { type: Object, required: true },
@@ -12,11 +13,7 @@ const props = defineProps({
 const profil = computed(() => props.sesiUjian.pengguna?.profil_peserta);
 const labelIdentitas = computed(() => jenisPesertaIdentitasLabel[profil.value?.jenis_peserta] || 'Identitas');
 const labelJenisPeserta = computed(() => jenisPesertaLabel[profil.value?.jenis_peserta] || null);
-const fotoSrc = computed(() => (
-    props.sesiUjian.pengguna?.foto
-        ? `/media/${props.sesiUjian.pengguna.foto}`
-        : null
-));
+const fotoSrc = computed(() => fotoProfilUrl(props.sesiUjian.pengguna?.foto));
 const selfieSrc = computed(() => (
     props.sesiUjian.lokasi_swafoto
         ? `/media-privat/${props.sesiUjian.lokasi_swafoto}`
@@ -99,6 +96,7 @@ function formatDateTime(value) {
                 <div class="flex min-w-0 items-center gap-3 sm:col-start-1 sm:row-start-1">
                     <BaseAvatar
                         :src="fotoSrc"
+                        :fallback-src="FOTO_PROFIL_DEFAULT"
                         :name="sesiUjian.pengguna?.name || ''"
                         :size="44"
                         class="border border-outline-variant/40"

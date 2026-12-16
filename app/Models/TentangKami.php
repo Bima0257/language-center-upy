@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $singleton_key
  * @property string $judul
+ * @property string $nama
  * @property string $deskripsi
  * @property array<int, mixed>|null $poin
  * @property string|null $gambar
@@ -28,10 +29,10 @@ class TentangKami extends Model
 
     protected $fillable = [
         'judul',
+        'nama',
         'deskripsi',
         'poin',
         'gambar',
-        'teks_alternatif',
         'aktif',
     ];
 

@@ -39,12 +39,14 @@ class PratinjauController extends Controller
             'nama' => 'Listening',
             'durasi_menit' => 45,
             'deskripsi' => '<p>In the Listening test, you will be asked to demonstrate how well you understand spoken English. The entire Listening test will last approximately 45 minutes. There are four parts, and directions are given for each part. You must mark your answers on the separate answer sheet. Do not write your answers in your test book.</p>',
+            'petunjuk_pengerjaan' => '<p>Kerjakan bagian Listening secara berurutan. Audio diputar sesuai petunjuk setiap part. Pilih satu jawaban terbaik dari empat pilihan (A–D).</p>',
         ],
         'reading' => [
             'urutan' => 2,
             'nama' => 'Reading',
             'durasi_menit' => 75,
             'deskripsi' => '<p>Dalam part Reading, Anda akan membaca beberapa bacaan akademik dan menjawab pertanyaan berdasarkan isi bacaan. Bacalah setiap bacaan dengan cermat sebelum menjawab. Sebagian soal bersifat stand alone dan tidak terkait dengan bacaan mana pun.</p>',
+            'petunjuk_pengerjaan' => '<p>Kerjakan bagian Reading sesuai urutan part. Perhatikan batas waktu section dan jawab semua soal sebelum section berakhir.</p>',
         ],
     ];
 
@@ -220,6 +222,7 @@ class PratinjauController extends Controller
                         'kode' => $sectionCode,
                         'nama' => $meta['nama'],
                         'deskripsi' => $meta['deskripsi'],
+                        'petunjuk_pengerjaan' => $meta['petunjuk_pengerjaan'],
                         'durasi_menit' => $meta['durasi_menit'],
                     ],
                     'partSoal' => [

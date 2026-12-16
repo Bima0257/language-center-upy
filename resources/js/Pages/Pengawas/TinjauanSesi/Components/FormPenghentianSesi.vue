@@ -14,13 +14,18 @@ const emit = defineEmits(['submit']);
         </h2>
         <form class="space-y-3" @submit.prevent="emit('submit')">
             <div>
-                <label class="mb-1.5 block text-label-md font-medium text-text-heading">Alasan</label>
+                <label class="mb-1.5 block text-label-md font-medium text-text-heading">Alasan *</label>
                 <BaseTextarea
                     v-model="props.form.alasan"
                     rows="2"
+                    maxlength="255"
                     required
+                    :error="Boolean(props.form.errors.alasan)"
                     placeholder="Alasan penghentian..."
                 />
+                <p class="mt-1 text-xs text-text-muted">
+                    Wajib diisi, maksimal 255 karakter, dan akan ditampilkan kepada peserta.
+                </p>
                 <p v-if="props.form.errors.alasan" class="mt-1 text-xs text-error-red">
                     {{ props.form.errors.alasan }}
                 </p>

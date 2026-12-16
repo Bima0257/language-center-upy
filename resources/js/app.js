@@ -47,7 +47,7 @@ createInertiaApp({
             app.component(path.split('/').pop().replace(/\.vue$/, ''), module.default);
         });
 
-        return app
+        const mountedApp = app
             .use(plugin)
             .use(ZiggyVue)
             .use(FloatingVue, {
@@ -59,6 +59,17 @@ createInertiaApp({
                 },
             })
             .mount(el);
+
+        const initialFlash = props.initialPage?.props?.flash;
+
+        if (initialFlash?.success) {
+            queueNotification('success', initialFlash.success);
+        }
+        if (initialFlash?.error) {
+            queueNotification('error', initialFlash.error);
+        }
+
+        return mountedApp;
     },
     progress: {
         color: 'var(--color-secondary)',

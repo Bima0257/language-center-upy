@@ -19,20 +19,17 @@ const emit = defineEmits(['submit', 'open-koreksi', 'terminate']);
 
 const reviewOptions = [
     { id: 'sah', name: 'Sah' },
-    { id: 'ujian_ulang', name: 'Ujian Ulang' },
-    { id: 'dibatalkan', name: 'Dibatalkan' },
+    { id: 'tidak_sah', name: 'Tidak Sah' },
 ];
 
 const reviewStatusLabels = {
     sah: 'Sah',
-    ujian_ulang: 'Ujian Ulang',
-    dibatalkan: 'Dibatalkan',
+    tidak_sah: 'Tidak Sah',
 };
 
 const reviewStatusVariants = {
     sah: 'success',
-    ujian_ulang: 'warning',
-    dibatalkan: 'danger',
+    tidak_sah: 'danger',
 };
 
 const sudahDitinjau = computed(() => Boolean(props.sesiUjian.ditinjau_pada));
@@ -40,6 +37,7 @@ const bisaDitinjau = computed(() => Boolean(
     props.sesiUjian.ditandai
     && ['submitted', 'terminated'].includes(props.sesiUjian.status),
 ));
+const catatanWajib = computed(() => props.form.status_tinjauan === 'tidak_sah');
 
 function formatDateTime(value) {
     if (!value) return '-';
@@ -56,7 +54,11 @@ function formatDateTime(value) {
 
 <template>
     <BaseCard padding="p-4" class="h-full">
-        <h2 class="mb-3 text-title-lg font-semibold text-text-heading">Keputusan Tinjauan</h2>
+        <h2 class="mb-2 text-title-lg font-semibold text-text-heading">Keputusan Tinjauan</h2>
+        <p class="mb-3 text-label-md leading-relaxed text-text-muted">
+            Keputusan <strong>Sah</strong> menerbitkan sertifikat bila peserta lulus.
+            Keputusan <strong>Tidak Sah</strong> mencabut sertifikat dan membuka kesempatan ujian ulang.
+        </p>
 
         <form
             v-if="!sudahDitinjau && bisaDitinjau && canReview"
@@ -67,10 +69,12 @@ function formatDateTime(value) {
                 <DropDown
                     v-model="form.status_tinjauan"
                     :options="reviewOptions"
-                    label="Status"
+                    label="Status *"
                     placeholder="Pilih keputusan"
                     option-label="name"
                     option-value="id"
+                    required
+                    :invalid="Boolean(form.errors.status_tinjauan)"
                 />
                 <p v-if="form.errors.status_tinjauan" class="mt-1 text-xs text-error-red">
                     {{ form.errors.status_tinjauan }}
@@ -78,12 +82,22 @@ function formatDateTime(value) {
             </div>
 
             <div>
-                <label class="mb-1.5 block text-label-md font-medium text-text-heading">Catatan</label>
+                <label class="mb-1.5 block text-label-md font-medium text-text-heading">
+                    Catatan{{ catatanWajib ? ' *' : ' (Opsional)' }}
+                </label>
                 <BaseTextarea
                     v-model="form.catatan_tinjauan"
                     rows="4"
+                    maxlength="2000"
+                    :required="catatanWajib"
+                    :error="Boolean(form.errors.catatan_tinjauan)"
                     placeholder="Alasan dan detail keputusan..."
                 />
+                <p class="mt-1 text-xs text-text-muted">
+                    {{ catatanWajib
+                        ? 'Wajib diisi untuk keputusan tidak sah.'
+                        : 'Opsional, maksimal 2000 karakter.' }}
+                </p>
                 <p v-if="form.errors.catatan_tinjauan" class="mt-1 text-xs text-error-red">
                     {{ form.errors.catatan_tinjauan }}
                 </p>
@@ -116,7 +130,7 @@ function formatDateTime(value) {
                     {{ reviewStatusLabels[sesiUjian.status_tinjauan] || sesiUjian.status_tinjauan }}
                 </BaseBadge>
             </div>
-            <p v-if="sesiUjian.catatan_tinjauan" class="text-label-md leading-relaxed text-text-body">
+            <p v-if="sesiUjian.catatan_tinjauan" class="whitespace-pre-line text-label-md leading-relaxed text-text-body">
                 {{ sesiUjian.catatan_tinjauan }}
             </p>
             <p v-if="sesiUjian.peninjau_id" class="text-label-md text-text-muted">

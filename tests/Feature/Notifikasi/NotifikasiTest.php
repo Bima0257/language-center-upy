@@ -11,9 +11,13 @@ use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodePendaftaranUjian;
 use App\Models\PeriodeUjian;
+use App\Models\Permission;
 use App\Models\ProgramTes;
+use App\Models\Role;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
+use App\Modules\Notifikasi\Actions\KirimNotifikasi;
+use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -32,7 +36,7 @@ class NotifikasiTest extends TestCase
 
     private function pengguna(string $peran): Pengguna
     {
-        return Pengguna::where('email', $peran.'@toefl.test')->firstOrFail();
+        return Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
     }
 
     /**
@@ -45,7 +49,7 @@ class NotifikasiTest extends TestCase
             'tipe' => TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
             'judul' => 'Hasil ujian tersedia',
             'pesan' => 'Hasil ujian Anda sudah dapat dilihat.',
-            'url' => '/ujian/riwayat',
+            'url' => '/dasbor',
             ...$override,
         ]);
     }
@@ -197,6 +201,13 @@ class NotifikasiTest extends TestCase
             'pengguna_id' => $admin->id,
             'tipe' => TipeNotifikasi::PESAN_KONTAK_BARU->value,
         ]);
+
+        $notifikasi = Notifikasi::where('pengguna_id', $admin->id)
+            ->where('tipe', TipeNotifikasi::PESAN_KONTAK_BARU->value)
+            ->firstOrFail();
+
+        $this->assertSame('/admin/cms/pesan-kontak', $notifikasi->url);
+        $this->assertStringStartsWith('pesan-kontak:', (string) $notifikasi->kunci);
     }
 
     public function test_pendaftaran_disetujui_mengirim_notifikasi_ke_peserta(): void
@@ -232,5 +243,175 @@ class NotifikasiTest extends TestCase
             ->firstOrFail();
 
         $this->assertStringContainsString('Bukti pembayaran tidak valid.', $notifikasi->pesan);
+    }
+
+    public function test_filter_belum_dibaca_hanya_menampilkan_notifikasi_belum_dibaca(): void
+    {
+        $peserta = $this->pengguna('peserta');
+
+        $belum = $this->buatNotifikasi($peserta, ['judul' => 'Belum dibaca']);
+        $this->buatNotifikasi($peserta, [
+            'judul' => 'Sudah dibaca',
+            'dibaca_pada' => now(),
+        ]);
+
+        $page = $this->actingAs($peserta)
+            ->get(route('notifikasi.daftar', ['status' => 'belum']))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('belum', $page['props']['filters']['status']);
+        $this->assertCount(1, $page['props']['notifikasi']['data']);
+        $this->assertSame($belum->id, $page['props']['notifikasi']['data'][0]['id']);
+        $this->assertSame(1, $page['props']['jumlahBelumDibaca']);
+    }
+
+    public function test_endpoint_baca_dan_semua_baca_mengembalikan_redirect_untuk_non_json(): void
+    {
+        $peserta = $this->pengguna('peserta');
+        $pertama = $this->buatNotifikasi($peserta);
+        $this->buatNotifikasi($peserta, ['judul' => 'Notifikasi kedua']);
+
+        $this->actingAs($peserta)
+            ->patch(route('notifikasi.baca', $pertama->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertNotNull($pertama->fresh()->dibaca_pada);
+
+        $this->actingAs($peserta)
+            ->patch(route('notifikasi.semua.baca'))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(
+            0,
+            Notifikasi::where('pengguna_id', $peserta->id)->whereNull('dibaca_pada')->count(),
+        );
+    }
+
+    public function test_audiens_notifikasi_mengikuti_inheritance_dan_deny_role(): void
+    {
+        $roleAdmin = Role::findByName('admin');
+        $permission = Permission::where('name', 'admin.cms.pesan-kontak.daftar')->firstOrFail();
+
+        $roleWarisan = Role::create(['name' => 'operator-pesan-warisan', 'guard_name' => 'web']);
+        $roleWarisan->parents()->attach($roleAdmin->id);
+        $penggunaWarisan = Pengguna::factory()->create(['email' => 'warisan@ept.test']);
+        $penggunaWarisan->assignRole($roleWarisan);
+
+        $roleDitolak = Role::create(['name' => 'operator-pesan-ditolak', 'guard_name' => 'web']);
+        $roleDitolak->parents()->attach($roleAdmin->id);
+        $roleDitolak->deniedPermissions()->attach($permission->id);
+        $penggunaDitolak = Pengguna::factory()->create(['email' => 'ditolak@ept.test']);
+        $penggunaDitolak->assignRole($roleDitolak);
+
+        $this->post(route('kontak.kirim'), [
+            'nama' => 'Siti Aminah',
+            'email' => 'siti@example.com',
+            'subjek' => SubjekPesanKontak::INFORMASI_PROGRAM_TES->value,
+            'pesan' => 'Mohon informasi jadwal program tes.',
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('notifikasi', [
+            'pengguna_id' => $penggunaWarisan->id,
+            'tipe' => TipeNotifikasi::PESAN_KONTAK_BARU->value,
+        ]);
+        $this->assertDatabaseMissing('notifikasi', [
+            'pengguna_id' => $penggunaDitolak->id,
+            'tipe' => TipeNotifikasi::PESAN_KONTAK_BARU->value,
+        ]);
+    }
+
+    public function test_url_notifikasi_dinormalisasi_menjadi_path_relatif_dan_aman(): void
+    {
+        $admin = $this->pengguna('admin');
+
+        $absolut = $this->buatNotifikasi($admin, [
+            'judul' => 'URL absolut',
+            'url' => route('admin.cms.pesan-kontak.daftar').'?sumber=uji#bagian',
+        ]);
+        $relatif = $this->buatNotifikasi($admin, [
+            'judul' => 'URL relatif',
+            'url' => '/dasbor?tab=hasil',
+        ]);
+        $tidakAman = $this->buatNotifikasi($admin, [
+            'judul' => 'URL tidak aman',
+            'url' => 'javascript:alert(1)',
+        ]);
+
+        $terbaru = collect(
+            $this->actingAs($admin)
+                ->getJson(route('notifikasi.ringkasan'))
+                ->assertOk()
+                ->json('terbaru'),
+        )->keyBy('id');
+
+        $this->assertSame(
+            '/admin/cms/pesan-kontak?sumber=uji#bagian',
+            $terbaru[$absolut->id]['url'],
+        );
+        $this->assertSame('/dasbor?tab=hasil', $terbaru[$relatif->id]['url']);
+        $this->assertNull($terbaru[$tidakAman->id]['url']);
+    }
+
+    public function test_kirim_notifikasi_idempoten_dan_aman_terhadap_data_tidak_valid(): void
+    {
+        $peserta = $this->pengguna('peserta');
+        $aksi = app(KirimNotifikasi::class);
+        $data = new DataNotifikasiBaru(
+            penggunaIds: [$peserta->id, $peserta->id],
+            tipe: TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
+            judul: 'Hasil ujian tersedia',
+            pesan: 'Hasil ujian Anda sudah dapat dilihat.',
+            url: '/dasbor',
+            kunci: 'uji-idempoten:'.$peserta->id,
+        );
+
+        $this->assertSame(1, $aksi->executeBanyak([$data]));
+        $this->assertSame(0, $aksi->executeBanyak([$data]));
+        $this->assertSame(
+            1,
+            Notifikasi::where('pengguna_id', $peserta->id)
+                ->where('kunci', 'uji-idempoten:'.$peserta->id)
+                ->count(),
+        );
+
+        $dataTidakValid = new DataNotifikasiBaru(
+            penggunaIds: [$peserta->id],
+            tipe: TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
+            judul: 'Data tidak valid',
+            pesan: 'Data tidak valid',
+            data: ['nilai' => "\xB1\x31"],
+            kunci: 'uji-tidak-valid:'.$peserta->id,
+        );
+
+        $this->assertSame(0, $aksi->executeBanyak([$dataTidakValid]));
+        $this->assertDatabaseMissing('notifikasi', [
+            'kunci' => 'uji-tidak-valid:'.$peserta->id,
+        ]);
+    }
+
+    public function test_command_bersihkan_notifikasi_membersihkan_yang_sudah_dibaca_saja(): void
+    {
+        $peserta = $this->pengguna('peserta');
+
+        $lamaDibaca = $this->buatNotifikasi($peserta, [
+            'judul' => 'Lama sudah dibaca',
+            'dibaca_pada' => now()->subDays(100),
+        ]);
+        $baruDibaca = $this->buatNotifikasi($peserta, [
+            'judul' => 'Baru sudah dibaca',
+            'dibaca_pada' => now()->subDays(10),
+        ]);
+        $lamaBelumDibaca = $this->buatNotifikasi($peserta, ['judul' => 'Lama belum dibaca']);
+
+        $this->artisan('notifikasi:bersihkan', ['--hari' => 90])
+            ->expectsOutput('1 notifikasi sudah dibaca dibersihkan.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseMissing('notifikasi', ['id' => $lamaDibaca->id]);
+        $this->assertDatabaseHas('notifikasi', ['id' => $baruDibaca->id]);
+        $this->assertDatabaseHas('notifikasi', ['id' => $lamaBelumDibaca->id]);
     }
 }

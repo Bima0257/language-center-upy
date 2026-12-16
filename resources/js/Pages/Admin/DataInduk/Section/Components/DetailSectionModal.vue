@@ -24,6 +24,15 @@ const adaDeskripsi = computed(() => {
     return teks !== '';
 });
 
+const adaPetunjukPengerjaan = computed(() => {
+    const teks = String(props.section?.petunjuk_pengerjaan || '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .trim();
+
+    return teks !== '';
+});
+
 function ketentuanLabel(value) {
     return {
         required: 'Wajib',
@@ -83,6 +92,16 @@ function ketentuanLabel(value) {
                     class="mt-1 text-sm leading-relaxed text-text-body"
                 />
                 <p v-else class="mt-1 text-sm text-text-muted">Belum ada deskripsi.</p>
+            </section>
+
+            <section class="pt-3">
+                <p class="text-xs text-text-muted">Petunjuk Pengerjaan</p>
+                <RichTextViewer
+                    v-if="adaPetunjukPengerjaan"
+                    :content="section.petunjuk_pengerjaan"
+                    class="mt-1 text-sm leading-relaxed text-text-body"
+                />
+                <p v-else class="mt-1 text-sm text-text-muted">Belum ada petunjuk pengerjaan.</p>
             </section>
         </div>
     </DetailModalShell>

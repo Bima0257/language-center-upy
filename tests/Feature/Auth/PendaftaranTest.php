@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\Pengguna;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,6 +33,7 @@ class PendaftaranTest extends TestCase
         $this->assertAuthenticated();
         $this->assertTrue(Pengguna::where('email', 'test@example.com')->firstOrFail()->hasRole('peserta'));
         $response->assertRedirect(route('verification.notice', absolute: false));
+        $response->assertCookie('_logged');
     }
 
     public function test_new_users_cannot_access_onboarding_before_verifying_email(): void
@@ -63,5 +65,30 @@ class PendaftaranTest extends TestCase
         $this->assertDatabaseMissing('users', [
             'email' => 'weak-password@example.com',
         ]);
+    }
+
+    public function test_registrasi_tetap_berhasil_saat_email_verifikasi_gagal_dikirim(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $this->app['events']->listen(Registered::class, function (): void {
+            throw new \RuntimeException('SMTP gagal.');
+        });
+
+        $response = $this->post('/register', [
+            'name' => 'Registrasi Tetap Jalan',
+            'email' => 'tetap-jalan@example.com',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', ['email' => 'tetap-jalan@example.com']);
+        $response
+            ->assertRedirect(route('verification.notice', absolute: false))
+            ->assertSessionHas(
+                'error',
+                'Akun berhasil dibuat, tetapi email verifikasi gagal dikirim. Silakan gunakan tombol kirim ulang email verifikasi.',
+            );
     }
 }

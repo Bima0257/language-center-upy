@@ -74,10 +74,58 @@ class LayananNotifikasi
             'tipe_label' => $notifikasi->tipe->label(),
             'judul' => $notifikasi->judul,
             'pesan' => $notifikasi->pesan,
-            'url' => $notifikasi->url,
+            'url' => $this->urlRelatif($notifikasi->url),
             'dibaca' => $notifikasi->dibaca_pada !== null,
             'dibaca_pada' => $notifikasi->dibaca_pada?->toIso8601String(),
             'created_at' => $notifikasi->created_at?->toIso8601String(),
         ];
+    }
+
+    private function urlRelatif(?string $url): ?string
+    {
+        $url = trim((string) $url);
+
+        if ($url === '') {
+            return null;
+        }
+
+        if (str_starts_with($url, '//')) {
+            return null;
+        }
+
+        if (str_starts_with($url, '/')) {
+            return $url;
+        }
+
+        $bagian = parse_url($url);
+
+        if ($bagian === false) {
+            return null;
+        }
+
+        $skema = strtolower((string) ($bagian['scheme'] ?? ''));
+
+        if ($skema !== '' && ! in_array($skema, ['http', 'https'], true)) {
+            return null;
+        }
+
+        $path = (string) ($bagian['path'] ?? '');
+
+        if ($path === '') {
+            return null;
+        }
+
+        if (! str_starts_with($path, '/')) {
+            $path = '/'.$path;
+        }
+
+        $query = isset($bagian['query']) && $bagian['query'] !== ''
+            ? '?'.$bagian['query']
+            : '';
+        $fragment = isset($bagian['fragment']) && $bagian['fragment'] !== ''
+            ? '#'.$bagian['fragment']
+            : '';
+
+        return $path.$query.$fragment;
     }
 }

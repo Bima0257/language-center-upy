@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LingkupUjian;
 use App\Enums\ModeUjian;
+use App\Enums\PelaksanaanUjian;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string $judul
  * @property string|null $deskripsi
  * @property ModeUjian $mode
+ * @property PelaksanaanUjian $pelaksanaan
  * @property int $durasi_menit
  * @property LingkupUjian $lingkup
  * @property bool $aktif
@@ -33,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, ProgramStudi> $programStudi
  * @property-read Collection<int, SesiUjian> $sesiUjian
  */
-#[Fillable(['program_tes_id', 'judul', 'deskripsi', 'mode', 'durasi_menit', 'lingkup', 'aktif'])]
+#[Fillable(['program_tes_id', 'judul', 'deskripsi', 'mode', 'pelaksanaan', 'durasi_menit', 'lingkup', 'aktif'])]
 class Ujian extends Model
 {
     use HasUuids;
@@ -42,16 +44,23 @@ class Ujian extends Model
 
     protected $attributes = [
         'lingkup' => LingkupUjian::UMUM->value,
+        'pelaksanaan' => PelaksanaanUjian::ONLINE->value,
     ];
 
     protected function casts(): array
     {
         return [
             'mode' => ModeUjian::class,
+            'pelaksanaan' => PelaksanaanUjian::class,
             'lingkup' => LingkupUjian::class,
             'aktif' => 'boolean',
             'durasi_menit' => 'integer',
         ];
+    }
+
+    public function adalahOffline(): bool
+    {
+        return $this->pelaksanaan === PelaksanaanUjian::OFFLINE;
     }
 
     public function programTes(): BelongsTo

@@ -19,4 +19,9 @@ interface AturanPenilaianRepositoryInterface
         string $sectionId,
         array $data,
     ): AturanPenilaian;
+
+    /**
+     * @return array<string, int>
+     */
+    public function jumlahSoalMaksimumPerSection(string $programTesId): array;
 }

@@ -12,15 +12,16 @@ const emit = defineEmits(['submit']);
 <template>
     <form :id="props.formId || undefined" @submit.prevent="emit('submit')" class="space-y-5">
         <div>
-            <label class="text-label-md font-medium text-text-heading block mb-2">Nama Periode</label>
-            <input type="text" v-model="props.form.judul" required
+            <label class="text-label-md font-medium text-text-heading block mb-2">Nama Periode *</label>
+            <input type="text" v-model="props.form.judul" required maxlength="255"
                    :placeholder="props.creating ? 'Gelombang 1 — Agustus 2026' : null"
                    class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+            <p class="mt-1 text-xs text-text-muted">Maksimal 255 karakter.</p>
             <p v-if="props.form.errors.judul" class="mt-1 text-xs text-error-red">{{ props.form.errors.judul }}</p>
         </div>
         <BaseFormGrid>
             <div>
-                <label class="text-label-md font-medium text-text-heading block mb-2">Tanggal Mulai</label>
+                <label class="text-label-md font-medium text-text-heading block mb-2">Tanggal Mulai *</label>
                 <BaseDatePicker
                     v-model="props.form.tanggal_mulai"
                     placeholder="Pilih tanggal mulai"
@@ -29,7 +30,7 @@ const emit = defineEmits(['submit']);
                 />
             </div>
             <div>
-                <label class="text-label-md font-medium text-text-heading block mb-2">Tanggal Selesai</label>
+                <label class="text-label-md font-medium text-text-heading block mb-2">Tanggal Selesai *</label>
                 <BaseDatePicker
                     v-model="props.form.tanggal_selesai"
                     placeholder="Pilih tanggal selesai"
@@ -43,6 +44,7 @@ const emit = defineEmits(['submit']);
             Periode menentukan rentang hari ujian. Sesi per hari diatur setelah periode dibuat (menu "Kelola Sesi").
         </p>
         <BaseToggle v-if="!props.creating" v-model="props.form.aktif" label="Periode aktif" />
+        <p v-if="props.form.errors.aktif" class="mt-1 text-xs text-error-red">{{ props.form.errors.aktif }}</p>
         <BaseButton v-if="props.showActions" type="submit" :disabled="props.form.processing" size="xl" class="w-full">
             {{ props.form.processing ? 'Menyimpan...' : (props.creating ? 'Buat Periode Ujian' : 'Simpan Perubahan') }}
         </BaseButton>

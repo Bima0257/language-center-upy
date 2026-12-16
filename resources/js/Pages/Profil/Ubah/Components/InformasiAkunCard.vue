@@ -41,7 +41,7 @@ const barisAkun = computed(() => [
 </script>
 
 <template>
-    <BaseCard>
+    <BaseCard padding="p-4 sm:p-6">
         <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
             <div class="shrink-0">
                 <h2 class="text-title-lg font-semibold text-text-heading">Akun</h2>
@@ -61,7 +61,7 @@ const barisAkun = computed(() => [
                 <div class="min-w-0 rounded-xl bg-surface-container-low px-3 py-2.5 xl:flex-1">
                     <dt class="text-label-md text-text-muted">Status Akun</dt>
                     <dd class="mt-1">
-                        <BaseBadge :variant="user.aktif ? 'success' : 'danger'">
+                        <BaseBadge :variant="user.aktif ? 'success' : 'danger'" wrap>
                             {{ user.aktif ? 'Aktif' : 'Nonaktif' }}
                         </BaseBadge>
                     </dd>

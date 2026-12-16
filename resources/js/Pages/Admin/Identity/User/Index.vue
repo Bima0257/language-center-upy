@@ -18,12 +18,14 @@ import BaseModalFooter from '@/Components/Base/BaseModalFooter.vue';
 import BaseModalHeader from '@/Components/Base/BaseModalHeader.vue';
 import BaseToggle from '@/Components/Base/BaseToggle.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
+import PasswordStrengthCheck from '@/Components/Shared/PasswordStrengthCheck.vue';
 import { useConfirm } from '@/Composables/useConfirm';
 import {
     jenisPesertaLabel,
     jenisPesertaOptions,
     labelIdentitasPeserta,
 } from '@/constants/jenisPeserta';
+import { jenisKelaminOptions, labelJenisKelamin } from '@/constants/jenisKelamin';
 import { IconEdit, IconEye, IconPlus, IconTrash } from '@tabler/icons-vue';
 
 const props = defineProps({
@@ -47,13 +49,13 @@ const tableFilters = computed(() => [
     ...(activeTab.value === 'peserta'
         ? []
         : [{
-            key: 'f_role_names',
+            key: 'role_names',
             label: 'Role',
             allOption: true,
             options: props.roles.map(role => ({ value: role.name, label: role.name })),
         }]),
     {
-        key: 'f_status',
+        key: 'status',
         label: 'Status',
         allOption: true,
         options: [
@@ -62,13 +64,13 @@ const tableFilters = computed(() => [
         ],
     },
     {
-        key: 'f_jenis_peserta',
+        key: 'jenis_peserta',
         label: 'Jenis Peserta',
         allOption: true,
         options: jenisPesertaOptions,
     },
     {
-        key: 'f_program_studi_id',
+        key: 'program_studi_id',
         label: 'Program Studi',
         allOption: true,
         options: props.programStudis,
@@ -124,6 +126,13 @@ const detailRows = computed(() => {
                 : '—',
         },
         {
+            label: 'Jenis Kelamin',
+            value: user.jenis_kelamin_label || labelJenisKelamin(user.jenis_kelamin),
+        },
+    ]);
+
+    rows.push([
+        {
             label: labelIdentitasPeserta(detailJenisPeserta.value),
             value: tampilNilai(user.nomor_identitas),
         },
@@ -163,9 +172,11 @@ const form = useForm({
     status: true,
     role_ids: [],
     jenis_peserta: 'mahasiswa',
+    jenis_kelamin: '',
     nomor_identitas: '',
     program_studi_id: null,
     tahun_mulai: '',
+    _query: {},
 });
 
 const roleOptions = computed(() => props.roles.map(role => ({ value: role.id, label: role.name })));
@@ -220,9 +231,11 @@ function openEdit(user) {
     form.status = Boolean(user.status);
     form.role_ids = (user.roles || []).map(role => role.id);
     form.jenis_peserta = user.jenis_peserta || 'mahasiswa';
+    form.jenis_kelamin = user.jenis_kelamin || '';
     form.nomor_identitas = user.nomor_identitas || '';
     form.program_studi_id = user.program_studi_id || null;
     form.tahun_mulai = user.tahun_mulai || '';
+    form._query = { tab: activeTab.value };
     showForm.value = true;
 }
 
@@ -443,6 +456,10 @@ const visibleColumns = computed(() =>
                         <BaseFieldLabel for="user-password">Password baru</BaseFieldLabel>
                         <BaseInput id="user-password" v-model="form.password" type="password" :error="Boolean(form.errors.password)" />
                         <BaseInputError :message="form.errors.password" />
+                        <p class="mt-1 text-label-md text-text-muted">
+                            Kosongkan jika tidak mengubah password. Minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.
+                        </p>
+                        <PasswordStrengthCheck :password="form.password" />
                     </div>
                     <div>
                         <BaseFieldLabel for="user-password-confirmation">Konfirmasi password</BaseFieldLabel>
@@ -469,9 +486,19 @@ const visibleColumns = computed(() =>
                         </div>
                         <div>
                             <BaseFieldLabel required>{{ labelIdentitas }}</BaseFieldLabel>
-                            <BaseInput v-model="form.nomor_identitas" />
+                            <BaseInput v-model="form.nomor_identitas" maxlength="30" />
                             <BaseInputError :message="form.errors.nomor_identitas" />
                         </div>
+                    </div>
+                    <div>
+                        <BaseFieldLabel required>Jenis Kelamin</BaseFieldLabel>
+                        <BaseRadio
+                            v-model="form.jenis_kelamin"
+                            name="user-jenis-kelamin"
+                            :options="jenisKelaminOptions"
+                            inline
+                        />
+                        <BaseInputError :message="form.errors.jenis_kelamin" />
                     </div>
                     <div v-if="memerlukanAkademik">
                         <BaseFieldLabel required>Program Studi</BaseFieldLabel>
@@ -486,7 +513,7 @@ const visibleColumns = computed(() =>
                         <BaseInputError :message="form.errors.program_studi_id" />
                     </div>
                     <div v-if="memerlukanTahun">
-                        <BaseFieldLabel>Tahun Angkatan</BaseFieldLabel>
+                        <BaseFieldLabel required>Tahun Angkatan</BaseFieldLabel>
                         <BaseInput v-model="form.tahun_mulai" type="number" />
                         <BaseInputError :message="form.errors.tahun_mulai" />
                     </div>

@@ -7,6 +7,7 @@ export function useKeamananUjian({
     batasPelanggaran: batasPelanggaranInput = 3,
     jumlahPelanggaran: jumlahPelanggaranAwal = 0,
     onHeartbeat = null,
+    onSesiDihentikan = null,
 }) {
     const violations = ref([]);
     const isFullscreen = ref(false);
@@ -66,14 +67,21 @@ export function useKeamananUjian({
     }
 
     function tanganiSesiTidakAktif(error) {
-        if (error?.response?.status === 409) {
-            exitFullscreen();
-            window.location.href = '/dasbor';
+        if (error?.response?.status !== 409) return;
+
+        const data = error.response.data ?? {};
+
+        if (data.dihentikan || data.status_sesi === 'terminated') {
+            onSesiDihentikan?.(data);
+            return;
         }
+
+        exitFullscreen();
+        window.location.href = '/dasbor';
     }
 
     function logViolation(type, metadata = {}) {
-        axios.post(`/ujian/sesi/${sesiUjianId}/catat-pelanggaran`, {
+        axios.post(route('ujian.catat-pelanggaran', sesiUjianId), {
             jenis: type,
             metadata,
         }).then(res => {
@@ -85,6 +93,11 @@ export function useKeamananUjian({
             }
 
             if (sesiAktif === false) {
+                if (res.data?.dihentikan || res.data?.status_sesi === 'terminated') {
+                    onSesiDihentikan?.(res.data);
+                    return;
+                }
+
                 exitFullscreen();
                 window.location.href = '/dasbor';
             }
@@ -132,7 +145,7 @@ export function useKeamananUjian({
 
     function startHeartbeat() {
         heartbeatTimer = setInterval(() => {
-            axios.post(`/ujian/sesi/${sesiUjianId}/keaktifan`)
+            axios.post(route('ujian.keaktifan', sesiUjianId))
                 .then((res) => onHeartbeat?.(res.data))
                 .catch(tanganiSesiTidakAktif);
         }, heartbeatInterval);

@@ -7,10 +7,13 @@ import ReadingQuestionPane from "@/Components/Ujian/ExamTakePreview/ReadingQuest
 import ListeningQuestionPane from "@/Components/Ujian/ExamTakePreview/ListeningQuestionPane.vue";
 import QuestionPreviewPane from "@/Components/Ujian/ExamTakePreview/QuestionPreviewPane.vue";
 import ModalPelanggaran from "@/Pages/Ujian/Kerjakan/Components/ModalPelanggaran.vue";
-import QuestionNavigation from "@/Pages/Ujian/Kerjakan/Components/QuestionNavigation.vue";
+import ModalSesiDihentikan from "@/Pages/Ujian/Kerjakan/Components/ModalSesiDihentikan.vue";
+import ViolationStatusBanner from "@/Pages/Ujian/Kerjakan/Components/ViolationStatusBanner.vue";
+import QuestionNavigation from "@/Components/Ujian/QuestionNavigation.vue";
+import QuestionStatusBar from "@/Components/Ujian/QuestionStatusBar.vue";
 import SubmitConfirmationModal from "@/Pages/Ujian/Kerjakan/Components/SubmitConfirmationModal.vue";
 import PetunjukUjianModal from "@/Components/Ujian/PetunjukUjianModal.vue";
-import { IconInfoCircle, IconMaximize } from "@tabler/icons-vue";
+import { IconMaximize } from "@tabler/icons-vue";
 import { useToast } from "@/Composables/useToast";
 import { useTheme } from "@/Composables/useTheme";
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
@@ -302,6 +305,7 @@ const {
     batasPelanggaran: Number(props.sesiUjian.batas_pelanggaran ?? 3),
     jumlahPelanggaran: Number(props.sesiUjian.jumlah_pelanggaran || 0),
     onHeartbeat: (data) => tanganiHasilWaktu(data),
+    onSesiDihentikan: (data) => tanganiSesiDihentikan(data),
 });
 
 const currentQuestion = computed(
@@ -336,6 +340,8 @@ const showViolationModal = ref(false);
 const currentViolation = ref(null);
 const showSubmitConfirm = ref(false);
 const showGridModal = ref(false);
+const showSesiDihentikan = ref(false);
+const alasanPenghentian = ref("");
 
 const isMaterialAudio = computed(
     () => currentQuestion.value?.materi === "audio",
@@ -355,6 +361,13 @@ const currentSectionDescription = computed(
         "",
 );
 
+const currentSectionInstruction = computed(
+    () =>
+        currentQuestion.value?.section?.petunjuk_pengerjaan ||
+        partUjianAktif.value?.section?.petunjuk_pengerjaan ||
+        "",
+);
+
 const currentPartInstruction = computed(
     () => currentQuestion.value?.part_soal?.petunjuk || "",
 );
@@ -362,20 +375,91 @@ const currentPartInstruction = computed(
 const showPetunjuk = ref(false);
 
 const adaPetunjuk = computed(
-    () => Boolean(currentSectionDescription.value || currentPartInstruction.value),
+    () => Boolean(
+        currentSectionDescription.value
+        || currentSectionInstruction.value
+        || currentPartInstruction.value
+    ),
 );
 
-watch(
-    currentPartKey,
-    (key, previousKey) => {
-        if (!key) return;
+function kunciPetunjukPartTerlihat(sesiId) {
+    return `petunjuk-part-dilihat:${sesiId}`;
+}
 
-        if (previousKey === undefined || key !== previousKey) {
-            showPetunjuk.value = adaPetunjuk.value;
+function bacaPartTerlihat(sesiId) {
+    if (typeof window === "undefined") return new Set();
+
+    try {
+        const mentah = window.sessionStorage.getItem(kunciPetunjukPartTerlihat(sesiId));
+
+        if (!mentah) return new Set();
+
+        const daftar = JSON.parse(mentah);
+
+        return new Set(
+            Array.isArray(daftar)
+                ? daftar.filter((item) => typeof item === "string")
+                : [],
+        );
+    } catch {
+        return new Set();
+    }
+}
+
+const partPetunjukTerlihat = ref(bacaPartTerlihat(props.sesiUjian.id));
+
+function tandaiPartTerlihat(key, sesiId) {
+    const terlihat = new Set(partPetunjukTerlihat.value);
+    terlihat.add(key);
+    partPetunjukTerlihat.value = terlihat;
+
+    if (typeof window === "undefined") return;
+
+    try {
+        window.sessionStorage.setItem(
+            kunciPetunjukPartTerlihat(sesiId),
+            JSON.stringify([...terlihat]),
+        );
+    } catch {
+        // Status tetap tersimpan di memori jika sessionStorage tidak tersedia.
+    }
+}
+
+watch(
+    [() => props.sesiUjian.id, currentPartKey],
+    ([sesiId, key], oldValue) => {
+        const [sesiIdLama, keyLama] = Array.isArray(oldValue) ? oldValue : [];
+
+        if (sesiId !== sesiIdLama) {
+            partPetunjukTerlihat.value = bacaPartTerlihat(sesiId);
+            showPetunjuk.value = false;
         }
+
+        if (!key) return;
+        if (sesiId === sesiIdLama && key === keyLama) return;
+        if (partPetunjukTerlihat.value.has(key)) return;
+        if (!adaPetunjuk.value) return;
+
+        tandaiPartTerlihat(key, sesiId);
+        showPetunjuk.value = true;
     },
     { immediate: true },
 );
+
+function tanganiSesiDihentikan(data = {}) {
+    if (showSesiDihentikan.value) return;
+
+    showSesiDihentikan.value = true;
+    alasanPenghentian.value = String(data?.alasan_penghentian ?? "").trim();
+    showViolationModal.value = false;
+    showSubmitConfirm.value = false;
+    showGridModal.value = false;
+    showPetunjuk.value = false;
+    sectionTimer.stop();
+    totalTimer.stop();
+    exitFullscreen();
+    deactivateSecurity();
+}
 
 const isStandaloneQuestion = computed(() => !materiSoal.value);
 
@@ -431,6 +515,11 @@ function sinkronTimer(data) {
 
 function tanganiHasilWaktu(data) {
     if (!data) return;
+
+    if (data.dihentikan || data.status_sesi === "terminated") {
+        tanganiSesiDihentikan(data);
+        return;
+    }
 
     if (data.diserahkan) {
         exitFullscreen();
@@ -494,7 +583,7 @@ async function selesaikanKarenaWaktuSection() {
         await flush();
 
         const { data } = await axios.post(
-            `/ujian/sesi/${props.sesiUjian.id}/selesaikan-part`,
+            route('ujian.selesaikan-part', props.sesiUjian.id),
         );
 
         tanganiHasilWaktu(data);
@@ -522,7 +611,7 @@ async function selesaikanSectionManual() {
         await flush();
 
         const { data } = await axios.post(
-            `/ujian/sesi/${props.sesiUjian.id}/selesaikan-section`,
+            route('ujian.selesaikan-section', props.sesiUjian.id),
             { part_ujian_id: partId },
         );
 
@@ -558,8 +647,16 @@ async function submitExam() {
     setAbaikanPelanggaranFullscreen(true);
 
     router.post(route('ujian.serahkan', props.sesiUjian.id), {}, {
-        onSuccess: () => exitFullscreen(),
+        onSuccess: (page) => {
+            if (page?.props?.flash?.error) {
+                setAbaikanPelanggaranFullscreen(false);
+                return;
+            }
+
+            exitFullscreen();
+        },
         onError: () => setAbaikanPelanggaranFullscreen(false),
+        onException: () => setAbaikanPelanggaranFullscreen(false),
         onFinish: () => {
             sedangSubmit.value = false;
         },
@@ -644,6 +741,13 @@ onUnmounted(() => {
                 @select-part="selectPart"
             />
 
+            <ViolationStatusBanner
+                v-if="strikeCount > 0"
+                :strike-count="strikeCount"
+                :batas-pelanggaran="batasPelanggaran"
+                :sesi-resmi="Boolean(sesiUjian.slot_ujian_id)"
+            />
+
             <div class="min-h-0 flex-1 overflow-hidden bg-canvas p-3 sm:p-4 lg:p-5">
                 <div
                     class="exam-workspace-grid mx-auto grid h-full min-h-0 max-w-[1480px] grid-cols-1 gap-4 sm:gap-5 lg:gap-5"
@@ -672,50 +776,15 @@ onUnmounted(() => {
                                 isStandaloneQuestion,
                         }"
                     >
-                        <div
-                            class="flex flex-wrap items-center gap-2 border-b border-outline-variant/40 px-3 py-2 text-xs text-text-muted sm:px-4"
-                        >
-                            <span class="font-semibold text-text-heading">
-                                Terjawab {{ answeredInSection }}/{{ jumlahSoal }}
-                            </span>
-                            <span
-                                v-if="strikeCount > 0"
-                                :class="
-                                    strikeCount > batasPelanggaran
-                                        ? 'text-error-red font-bold'
-                                        : 'text-warning'
-                                "
-                            >
-                                ⚠ {{ strikeCount }}/{{ batasPelanggaran }} pelanggaran
-                            </span>
-                            <div class="ml-auto flex items-center gap-2">
-                                <button
-                                    v-if="adaPetunjuk"
-                                    type="button"
-                                    class="inline-flex items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-white px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
-                                    @click="showPetunjuk = true"
-                                >
-                                    <IconInfoCircle :size="13" />
-                                    Petunjuk
-                                </button>
-                                <span
-                                    v-if="isOffline"
-                                    class="rounded-full bg-warning-container px-2.5 py-1 text-[11px] font-semibold text-on-warning-container"
-                                    title="Jawaban disimpan sementara di perangkat ini"
-                                >
-                                    Offline — jawaban disimpan lokal
-                                </span>
-                                <button
-                                    v-else-if="saveError"
-                                    type="button"
-                                    class="rounded-full bg-error-container px-2.5 py-1 text-[11px] font-semibold text-on-error-container transition-colors hover:bg-error-container/80"
-                                    title="Coba simpan jawaban lagi"
-                                    @click="retrySimpan"
-                                >
-                                    Gagal menyimpan — coba lagi
-                                </button>
-                            </div>
-                        </div>
+                        <QuestionStatusBar
+                            :answered="answeredInSection"
+                            :total="jumlahSoal"
+                            :show-petunjuk="adaPetunjuk"
+                            :is-offline="isOffline"
+                            :save-error="Boolean(saveError)"
+                            @show-petunjuk="showPetunjuk = true"
+                            @retry-save="retrySimpan"
+                        />
 
                         <QuestionPreviewPane
                             :current-question="currentQuestion"
@@ -747,6 +816,7 @@ onUnmounted(() => {
                         || showGridModal
                         || showViolationModal
                         || showPetunjuk
+                        || showSesiDihentikan
                         || sedangProsesWaktu
                         || sedangSubmit
                 "
@@ -759,7 +829,7 @@ onUnmounted(() => {
     </TataLetakUjian>
 
     <div
-        v-if="!isFullscreen"
+        v-if="!isFullscreen && !showSesiDihentikan"
         class="fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 px-4"
     >
         <button
@@ -776,6 +846,7 @@ onUnmounted(() => {
         :show="showPetunjuk"
         :section-name="currentSectionName"
         :section-description="currentSectionDescription"
+        :section-instruction="currentSectionInstruction"
         :part-name="partSoalLabel"
         :part-instruction="currentPartInstruction"
         @close="showPetunjuk = false"
@@ -797,6 +868,11 @@ onUnmounted(() => {
         :sesi-resmi="Boolean(sesiUjian.slot_ujian_id)"
         @back="backToExam"
         @close="backToExam"
+    />
+
+    <ModalSesiDihentikan
+        :show="showSesiDihentikan"
+        :alasan="alasanPenghentian"
     />
 
     <GridSoalModal

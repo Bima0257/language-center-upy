@@ -25,27 +25,28 @@ function mulaiTryout(dataUjian) {
 <template>
     <Head title="Tryout Tersedia" />
     <TataLetakDasbor title="Tryout Tersedia" subtitle="Pilih tryout yang ingin Anda kerjakan — bisa diulang kapan saja">
-        <div v-if="ujian.length === 0" class="rounded-2xl border border-outline-variant/30 bg-surface-white p-10 text-center shadow-soft">
+        <div v-if="ujian.length === 0" class="rounded-2xl border border-outline-variant/30 bg-surface-white p-6 text-center shadow-soft sm:p-10">
             <h2 class="mb-2 text-title-lg font-semibold text-text-heading">Belum Ada Tryout</h2>
-            <p class="text-body-md text-text-body">Saat ini belum ada ujian tryout yang dapat diikuti.</p>
+            <p class="break-words text-body-md text-text-body">Saat ini belum ada ujian tryout yang dapat diikuti.</p>
         </div>
 
         <div v-else class="space-y-4">
             <BaseCard
                 v-for="dataUjian in ujian"
                 :key="dataUjian.id"
+                padding="p-4 sm:p-6"
                 class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
             >
                 <div class="min-w-0">
                     <div class="mb-1 flex flex-wrap items-center gap-2">
-                        <h3 class="text-title-lg font-semibold text-text-heading">{{ dataUjian.judul }}</h3>
-                        <span class="rounded-full bg-pastel-blue px-3 py-1 text-label-md font-medium text-text-heading">
+                        <h3 class="min-w-0 break-words text-lg font-semibold text-text-heading sm:text-title-lg">{{ dataUjian.judul }}</h3>
+                        <span class="max-w-full break-words rounded-full bg-pastel-blue px-2.5 py-1 text-[12px] font-medium text-text-heading sm:px-3 sm:text-label-md">
                             {{ dataUjian.program_tes?.nama }}
                         </span>
                     </div>
-                    <div v-if="dataUjian.deskripsi" class="prose prose-sm max-w-none text-body-md text-text-body" v-html="dataUjian.deskripsi" />
-                    <p class="mt-2 flex items-center gap-1.5 text-label-md text-text-muted">
-                        <IconClock :size="14" />
+                    <div v-if="dataUjian.deskripsi" class="prose prose-sm max-w-none break-words text-body-md text-text-body" v-html="dataUjian.deskripsi" />
+                    <p class="mt-2 flex items-center gap-1.5 text-[12px] text-text-muted sm:text-label-md">
+                        <IconClock :size="14" class="shrink-0" />
                         Durasi {{ dataUjian.durasi_menit }} menit
                     </p>
                 </div>
@@ -53,7 +54,7 @@ function mulaiTryout(dataUjian) {
                 <BaseButton
                     type="button"
                     :disabled="memproses !== null"
-                    class="shrink-0"
+                    class="w-full shrink-0 md:w-auto"
                     @click="mulaiTryout(dataUjian)"
                 >
                     <IconPlayerPlay v-if="memproses !== dataUjian.id" :size="18" />

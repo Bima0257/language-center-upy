@@ -3,6 +3,7 @@
 namespace App\Modules\PelaksanaanUjian\Actions;
 
 use App\Enums\AlasanSelesaiPart;
+use App\Enums\JenisSection;
 use App\Enums\StatusSesi;
 use App\Enums\TipeNotifikasi;
 use App\Exceptions\PesanPenggunaException;
@@ -55,10 +56,12 @@ class SerahkanUjian
 
             $this->hasilPenilaianRepo->buatBanyak($this->barisHasilPenilaian($sesiId, $hasil));
 
-            $skorMembaca = $hasil->skorUntukNamaSection('Reading')
+            $skorMembaca = $hasil->skorUntukSystemKey(JenisSection::READING)
+                ?? $hasil->skorUntukNamaSection('Reading')
                 ?? $hasil->skorUntukNamaSection('Membaca')
                 ?? 0.0;
-            $skorMenyimak = $hasil->skorUntukNamaSection('Listening')
+            $skorMenyimak = $hasil->skorUntukSystemKey(JenisSection::LISTENING)
+                ?? $hasil->skorUntukNamaSection('Listening')
                 ?? $hasil->skorUntukNamaSection('Menyimak')
                 ?? $hasil->skorUntukNamaSection('Mendengar')
                 ?? 0.0;
@@ -125,9 +128,10 @@ class SerahkanUjian
             penggunaIds: [$sesi->pengguna_id],
             tipe: TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
             judul: 'Hasil ujian tersedia',
-            pesan: 'Ujian Anda telah selesai. Hasil dan skor dapat dilihat sekarang.',
-            url: route('ujian.hasil', $sesiId),
+            pesan: 'Ujian Anda telah selesai.',
+            url: route('dasbor', absolute: false),
             data: ['sesi_ujian_id' => $sesiId],
+            kunci: "hasil-ujian:{$sesiId}",
         ));
 
         return new HasilPenyerahan(

@@ -47,13 +47,13 @@ function changePage(page) {
 <template>
     <div
         v-if="mode === 'client' ? lastPage > 1 : total > perPage"
-        class="flex gap-2"
+        class="flex flex-wrap items-center gap-2"
         :class="[align === 'end' ? 'justify-end' : 'justify-center', marginless ? '' : 'mt-6']"
     >
         <template v-if="mode === 'client'">
             <button
                 type="button"
-                class="px-4 py-2 rounded-full text-label-md font-semibold transition-all"
+                class="inline-flex min-h-11 items-center justify-center rounded-full px-3 py-2 text-center text-label-md font-semibold transition-all sm:min-h-0 sm:px-4"
                 :class="currentPage === 1
                     ? 'bg-surface-container-low text-outline-variant cursor-not-allowed'
                     : 'bg-surface-white border border-outline-variant text-text-body hover:bg-surface-container-low'"
@@ -68,7 +68,7 @@ function changePage(page) {
                 <button
                     v-else
                     type="button"
-                    class="px-4 py-2 rounded-full text-label-md font-semibold transition-all"
+                    class="inline-flex min-h-11 items-center justify-center rounded-full px-3 py-2 text-center text-label-md font-semibold transition-all sm:min-h-0 sm:px-4"
                     :class="page === currentPage
                         ? 'bg-primary-container text-on-primary-container'
                         : 'bg-surface-white border border-outline-variant text-text-body hover:bg-surface-container-low'"
@@ -81,7 +81,7 @@ function changePage(page) {
             </template>
             <button
                 type="button"
-                class="px-4 py-2 rounded-full text-label-md font-semibold transition-all"
+                class="inline-flex min-h-11 items-center justify-center rounded-full px-3 py-2 text-center text-label-md font-semibold transition-all sm:min-h-0 sm:px-4"
                 :class="currentPage === lastPage
                     ? 'bg-surface-container-low text-outline-variant cursor-not-allowed'
                     : 'bg-surface-white border border-outline-variant text-text-body hover:bg-surface-container-low'"
@@ -97,7 +97,7 @@ function changePage(page) {
                 v-for="link in links"
                 :key="link.label"
                 :href="link.url || '#'"
-                class="px-4 py-2 rounded-full text-label-md font-semibold transition-all"
+                class="inline-flex min-h-11 items-center justify-center rounded-full px-3 py-2 text-center text-label-md font-semibold transition-all sm:min-h-0 sm:px-4"
                 :class="
                     link.active
                         ? 'bg-primary-container text-on-primary-container'

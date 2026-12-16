@@ -14,8 +14,9 @@ const props = defineProps({
 const page = usePage();
 const roles = page.props.auth?.roles || [];
 const permissions = page.props.auth?.permissions || [];
+const portal = page.props.auth?.portal || null;
 
-const nav = getNav(roles, permissions);
+const nav = getNav(roles, permissions, portal);
 
 const openGroups = ref({});
 

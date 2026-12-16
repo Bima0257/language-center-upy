@@ -6,6 +6,10 @@ const LABEL_AKTIVITAS = {
     section_updated: 'Mengubah section',
     section_deleted: 'Menghapus section',
     section_reordered: 'Mengubah urutan section',
+    part_soal_created: 'Menambahkan part soal',
+    part_soal_updated: 'Mengubah part soal',
+    part_soal_deleted: 'Menghapus part soal',
+    part_soal_reordered: 'Mengubah urutan part soal',
     program_tes_created: 'Menambahkan program tes',
     program_tes_updated: 'Mengubah program tes',
     program_tes_deleted: 'Menghapus program tes',
@@ -37,6 +41,7 @@ const LABEL_PELANGGARAN = {
 
 const LABEL_REVIEW = {
     sah: 'Menandai sesi ujian sah',
+    tidak_sah: 'Menyatakan hasil ujian tidak sah',
     ujian_ulang: 'Meminta ujian ulang',
     dibatalkan: 'Membatalkan sesi ujian',
 };

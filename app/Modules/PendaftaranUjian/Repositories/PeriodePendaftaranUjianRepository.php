@@ -65,16 +65,14 @@ class PeriodePendaftaranUjianRepository implements PeriodePendaftaranUjianReposi
                                     });
                             });
                     } elseif ($status === 'closed') {
-                        $query->where(function ($query) use ($tanggalHariIni, $jamSekarang): void {
-                            $query->where('aktif', false)
-                                ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
-                                    $query->whereDate('tanggal_ditutup', '<', $tanggalHariIni)
-                                        ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
-                                            $query->whereDate('tanggal_ditutup', $tanggalHariIni)
-                                                ->whereTime('jam_ditutup', '<', $jamSekarang);
-                                        });
-                                });
-                        });
+                        $query->where('aktif', true)
+                            ->where(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                $query->whereDate('tanggal_ditutup', '<', $tanggalHariIni)
+                                    ->orWhere(function ($query) use ($tanggalHariIni, $jamSekarang): void {
+                                        $query->whereDate('tanggal_ditutup', $tanggalHariIni)
+                                            ->whereTime('jam_ditutup', '<', $jamSekarang);
+                                    });
+                            });
                     }
                 });
             })

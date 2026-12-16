@@ -20,6 +20,7 @@ class PerbaruiBankSoalRequest extends FormRequest
     {
         $bankSoal = $this->route('bankSoal');
         $currentProgramTesId = $bankSoal instanceof BankSoal ? $bankSoal->program_tes_id : null;
+        $currentBankSoalId = $bankSoal instanceof BankSoal ? $bankSoal->id : null;
 
         return [
             'program_tes_id' => [
@@ -33,7 +34,14 @@ class PerbaruiBankSoalRequest extends FormRequest
                     }
                 }),
             ],
-            'nama' => ['required', 'string', 'max:255'],
+            'nama' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('bank_soal', 'nama')
+                    ->where(fn ($query) => $query->where('program_tes_id', (string) $this->input('program_tes_id')))
+                    ->ignore($currentBankSoalId),
+            ],
             'deskripsi' => ['nullable', 'string'],
             'aktif' => ['boolean'],
         ];

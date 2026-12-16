@@ -18,12 +18,38 @@ const dashboardGuides = [
                 },
                 {
                     title: "Lanjutkan ke fitur terkait",
-                    desc: "Gunakan quick link, jadwal mendatang, dan aktivitas terbaru untuk membuka halaman detail yang relevan.",
+                    desc: "Gunakan jadwal mendatang, sesi perlu tinjauan, dan aktivitas terbaru untuk membuka halaman detail yang relevan.",
                 },
             ],
             [
                 "Angka pada dasbor merupakan ringkasan dari data operasional yang tersimpan.",
-                "Menu dan aksi yang tersedia mengikuti role serta permission akun yang sedang login.",
+                "Widget, menu, dan aksi yang tersedia mengikuti role serta permission akun yang sedang login.",
+                "Superadmin melihat statistik sistem dan ringkasan operasional; log aktivitas superadmin hanya terlihat oleh superadmin.",
+            ],
+        ),
+    },
+    {
+        prefix: "notifikasi",
+        guide: guide(
+            "Panduan Notifikasi",
+            [
+                {
+                    title: "Buka notifikasi",
+                    desc: "Klik notifikasi untuk menandainya sudah dibaca dan membuka halaman tujuan bila tautan internal tersedia. Notifikasi tanpa tautan valid hanya ditandai dibaca.",
+                },
+                {
+                    title: "Gunakan filter status",
+                    desc: "Pilih Semua atau Belum dibaca untuk menemukan notifikasi yang belum ditindaklanjuti.",
+                },
+                {
+                    title: "Tandai semua dibaca",
+                    desc: "Gunakan tombol Tandai semua dibaca setelah memastikan Anda telah meninjau notifikasi.",
+                },
+            ],
+            [
+                "Notifikasi hanya dapat dilihat dan diubah oleh pemilik akun.",
+                "Tautan notifikasi hanya boleh menuju halaman internal aplikasi.",
+                "Notifikasi yang sudah dibaca akan dibersihkan otomatis setelah 90 hari.",
             ],
         ),
     },
@@ -440,8 +466,57 @@ const dashboardGuides = [
             ],
             [
                 "Sertifikat hanya dapat diterbitkan untuk ujian resmi dengan hasil lulus.",
-                "Sesi yang ditandai harus berstatus sah setelah tinjauan pengawas; sesi dibatalkan atau menunggu ujian ulang tidak dapat diterbitkan.",
+                "Sesi yang ditandai harus berstatus sah setelah tinjauan pengawas; sesi tidak sah tidak dapat diterbitkan.",
                 "Penerbitan sertifikat menghasilkan dokumen resmi yang harus diperiksa sebelum dikonfirmasi.",
+            ],
+        ),
+    },
+    {
+        prefix: "admin.nilai-offline",
+        guide: guide(
+            "Panduan Nilai Offline",
+            [
+                {
+                    title: "Pilih program tes",
+                    desc: "Pilih program tes untuk melihat peserta ujian offline resmi yang sudah disetujui dan siap dinilai.",
+                },
+                {
+                    title: "Isi nilai per section",
+                    desc: "Masukkan nilai akhir setiap section sesuai rentang, lalu periksa total sebelum menyimpan.",
+                },
+                {
+                    title: "Tinjau dampak sertifikat",
+                    desc: "Nilai yang memenuhi batas kelulusan otomatis menerbitkan sertifikat; nilai terkunci selama sertifikat aktif dan dapat diubah setelah sertifikat dicabut.",
+                },
+            ],
+            [
+                "Hanya pendaftaran ujian resmi offline yang sudah disetujui dan melewati waktu mulai ujian yang dapat dinilai.",
+                "Semua section wajib diisi dan harus berada dalam rentang nilai.",
+                "Sertifikat aktif mengunci nilai sampai sertifikat dicabut.",
+            ],
+        ),
+    },
+    {
+        prefix: "admin.laporan.hasil",
+        guide: guide(
+            "Panduan Rekap Hasil Ujian",
+            [
+                {
+                    title: "Filter hasil ujian",
+                    desc: "Gunakan program tes, ujian, dan periode ujian untuk menemukan sesi peserta.",
+                },
+                {
+                    title: "Baca hasil peserta",
+                    desc: "Periksa tanggal mulai dan selesai, skor, tingkat CEFR, kelulusan, serta jumlah pelanggaran.",
+                },
+                {
+                    title: "Ekspor bila diperlukan",
+                    desc: "Gunakan ekspor Excel setelah filter dan data yang ditampilkan sudah sesuai.",
+                },
+            ],
+            [
+                "Data berasal dari sesi ujian yang tersimpan.",
+                "Skor dan kelulusan dapat kosong untuk sesi yang belum selesai atau hasil yang tidak sah.",
             ],
         ),
     },
@@ -644,7 +719,7 @@ const dashboardGuides = [
             [
                 {
                     title: "Baca pesan masuk",
-                    desc: "Tinjau pertanyaan atau permintaan yang dikirim pengguna melalui formulir kontak.",
+                    desc: "Cari pesan berdasarkan nama, email, atau isi, lalu gunakan filter status untuk menemukan pesan baru.",
                 },
                 {
                     title: "Gunakan status tindak lanjut",
@@ -668,7 +743,7 @@ const dashboardGuides = [
             [
                 {
                     title: "Sinkronkan permission",
-                    desc: "Gunakan pemindaian route untuk menemukan permission yang tersedia dari route aplikasi.",
+                    desc: "Gunakan pemindaian route untuk menemukan permission yang tersedia dari route aplikasi. Scan juga menyinkronkan ulang permission role default admin dan peserta.",
                 },
                 {
                     title: "Periksa kategori",
@@ -682,6 +757,7 @@ const dashboardGuides = [
             [
                 "Permission menentukan visibilitas menu dan akses route.",
                 "Perubahan permission dapat memengaruhi banyak role dan pengguna sekaligus.",
+                "Scan Permission dapat menimpa perubahan manual permission/deny pada role default admin dan peserta.",
             ],
         ),
     },
@@ -692,7 +768,7 @@ const dashboardGuides = [
             [
                 {
                     title: "Pilih role yang akan dikelola",
-                    desc: "Tinjau role bawaan atau role tambahan sebelum mengubah permission-nya.",
+                    desc: "Tinjau role default, system, atau custom sebelum mengubah parent dan permission-nya. Role custom wajib memiliki minimal satu parent.",
                 },
                 {
                     title: "Atur permission secara bertahap",
@@ -735,30 +811,6 @@ const dashboardGuides = [
         ),
     },
     {
-        prefix: "admin.pengaturan",
-        guide: guide(
-            "Panduan Pengaturan",
-            [
-                {
-                    title: "Tinjau konfigurasi sertifikat",
-                    desc: "Kelola pengaturan penerbitan sertifikat yang digunakan pada hasil ujian.",
-                },
-                {
-                    title: "Ubah dengan persetujuan",
-                    desc: "Pastikan perubahan konfigurasi sudah disepakati karena dapat memengaruhi dokumen resmi.",
-                },
-                {
-                    title: "Verifikasi hasil",
-                    desc: "Periksa penerbitan sertifikat setelah konfigurasi diperbarui.",
-                },
-            ],
-            [
-                "Pengaturan ini dapat memengaruhi sertifikat yang diterbitkan.",
-                "Simpan konfigurasi hanya setelah setiap nilai diperiksa.",
-            ],
-        ),
-    },
-    {
         prefix: "admin.catatan-aktivitas",
         guide: guide(
             "Panduan Catatan Aktivitas",
@@ -769,7 +821,7 @@ const dashboardGuides = [
                 },
                 {
                     title: "Baca konteks perubahan",
-                    desc: "Periksa pengguna, waktu, objek, dan detail perubahan sebelum melakukan tindak lanjut.",
+                    desc: "Gunakan kolom Objek, Event, rentang tanggal, dan tombol detail untuk memeriksa detail perubahan sebelum melakukan tindak lanjut.",
                 },
                 {
                     title: "Gunakan sebagai audit",

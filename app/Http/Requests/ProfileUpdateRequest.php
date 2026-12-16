@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\JenisKelamin;
 use App\Enums\JenisPeserta;
 use App\Models\Pengguna;
 use App\Models\ProgramStudi;
@@ -36,6 +37,8 @@ class ProfileUpdateRequest extends FormRequest
         $wajibIdentitas = $adalahPeserta && $profil !== null && $profil->identitas_terkunci_pada === null;
         $memerlukanAkademik = $jenisPeserta?->memerlukanAkademik() ?? false;
         $memerlukanTahun = $jenisPeserta?->memerlukanTahun() ?? false;
+        $fakultasSaatIni = $profil?->fakultas_id;
+        $programStudiSaatIni = $profil?->program_studi_id;
 
         return [
             'name' => ['required', 'string', 'max:255'],
@@ -48,6 +51,10 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::unique(Pengguna::class)->ignore($pengguna?->id),
             ],
             'nomor_telepon' => ['nullable', 'string', 'max:20'],
+            'jenis_kelamin' => [
+                $adalahPeserta && $profil !== null ? 'required' : 'nullable',
+                Rule::enum(JenisKelamin::class),
+            ],
             'nomor_identitas' => [
                 $wajibIdentitas ? 'required' : 'nullable',
                 'string',
@@ -60,13 +67,25 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::requiredIf($wajibIdentitas && $memerlukanAkademik),
                 'nullable',
                 'uuid',
-                Rule::exists('fakultas', 'id')->where('aktif', true),
+                Rule::exists('fakultas', 'id')->where(function ($query) use ($fakultasSaatIni): void {
+                    $query->where('aktif', true);
+
+                    if (filled($fakultasSaatIni)) {
+                        $query->orWhere('id', $fakultasSaatIni);
+                    }
+                }),
             ],
             'program_studi_id' => [
                 Rule::requiredIf($wajibIdentitas && $memerlukanAkademik),
                 'nullable',
                 'uuid',
-                Rule::exists('program_studi', 'id')->where('aktif', true),
+                Rule::exists('program_studi', 'id')->where(function ($query) use ($programStudiSaatIni): void {
+                    $query->where('aktif', true);
+
+                    if (filled($programStudiSaatIni)) {
+                        $query->orWhere('id', $programStudiSaatIni);
+                    }
+                }),
             ],
             'tahun_mulai' => [
                 Rule::requiredIf($wajibIdentitas && $memerlukanTahun),

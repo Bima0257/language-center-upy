@@ -26,7 +26,7 @@ const tableColumns = computed(() => [
         meta: { align: 'center' },
         cell: info => {
             const row = info.row.original;
-            const editDisabled = !props.canUpdate || row.part_ujian_count > 0;
+            const editDisabled = !props.canUpdate || row.part_ujian_aktif_count > 0;
             const deleteDisabled = !props.canDelete
                 || row.soal_count > 0
                 || row.part_soal_count > 0
@@ -66,7 +66,7 @@ const tableColumns = computed(() => [
                         title: editDisabled
                             ? (!props.canUpdate
                                 ? 'Tidak memiliki izin mengubah bank soal'
-                                : 'Tidak bisa diubah karena sudah digunakan di ujian')
+                                : 'Tidak bisa diubah karena sudah digunakan di ujian aktif')
                             : 'Ubah bank soal',
                     },
                     {

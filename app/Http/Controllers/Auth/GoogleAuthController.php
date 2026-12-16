@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
 use App\Modules\Pengguna\Services\LayananAutentikasiGoogle;
 use App\Services\LayananTujuanSetelahAutentikasi;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -113,8 +114,11 @@ class GoogleAuthController extends Controller
             }
 
             $pengguna = $penggunaDenganGoogle ?? $penggunaDenganEmail;
+            $akunGoogleTanpaPassword = $pengguna !== null
+                && $pengguna->google_id === $googleId
+                && $pengguna->perluMembuatPassword();
 
-            if ($action === 'register' && $pengguna) {
+            if ($action === 'register' && $pengguna && ! $akunGoogleTanpaPassword) {
                 return redirect()->route('login')
                     ->with('error', 'Akun sudah terdaftar dengan email ini. Silakan login.');
             }
@@ -145,8 +149,20 @@ class GoogleAuthController extends Controller
                     $googleUser->getAvatar(),
                 );
             }
+        } catch (PesanPenggunaException $e) {
+            Log::warning('Google login ditolak', [
+                'alasan' => $e->pesanPengguna,
+                'action' => $action,
+            ]);
+
+            return redirect()->route('login')
+                ->with('error', $e->pesanPengguna);
         } catch (\Throwable $e) {
-            Log::warning('Google login gagal', ['error' => $e->getMessage()]);
+            Log::warning('Google login gagal', [
+                'error' => $e->getMessage(),
+                'exception' => $e::class,
+                'action' => $action,
+            ]);
 
             return redirect()->route('login')
                 ->with('error', 'Login dengan Google gagal. Silakan coba lagi.');
@@ -170,9 +186,7 @@ class GoogleAuthController extends Controller
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
-        if ($pengguna->wasRecentlyCreated) {
-            session(['google_set_password_user' => $pengguna->id]);
-
+        if ($pengguna->perluMembuatPassword()) {
             return redirect()->route('google.set-password');
         }
 
@@ -199,11 +213,27 @@ class GoogleAuthController extends Controller
         $pengguna->password = Hash::make($request->password);
         $pengguna->save();
 
+        $guard = Auth::guard('web');
+        $remember = $guard instanceof SessionGuard
+            && $request->cookies->has($guard->getRecallerName());
+
+        if (filled($pengguna->getRememberToken())) {
+            $pengguna->rotasiTokenIngat();
+
+            if ($remember) {
+                Auth::guard('web')->login($pengguna, true);
+            }
+        }
+
+        activity()
+            ->performedOn($pengguna)
+            ->event('password_created')
+            ->log('Password dibuat untuk akun Google');
+
         $request->session()->put(
             'auth.session_version',
             $pengguna->rotasiVersiSesi(),
         );
-        session()->forget('google_set_password_user');
 
         cookie()->queue(cookie('_logged', '1', config('session.lifetime')));
 
@@ -214,8 +244,10 @@ class GoogleAuthController extends Controller
 
     private function pastikanBolehSetPassword(): void
     {
-        if (session('google_set_password_user') !== auth()->id()) {
-            abort(403, 'Halaman ini hanya tersedia untuk akun Google yang baru dibuat.');
+        $pengguna = auth()->user();
+
+        if (! $pengguna instanceof Pengguna || ! $pengguna->perluMembuatPassword()) {
+            abort(403, 'Halaman ini hanya tersedia untuk akun Google yang belum membuat password.');
         }
     }
 }

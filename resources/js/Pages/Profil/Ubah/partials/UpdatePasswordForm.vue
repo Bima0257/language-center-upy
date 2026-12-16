@@ -47,7 +47,7 @@ const updatePassword = () => {
                     v-model="form.current_password"
                     type="password"
                     password-toggle
-                    autocomplete="new-password"
+                    autocomplete="current-password"
                     data-lpignore="true"
                     data-1p-ignore
                     data-bwignore
@@ -105,14 +105,19 @@ const updatePassword = () => {
             </div>
         </BaseFormGrid>
 
-        <div class="flex flex-wrap items-center gap-4">
-            <BaseButton type="submit" size="sm" :disabled="form.processing">
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <BaseButton
+                type="submit"
+                size="sm"
+                class="min-h-11 w-full sm:min-h-0 sm:w-auto"
+                :disabled="form.processing"
+            >
                 {{ form.processing ? 'Menyimpan...' : 'Simpan Kata Sandi' }}
             </BaseButton>
 
             <p
                 v-if="form.recentlySuccessful"
-                class="inline-flex items-center gap-1.5 text-label-md font-medium text-success"
+                class="inline-flex items-center gap-1.5 break-words text-label-md font-medium text-success"
                 role="status"
             >
                 <IconCircleCheck :size="16" />

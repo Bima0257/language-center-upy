@@ -58,6 +58,16 @@ interface PendaftaranUjianRepositoryInterface
     /**
      * @param  array<string, mixed>  $filters
      */
+    public function paginateNilaiOffline(array $filters, int $perPage = 15): \Illuminate\Pagination\LengthAwarePaginator;
+
+    /**
+     * @return SupportCollection<string, int>
+     */
+    public function jumlahPesertaOfflinePerProgramTes(): SupportCollection;
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
     public function ringkasanStatusPerUjian(array $filters, int $perPage = 15): LengthAwarePaginator;
 
     /**
@@ -105,6 +115,9 @@ interface PendaftaranUjianRepositoryInterface
      */
     public function ringkasanStatusPerSlot(array $slotUjianIds): array;
 
+    /**
+     * Pendaftaran PENDING/APPROVED dalam periode, termasuk yang sesinya sudah selesai.
+     */
     public function memilikiAktifDalamPeriode(string $penggunaId, string $periodeUjianId, ?string $kecualiId = null): bool;
 
     /**

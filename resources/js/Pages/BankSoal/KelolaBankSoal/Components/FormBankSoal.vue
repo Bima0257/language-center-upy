@@ -34,6 +34,9 @@ const emit = defineEmits(['close', 'submit']);
         </template>
         <template #default>
             <form id="form-bank-soal" @submit.prevent="emit('submit')" class="space-y-5 px-8 pb-8 pt-6">
+                <p v-if="form.errors.bank_soal_id" class="rounded-xl bg-error-red/10 px-4 py-3 text-xs text-error-red">
+                    {{ form.errors.bank_soal_id }}
+                </p>
                 <BaseFormGrid>
                     <div>
                         <DropDown
@@ -48,17 +51,23 @@ const emit = defineEmits(['close', 'submit']);
                     </div>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Bank Soal *</label>
-                        <input type="text" v-model="form.nama" required placeholder="Bank Soal 2024"
+                        <input type="text" v-model="form.nama" required maxlength="255" placeholder="Bank Soal 2024"
                                class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 255 karakter dan harus unik di program tes ini.</p>
                         <p v-if="form.errors.nama" class="text-error-red text-xs mt-1">{{ form.errors.nama }}</p>
                     </div>
                     <div class="sm:col-span-2">
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Deskripsi</label>
                         <RichTextEditor v-model="form.deskripsi" placeholder="Jelaskan bank soal ini..." :min-height="'120px'" />
+                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Opsional. Ditampilkan sebagai deskripsi bank soal.</p>
                         <p v-if="form.errors.deskripsi" class="text-error-red text-xs mt-1">{{ form.errors.deskripsi }}</p>
                     </div>
                     <div class="sm:col-span-2">
                         <BaseToggle v-model="form.aktif" label="Bank soal aktif" />
+                        <p class="mt-1 text-xs leading-snug text-text-muted">
+                            Bank soal nonaktif tidak dapat dipilih saat membuat ujian atau soal, dan bank yang dipakai ujian aktif tidak dapat diubah.
+                        </p>
+                        <p v-if="form.errors.aktif" class="text-error-red text-xs mt-1">{{ form.errors.aktif }}</p>
                     </div>
                 </BaseFormGrid>
             </form>

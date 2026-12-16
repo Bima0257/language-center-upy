@@ -21,6 +21,7 @@ const props = defineProps({
     backLabel: { type: String, default: "Kembali" },
     preferHistory: { type: Boolean, default: true },
     compact: { type: Boolean, default: false },
+    hideGuide: { type: Boolean, default: false },
 });
 
 const breadcrumbs = props.breadcrumbs || getBreadcrumbs(props.title);
@@ -43,13 +44,21 @@ function currentRouteName() {
 
 const activeRouteName = ref(currentRouteName());
 const isAdmin = computed(() => {
+    const portal = page.props.auth?.portal;
+    if (portal) return portal === "admin";
+
     const roles = page.props.auth?.roles || [];
 
     return roles.includes("admin") || roles.includes("superadmin");
 });
-const dashboardGuide = computed(() =>
-    isAdmin.value ? getDashboardGuide(activeRouteName.value) : null,
-);
+const dashboardGuide = computed(() => {
+    const guide = getDashboardGuide(activeRouteName.value);
+
+    if (!guide) return null;
+    if (isAdmin.value || activeRouteName.value === "notifikasi.daftar") return guide;
+
+    return null;
+});
 
 watch(
     () => page.url,
@@ -60,18 +69,18 @@ watch(
 </script>
 
 <template>
-    <div class="min-h-screen md:h-screen md:overflow-hidden flex">
+    <div class="flex h-dvh flex-col overflow-hidden md:flex-row">
         <Sidebar
             :collapsed="sidebarCollapsed"
         />
-        <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+        <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <TopBar @toggle-sidebar="sidebarCollapsed = !sidebarCollapsed" />
             <div
-                class="flex-1 overflow-y-auto overscroll-y-contain app-scrollbar dashboard-scroll-area bg-surface"
+                class="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain app-scrollbar dashboard-scroll-area bg-surface"
             >
                 <div
                     class="min-h-full flex flex-col"
-                    :class="props.compact ? 'p-4 pb-24 md:p-6 md:pb-6' : 'p-8 pb-24 md:pb-8'"
+                    :class="props.compact ? 'p-4 pb-24 md:p-6 md:pb-6' : 'p-4 pb-24 sm:p-6 md:p-8 md:pb-8'"
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-3"
@@ -83,7 +92,7 @@ watch(
                             class="ml-auto flex shrink-0 items-center gap-2"
                         >
                             <UserGuide
-                                v-if="dashboardGuide && props.hideHeader"
+                                v-if="dashboardGuide && props.hideHeader && !props.hideGuide"
                                 :title="dashboardGuide.title"
                                 :steps="dashboardGuide.steps"
                                 :rules="dashboardGuide.rules"
@@ -92,7 +101,7 @@ watch(
                             <slot name="breadcrumb-actions" />
                         </div>
                         <UserGuide
-                            v-else-if="dashboardGuide && props.hideHeader"
+                            v-else-if="dashboardGuide && props.hideHeader && !props.hideGuide"
                             :title="dashboardGuide.title"
                             :steps="dashboardGuide.steps"
                             :rules="dashboardGuide.rules"
@@ -109,7 +118,7 @@ watch(
                     >
                         <template #actions>
                             <UserGuide
-                                v-if="dashboardGuide && !props.hideHeader"
+                                v-if="dashboardGuide && !props.hideHeader && !props.hideGuide"
                                 :title="dashboardGuide.title"
                                 :steps="dashboardGuide.steps"
                                 :rules="dashboardGuide.rules"
@@ -127,7 +136,7 @@ watch(
                     />
                     <slot />
                     <div
-                        class="mt-auto"
+                        class="mt-auto hidden md:block"
                         :class="props.compact
                             ? '-mx-4 -mb-4 pt-4 md:-mx-6 md:-mb-6'
                             : '-mx-8 -mb-8 pt-8'"

@@ -117,5 +117,5 @@ defineExpose({ getResponse, reset });
         </div>
     </div>
 
-    <p v-if="error" class="text-error-red text-xs mt-1">{{ error }}</p>
+    <p v-if="error" class="text-error-red text-xs mt-1" role="alert">{{ error }}</p>
 </template>

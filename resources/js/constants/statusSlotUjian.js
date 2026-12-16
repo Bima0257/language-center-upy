@@ -121,10 +121,28 @@ function batasMasukSlot(slotUjian) {
     );
 }
 
+export function statusSesiSlot(slotUjian) {
+    if (slotUjian.sesi_aktif_id) return 'active';
+
+    return slotUjian.sesi_terakhir_status || slotUjian.sesi_periode_status || null;
+}
+
+export function sesiSudahSelesaiSlot(slotUjian) {
+    return ['submitted', 'terminated'].includes(slotUjian.sesi_terakhir_status)
+        || ['submitted', 'terminated'].includes(slotUjian.sesi_periode_status);
+}
+
+export function sesiLainBerjalanSlot(slotUjian) {
+    return !slotUjian.sesi_aktif_id
+        && ['pending', 'in_progress'].includes(slotUjian.sesi_periode_status);
+}
+
 export function bisaMulaiSlot(slotUjian) {
     return slotStatus(slotUjian) === 'active'
         && new Date() <= batasMasukSlot(slotUjian)
-        && slotUjian.pendaftaran_status === 'approved';
+        && slotUjian.pendaftaran_status === 'approved'
+        && !slotUjian.sesi_terakhir_id
+        && !slotUjian.sesi_periode_id;
 }
 
 export function bisaLanjutkanSlot(slotUjian) {

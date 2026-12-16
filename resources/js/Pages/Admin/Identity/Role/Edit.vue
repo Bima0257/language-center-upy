@@ -9,11 +9,14 @@ const props = defineProps({
     permissionCategories: { type: Array, default: () => [] },
 });
 
+const tab = props.role.is_default ? 'default' : (props.role.is_system ? 'system' : 'custom');
+
 const form = useForm({
     name: props.role.name,
     parent_role_ids: [...(props.role.parent_ids ?? [])],
     grant_permission_ids: [...(props.role.grant_permission_ids ?? [])],
     deny_permission_ids: [...(props.role.deny_permission_ids ?? [])],
+    _query: { tab },
 });
 
 function submit() {
@@ -23,7 +26,6 @@ function submit() {
 }
 
 function cancel() {
-    const tab = props.role.is_default ? 'default' : (props.role.is_system ? 'system' : 'custom');
     router.visit(route('admin.identity.roles.index', { tab }));
 }
 </script>

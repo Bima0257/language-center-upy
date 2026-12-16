@@ -1,9 +1,9 @@
 <script setup>
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import ProgramStudiFormModal from '../Components/ProgramStudiFormModal.vue';
 import ProgramStudiTable from '../Components/ProgramStudiTable.vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useConfirm } from '@/Composables/useConfirm';
 
 const props = defineProps({
@@ -12,8 +12,17 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const page = usePage();
 const showModal = ref(false);
 const editingProgramStudi = ref(null);
+
+const userPermissions = computed(() => page.props.auth?.permissions || []);
+const hasPermission = (permission) => userPermissions.value.includes(permission);
+const canCreate = computed(() =>
+    props.fakultas.aktif && hasPermission('admin.data-induk.program-studi.fakultas.simpan-massal'),
+);
+const canEdit = computed(() => hasPermission('admin.data-induk.program-studi.perbarui'));
+const canDelete = computed(() => hasPermission('admin.data-induk.program-studi.hapus'));
 
 const editForm = useForm({
     fakultas_id: props.fakultas.id,
@@ -23,12 +32,14 @@ const editForm = useForm({
 });
 
 function goToBulkCreate() {
-    if (!props.fakultas.aktif) return;
+    if (!canCreate.value) return;
 
     router.visit(route('admin.data-induk.program-studi.fakultas.tambah-massal', props.fakultas.id));
 }
 
 function startEdit(programStudi) {
+    if (!canEdit.value) return;
+
     editingProgramStudi.value = programStudi;
     editForm.clearErrors();
     editForm.reset();
@@ -40,6 +51,8 @@ function startEdit(programStudi) {
 }
 
 function saveEdit() {
+    if (!canEdit.value) return;
+
     editForm.put(route('admin.data-induk.program-studi.perbarui', editingProgramStudi.value.id), {
         preserveScroll: true,
         onSuccess: closeModal,
@@ -51,6 +64,7 @@ function closeModal() {
 }
 
 async function destroy(programStudi) {
+    if (!canDelete.value) return;
     if (!await confirm.confirm(`Hapus prodi "${programStudi.nama}"?`)) return;
     router.delete(route('admin.data-induk.program-studi.hapus', programStudi.id), { preserveScroll: true });
 }
@@ -72,7 +86,9 @@ async function destroy(programStudi) {
 
         <ProgramStudiTable
             :program-studi="props.programStudi"
-            :can-create="props.fakultas.aktif"
+            :can-create="canCreate"
+            :can-edit="canEdit"
+            :can-delete="canDelete"
             @create="goToBulkCreate"
             @edit="startEdit"
             @delete="destroy"
