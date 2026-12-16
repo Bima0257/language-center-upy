@@ -449,7 +449,9 @@ class LingkupUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
-        $bankSoal = BankSoal::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankSoal = BankSoal::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Bank Soal Ujian Resmi')
+            ->firstOrFail();
 
         $this->post('/admin/ujian', [
             'program_tes_id' => $programTes->id,
@@ -468,7 +470,9 @@ class LingkupUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
         $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
-        $bankSoal = BankSoal::where('program_tes_id', $programTes->id)->firstOrFail();
+        $bankSoal = BankSoal::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Bank Soal Ujian Resmi')
+            ->firstOrFail();
 
         $this->post('/admin/ujian', [
             'program_tes_id' => $programTes->id,

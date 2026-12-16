@@ -5,6 +5,8 @@ import { useMediaLoad } from "@/Composables/useMediaLoad";
 const props = defineProps({
     materiSoal: { type: Object, default: null },
     imageSrc: { type: String, default: null },
+    embedded: { type: Boolean, default: false },
+    longReading: { type: Boolean, default: false },
 });
 
 const imageLoading = useMediaLoad(() => props.imageSrc);
@@ -18,57 +20,54 @@ function stripHtml(html) {
 
 <template>
     <section
-        class="preview-material-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] border bg-surface-container-low"
+        class="exam-material-card min-w-0"
+        :class="embedded
+            ? 'p-5 sm:p-6'
+            : 'rounded-xl border bg-surface-white p-5 sm:p-6'"
     >
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-hide p-3 sm:p-4 lg:p-4">
-            <div class="mx-auto w-full max-w-3xl">
-                <div class="mb-3">
-                    <RichTextViewer
-                        v-if="materiSoal?.judul"
-                        :content="materiSoal.judul"
-                        variant="title"
-                        role="heading"
-                        aria-level="1"
-                        class="text-lg font-bold leading-[1.2] tracking-[-0.025em] sm:text-xl"
+        <div class="min-w-0">
+            <div v-if="materiSoal?.judul" class="mb-3.5">
+                <RichTextViewer
+                    :content="materiSoal.judul"
+                    variant="title"
+                    role="heading"
+                    aria-level="1"
+                    class="text-base font-semibold leading-snug tracking-[-0.01em] text-text-heading sm:text-lg"
+                />
+            </div>
+
+            <div
+                v-if="materiSoal?.isi_teks"
+                class="exam-reading-content space-y-3 font-sans text-base leading-[1.8] text-text-body [&_.rich-text-content]:leading-[1.8] [&_.rich-text-content]:text-text-body [&_.rich-text-content_p]:mb-3 [&_.rich-text-content_h1]:mb-2 [&_.rich-text-content_h1]:text-[17px] [&_.rich-text-content_h2]:mb-2 [&_.rich-text-content_h2]:text-base [&_.rich-text-content_h3]:mb-1.5 [&_.rich-text-content_h3]:text-[15px] [&_.rich-text-content_ol]:mb-3 [&_.rich-text-content_ul]:mb-3"
+                :class="longReading ? 'exam-reading-scroll' : ''"
+            >
+                <RichTextViewer :content="materiSoal.isi_teks" />
+            </div>
+
+            <div
+                v-if="imageSrc"
+                class="exam-material-image mt-4 flex w-full justify-center"
+            >
+                <BaseMediaLoader
+                    :loading="imageLoading.loading.value"
+                    media-type="image"
+                    skeleton-class="h-56 w-full rounded-lg"
+                >
+                    <img
+                        :src="imageSrc"
+                        :alt="stripHtml(materiSoal?.judul) || 'Gambar materi soal'"
+                        class="exam-material-image-el block h-auto w-auto max-w-full rounded-md object-contain"
+                        @load="imageLoading.onLoad()"
+                        @error="imageLoading.onError()"
                     />
-                    <h1
-                        v-else
-                        class="text-lg font-bold leading-[1.2] tracking-[-0.025em] text-text-heading sm:text-xl"
-                    >
-                        Materi Soal
-                    </h1>
-                </div>
-                <div
-                    v-if="materiSoal?.isi_teks"
-                    class="space-y-3 font-sans text-xs leading-[1.45] text-text-body sm:text-sm [&_.rich-text-content]:leading-[1.45] [&_.rich-text-content]:text-text-body [&_.rich-text-content_p]:mb-3 [&_.rich-text-content_h1]:text-lg [&_.rich-text-content_h2]:text-base [&_.rich-text-content_h3]:text-sm [&_.rich-text-content_ol]:mb-3 [&_.rich-text-content_ul]:mb-3"
-                >
-                    <RichTextViewer :content="materiSoal.isi_teks" />
-                </div>
-                <div
-                    v-if="imageSrc"
-                    class="preview-media-frame mt-3 rounded-lg border bg-surface-container-lowest p-1.5"
-                >
-                    <BaseMediaLoader
-                        :loading="imageLoading.loading.value"
-                        media-type="image"
-                        skeleton-class="h-64 rounded-md sm:h-80"
-                    >
-                        <img
-                            :src="imageSrc"
-                            :alt="stripHtml(materiSoal?.judul) || 'Gambar materi soal'"
-                            class="h-auto max-h-[360px] w-full rounded-md object-contain"
-                            @load="imageLoading.onLoad()"
-                            @error="imageLoading.onError()"
-                        />
-                    </BaseMediaLoader>
-                </div>
+                </BaseMediaLoader>
             </div>
         </div>
     </section>
 </template>
 
 <style scoped>
-.preview-material-panel {
+.exam-material-card {
     border-color: color-mix(
         in srgb,
         var(--color-outline-variant) 86%,
@@ -77,22 +76,24 @@ function stripHtml(html) {
     background-color: var(--color-surface-white);
 }
 
-.preview-media-frame {
-    border-color: color-mix(
-        in srgb,
-        var(--color-outline-variant) 60%,
-        transparent
-    );
+.exam-reading-scroll {
+    max-height: clamp(280px, calc(100dvh - 22rem), 560px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    scrollbar-width: thin;
 }
 
-.scroll-hide::-webkit-scrollbar {
-    width: 6px;
+.exam-material-image-el {
+    max-height: clamp(220px, 34vh, 360px);
+    margin-inline: auto;
 }
-.scroll-hide::-webkit-scrollbar-track {
-    background: var(--color-scrollbar-track);
-}
-.scroll-hide::-webkit-scrollbar-thumb {
-    background: var(--color-scrollbar-thumb);
-    border-radius: 10px;
+
+@media (max-width: 1023px) {
+    .exam-reading-scroll {
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
+    }
 }
 </style>

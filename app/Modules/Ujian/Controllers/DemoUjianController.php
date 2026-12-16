@@ -39,7 +39,7 @@ class DemoUjianController extends Controller
                 ->with('error', 'Demo belum dapat dimulai: '.$exception->getMessage());
         }
 
-        return Inertia::render('Ujian/PratinjauPengerjaan/index', $this->layananUjian->dataPratinjau($ujian) + [
+        return Inertia::render('Admin/DemoUjian/Mulai', $this->layananUjian->dataPratinjau($ujian) + [
             'demo' => true,
             'backUrl' => route('admin.demo-ujian.daftar'),
             'manageUrl' => route('admin.ujian.detail', $ujian),

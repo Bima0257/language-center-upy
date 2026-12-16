@@ -2,6 +2,8 @@
 import { IconInfoCircle } from '@tabler/icons-vue';
 
 defineProps({
+    currentNumber: { type: Number, default: 0 },
+    totalQuestions: { type: Number, default: 0 },
     answered: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
     showPetunjuk: { type: Boolean, default: false },
@@ -14,12 +16,25 @@ defineEmits(['show-petunjuk', 'retry-save']);
 
 <template>
     <div
-        class="flex flex-wrap items-center gap-2 border-b border-outline-variant/40 px-3 py-2 text-xs text-text-muted sm:px-4"
+        class="exam-question-meta flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-outline-variant/40 px-4 py-3 text-[13px] text-text-muted sm:px-5 lg:px-6"
     >
-        <span class="font-semibold text-text-heading">
-            Terjawab {{ answered }}/{{ total }}
-        </span>
-        <div class="ml-auto flex items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2.5">
+            <span
+                class="flex h-[30px] min-w-[30px] shrink-0 items-center justify-center rounded-full bg-primary px-2 text-xs font-bold tabular-nums text-on-primary"
+            >
+                {{ currentNumber }}
+            </span>
+            <span class="truncate text-[13px] text-text-muted">
+                dari {{ totalQuestions }} soal
+            </span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            <span class="whitespace-nowrap text-[13px] text-text-muted">
+                Terjawab
+                <strong class="font-semibold text-text-heading">{{ answered }}/{{ total }}</strong>
+            </span>
+
             <button
                 v-if="showPetunjuk"
                 type="button"
@@ -29,6 +44,7 @@ defineEmits(['show-petunjuk', 'retry-save']);
                 <IconInfoCircle :size="13" />
                 Petunjuk
             </button>
+
             <span
                 v-if="isOffline"
                 class="rounded-full bg-warning-container px-2.5 py-1 text-[11px] font-semibold text-on-warning-container"

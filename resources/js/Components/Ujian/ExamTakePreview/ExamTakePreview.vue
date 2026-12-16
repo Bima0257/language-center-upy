@@ -5,11 +5,8 @@ import ExamNavigationCard from "@/Components/Ujian/ExamNavigationCard.vue";
 import ExamIntroState from "@/Components/Ujian/ExamTakePreview/ExamIntroState.vue";
 import QuestionPartIntroState from "@/Components/Ujian/ExamTakePreview/QuestionPartIntroState.vue";
 import SectionSummaryState from "@/Components/Ujian/ExamTakePreview/SectionSummaryState.vue";
-import ReadingQuestionPane from "@/Components/Ujian/ExamTakePreview/ReadingQuestionPane.vue";
-import ListeningQuestionPane from "@/Components/Ujian/ExamTakePreview/ListeningQuestionPane.vue";
-import QuestionPreviewPane from "@/Components/Ujian/ExamTakePreview/QuestionPreviewPane.vue";
 import QuestionNavigation from "@/Components/Ujian/QuestionNavigation.vue";
-import QuestionStatusBar from "@/Components/Ujian/QuestionStatusBar.vue";
+import ExamContentLayout from "@/Components/Ujian/ExamContentLayout.vue";
 import DemoSummaryState from "@/Components/Ujian/ExamTakePreview/DemoSummaryState.vue";
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
 import axios from "axios";
@@ -87,6 +84,7 @@ const steps = computed(() => {
 const stepIndex = ref(0);
 const subIndex = ref(0);
 const showGridModal = ref(false);
+const questionContentRef = ref(null);
 const isFullscreen = ref(false);
 const answers = ref({});
 const { isDark, toggleTheme } = useTheme();
@@ -282,6 +280,16 @@ const currentQuestion = computed(() =>
     isQuestions.value
         ? (currentBlockQuestions.value[subIndex.value] ?? null)
         : null,
+);
+
+watch(
+    () => currentQuestion.value?.id,
+    () => {
+        if (questionContentRef.value) {
+            questionContentRef.value.scrollTop = 0;
+        }
+    },
+    { flush: "post" },
 );
 
 const globalNumber = computed(() =>
@@ -727,7 +735,6 @@ function isLastQuestionOfPreview() {
 // ============================================================
 
 const DUMMY_AUDIO_PATH = "assets/audio/demo.mp3";
-const DUMMY_IMAGE_PATH = "assets/image/placeholder/default-passage.png";
 
 const materiSoal = computed(
     () => currentQuestion.value?.materiSoal || currentQuestion.value?.materi_soal || null,
@@ -750,14 +757,12 @@ const audioSrc = computed(() => {
 const imageSrc = computed(() => {
     if (!materiSoal.value) return null;
 
-    return resolveMediaUrl(materiSoal.value?.url_gambar) || `/${DUMMY_IMAGE_PATH}`;
+    return resolveMediaUrl(materiSoal.value?.url_gambar);
 });
 
 const isMaterialAudio = computed(
     () => Boolean(materiSoal.value) && currentQuestion.value?.materi === "audio",
 );
-
-const isStandaloneQuestion = computed(() => !materiSoal.value);
 
 // Timer mock statis untuk preview
 const minutes = ref(50);
@@ -858,51 +863,25 @@ const previewTotalDurationSeconds = computed(() => {
 
             <div
                 v-else
-                class="min-h-0 flex-1 overflow-hidden bg-canvas p-3 sm:p-4 lg:p-5"
+                ref="questionContentRef"
+                class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-canvas p-3 sm:p-4 lg:p-5"
             >
-                <div
-                    class="exam-workspace-grid mx-auto grid h-full min-h-0 max-w-[1480px] grid-cols-1 gap-4 sm:gap-5 lg:gap-5"
-                    :class="
-                        isStandaloneQuestion
-                            ? 'lg:grid-cols-1'
-                            : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
-                    "
-                >
-                    <ReadingQuestionPane
-                        v-if="materiSoal && !isMaterialAudio"
-                        :materi-soal="materiSoal"
-                        :image-src="imageSrc"
-                    />
-                    <ListeningQuestionPane
-                        v-else-if="materiSoal && isMaterialAudio"
-                        :materi-soal="materiSoal"
-                        :image-src="imageSrc"
-                        :audio-src="audioSrc"
-                    />
-
-                    <section
-                        class="preview-question-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[20px] border bg-surface-container-low"
-                        :class="{
-                            'mx-auto w-full max-w-3xl self-start max-h-full':
-                                isStandaloneQuestion,
-                        }"
-                    >
-                        <QuestionStatusBar
-                            :answered="answeredCount"
-                            :total="activeSectionTotal"
-                        />
-                        <QuestionPreviewPane
-                            :current-question="currentQuestion"
-                            :current-number="currentSectionQuestionNumber"
-                            :total-questions="activeSectionTotal"
-                            :answers="answers"
-                            :is-audio="isMaterialAudio"
-                            :show-question-text="true"
-                            :show-answer-key="showAnswerKey"
-                            @select-answer="selectAnswer"
-                        />
-                    </section>
-                </div>
+                <ExamContentLayout
+                    :materi-soal="materiSoal"
+                    :is-material-audio="isMaterialAudio"
+                    :audio-src="audioSrc"
+                    :image-src="imageSrc"
+                    :current-question="currentQuestion"
+                    :current-number="currentSectionQuestionNumber"
+                    :total-questions="activeSectionTotal"
+                    :answered="answeredCount"
+                    :total="activeSectionTotal"
+                    :answers="answers"
+                    :is-audio="isMaterialAudio"
+                    :show-question-text="true"
+                    :show-answer-key="showAnswerKey"
+                    @select-answer="selectAnswer"
+                />
             </div>
         </div>
 
@@ -1009,19 +988,6 @@ const previewTotalDurationSeconds = computed(() => {
 
 .exam-header-divider-dark {
     background-color: var(--color-outline-variant);
-}
-
-.preview-question-panel {
-    border-color: color-mix(
-        in srgb,
-        var(--color-outline-variant) 86%,
-        transparent
-    );
-    background-color: var(--color-surface-white);
-}
-
-.exam-workspace-grid {
-    grid-auto-rows: minmax(0, 1fr);
 }
 
 .scroll-hide::-webkit-scrollbar {

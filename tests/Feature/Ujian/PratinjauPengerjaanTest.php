@@ -59,6 +59,8 @@ class PratinjauPengerjaanTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Ujian/PratinjauPengerjaan/index')
                 ->has('blocks', 5)
+                ->where('blocks.0.soal.0.materiSoal.url_gambar', null)
+                ->where('blocks.0.soal.0.materiSoal.memiliki_gambar', false)
                 ->where('blocks.3.soal.1.materiSoal', null));
     }
 
@@ -162,6 +164,25 @@ class PratinjauPengerjaanTest extends TestCase
 
         $this->assertSame(route('admin.ujian.detail', $ujian), $page['props']['backUrl']);
         $this->assertSame(route('admin.ujian.detail', $ujian), $page['props']['manageUrl']);
+
+        $materiPratinjau = collect($page['props']['blocks'])
+            ->flatMap(fn (array $block) => $block['soal'])
+            ->pluck('materiSoal')
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        $this->assertCount(29, $materiPratinjau);
+        $this->assertSame(13, $materiPratinjau->where('memiliki_gambar', true)->count());
+        $this->assertSame(16, $materiPratinjau->where('memiliki_gambar', false)->count());
+
+        foreach ($materiPratinjau as $materiSoal) {
+            if ($materiSoal['memiliki_gambar']) {
+                $this->assertSame('assets/image/default/4.png', $materiSoal['url_gambar']);
+            } else {
+                $this->assertNull($materiSoal['url_gambar']);
+            }
+        }
     }
 
     public function test_tamu_diarahkan_ke_login_saat_membuka_preview_ujian(): void

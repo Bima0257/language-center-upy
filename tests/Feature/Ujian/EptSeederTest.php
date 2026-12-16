@@ -6,6 +6,7 @@ use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSesi;
 use App\Models\BankSoal;
 use App\Models\HasilPenilaian;
+use App\Models\MateriSoal;
 use App\Models\MediaMateriSoal;
 use App\Models\PartSoal;
 use App\Models\PartUjian;
@@ -17,6 +18,7 @@ use App\Models\SesiUjian;
 use App\Models\SkemaPenilaian;
 use App\Models\Soal;
 use App\Models\Ujian;
+use Database\Seeders\SoalEptSeeder;
 use Database\Seeders\UjianSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -203,6 +205,101 @@ class EptSeederTest extends TestCase
         $this->assertSame('audio/mpeg', $media->tipe_mime);
         $this->assertNotNull($media->ukuran_bita);
         $this->assertGreaterThan(0, $media->ukuran_bita);
+    }
+
+    public function test_media_gambar_seeder_kombinasi_untuk_materi_terpilih(): void
+    {
+        Storage::disk('public')->assertExists('assets/image/default/4.png');
+        $this->assertSame(26, MediaMateriSoal::where('jenis_media', 'image')->count());
+
+        $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $listening = Section::where('program_tes_id', $ept->id)->where('nama', 'Listening')->firstOrFail();
+        $reading = Section::where('program_tes_id', $ept->id)->where('nama', 'Reading')->firstOrFail();
+
+        foreach (['Bank Soal Ujian Resmi', 'Bank Soal Ujian Tryout'] as $namaBank) {
+            $bank = BankSoal::where('nama', $namaBank)->firstOrFail();
+            $materi = fn (string $judul): MateriSoal => MateriSoal::where('bank_soal_id', $bank->id)
+                ->where('judul', $judul)
+                ->firstOrFail();
+
+            $materiListening = MateriSoal::where('bank_soal_id', $bank->id)
+                ->whereHas('soal', fn ($query) => $query->where('section_id', $listening->id))
+                ->get();
+            $this->assertCount(26, $materiListening);
+            $this->assertSame(12, $materiListening
+                ->filter(fn (MateriSoal $item): bool => $item->mediaMateriSoal()->where('jenis_media', 'image')->exists())
+                ->count());
+
+            foreach ($materiListening as $item) {
+                $this->assertTrue($item->mediaMateriSoal()->where('jenis_media', 'audio')->exists());
+                $this->assertNull($item->isi_teks);
+            }
+
+            $this->assertTrue($materi('Short Conversation 1')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+            $this->assertFalse($materi('Short Conversation 2')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+            $this->assertTrue($materi('Conversation at the Library')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+            $this->assertFalse($materi('Conversation about a Trip')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+            $this->assertTrue($materi('Talk about Recycling')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+            $this->assertFalse($materi('Talk about Online Learning')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+
+            $materiReading = MateriSoal::where('bank_soal_id', $bank->id)
+                ->whereHas('soal', fn ($query) => $query->where('section_id', $reading->id))
+                ->get();
+            $this->assertCount(3, $materiReading);
+            $this->assertSame(1, $materiReading
+                ->filter(fn (MateriSoal $item): bool => $item->mediaMateriSoal()->where('jenis_media', 'image')->exists())
+                ->count());
+
+            foreach ($materiReading as $item) {
+                $this->assertNotEmpty(trim(strip_tags((string) $item->isi_teks)));
+                $this->assertFalse($item->mediaMateriSoal()->where('jenis_media', 'audio')->exists());
+            }
+
+            $media = $materi('The Benefits of Urban Green Spaces')
+                ->mediaMateriSoal()
+                ->where('jenis_media', 'image')
+                ->firstOrFail();
+
+            $this->assertSame('assets/image/default/4.png', $media->lokasi_berkas);
+            $this->assertSame('4.png', $media->nama_asli);
+            $this->assertSame('image/png', $media->tipe_mime);
+            $this->assertNotNull($media->ukuran_bita);
+            $this->assertGreaterThan(0, $media->ukuran_bita);
+
+            $this->assertFalse($materi('The History of the Printing Press')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+            $this->assertFalse($materi('How Sleep Affects Learning')->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+        }
+    }
+
+    public function test_seeder_soal_ept_idempotent_menyelaraskan_media_gambar(): void
+    {
+        $materiNonGambar = MateriSoal::whereHas(
+            'bankSoal',
+            fn ($query) => $query->where('nama', 'Bank Soal Ujian Resmi'),
+        )->where('judul', 'The History of the Printing Press')->firstOrFail();
+        $materiGambar = MateriSoal::whereHas(
+            'bankSoal',
+            fn ($query) => $query->where('nama', 'Bank Soal Ujian Resmi'),
+        )->where('judul', 'The Benefits of Urban Green Spaces')->firstOrFail();
+
+        $materiNonGambar->mediaMateriSoal()->create([
+            'jenis_media' => 'image',
+            'lokasi_berkas' => 'assets/image/default/4.png',
+            'nama_asli' => '4.png',
+            'tipe_mime' => 'image/png',
+            'ukuran_bita' => 1,
+            'durasi_detik' => null,
+            'urutan' => 2,
+        ]);
+        $materiGambar->mediaMateriSoal()->where('jenis_media', 'image')->delete();
+
+        $this->assertSame(26, MediaMateriSoal::where('jenis_media', 'image')->count());
+
+        $this->seed(SoalEptSeeder::class);
+
+        $this->assertSame(26, MediaMateriSoal::where('jenis_media', 'image')->count());
+        $this->assertFalse($materiNonGambar->mediaMateriSoal()->where('jenis_media', 'image')->exists());
+        $this->assertTrue($materiGambar->mediaMateriSoal()->where('jenis_media', 'image')->exists());
     }
 
     public function test_skema_penilaian_memakai_raw_maksimum_50_dan_hasil_demo_50_soal(): void

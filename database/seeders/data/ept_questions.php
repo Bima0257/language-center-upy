@@ -4,6 +4,7 @@ return [
     'reading_passages' => [
         [
             'judul' => 'The Benefits of Urban Green Spaces',
+            'gambar' => true,
             'isi_teks' => '<p>Urban green spaces, such as parks, community gardens, and tree-lined streets, provide more than just a place to relax. Research shows that access to green areas can improve mental health, reduce stress, and encourage physical activity. Green spaces also help cool cities during heat waves and absorb rainwater, which lowers the risk of flooding.</p><p>In addition, trees remove pollutants from the air and provide habitats for birds and insects. City planners therefore increasingly treat parks as essential infrastructure rather than optional amenities. However, maintaining green spaces requires funding, and poorer neighborhoods often have fewer parks than wealthier ones. Some cities now use vacant lots and rooftops to create new green areas, hoping to make the benefits available to more residents.</p>',
             'soal' => [
                 ['q' => 'What is the main idea of the passage?', 'a' => 'Parks are only useful for relaxation', 'b' => 'Urban green spaces have several benefits and some challenges', 'c' => 'Trees are more important than community gardens', 'd' => 'Wealthy neighborhoods do not need parks', 'k' => 'B'],
@@ -74,30 +75,31 @@ return [
         ['q' => 'The teacher suggested that the students ___ more practice.', 'a' => 'need', 'b' => 'needs', 'c' => 'needed', 'd' => 'needing', 'k' => 'A'],
     ],
     'listening_short' => [
-        ['q' => 'What does the man suggest the woman do?', 'a' => 'Take a different bus', 'b' => 'Wait for the next train', 'c' => 'Call a taxi', 'd' => 'Walk to the office', 'k' => 'A'],
+        ['q' => 'What does the man suggest the woman do?', 'a' => 'Take a different bus', 'b' => 'Wait for the next train', 'c' => 'Call a taxi', 'd' => 'Walk to the office', 'k' => 'A', 'gambar' => true],
         ['q' => 'Where does the conversation probably take place?', 'a' => 'In a library', 'b' => 'In a restaurant', 'c' => 'In a bookstore', 'd' => 'In a bank', 'k' => 'B'],
-        ['q' => 'What will the woman probably do next?', 'a' => 'Return the book', 'b' => 'Buy a ticket', 'c' => 'Meet her friend', 'd' => 'Finish her report', 'k' => 'C'],
+        ['q' => 'What will the woman probably do next?', 'a' => 'Return the book', 'b' => 'Buy a ticket', 'c' => 'Meet her friend', 'd' => 'Finish her report', 'k' => 'C', 'gambar' => true],
         ['q' => 'What are the speakers mainly discussing?', 'a' => 'A class schedule', 'b' => 'A job interview', 'c' => 'A weekend trip', 'd' => 'A broken computer', 'k' => 'D'],
-        ['q' => 'What does the woman mean?', 'a' => 'She agrees with the man', 'b' => 'She has already left', 'c' => 'She cannot attend the meeting', 'd' => 'She wants a new chair', 'k' => 'C'],
+        ['q' => 'What does the woman mean?', 'a' => 'She agrees with the man', 'b' => 'She has already left', 'c' => 'She cannot attend the meeting', 'd' => 'She wants a new chair', 'k' => 'C', 'gambar' => true],
         ['q' => 'What does the man want to know?', 'a' => 'The price of the jacket', 'b' => 'The time of the movie', 'c' => 'The location of the station', 'd' => 'The name of the teacher', 'k' => 'B'],
-        ['q' => 'What is the woman going to buy?', 'a' => 'A gift for her sister', 'b' => 'A new phone', 'c' => 'A train ticket', 'd' => 'A cup of coffee', 'k' => 'A'],
+        ['q' => 'What is the woman going to buy?', 'a' => 'A gift for her sister', 'b' => 'A new phone', 'c' => 'A train ticket', 'd' => 'A cup of coffee', 'k' => 'A', 'gambar' => true],
         ['q' => 'Why is the man late?', 'a' => 'He missed the bus', 'b' => 'He forgot his keys', 'c' => 'He was in a meeting', 'd' => 'He could not find the room', 'k' => 'A'],
-        ['q' => 'What does the woman advise the man to do?', 'a' => 'Apply for the job', 'b' => 'Take a break', 'c' => 'Call the doctor', 'd' => 'Study harder', 'k' => 'B'],
+        ['q' => 'What does the woman advise the man to do?', 'a' => 'Apply for the job', 'b' => 'Take a break', 'c' => 'Call the doctor', 'd' => 'Study harder', 'k' => 'B', 'gambar' => true],
         ['q' => 'What are the speakers talking about?', 'a' => 'A football match', 'b' => 'A history assignment', 'c' => 'A new apartment', 'd' => 'A family dinner', 'k' => 'B'],
-        ['q' => 'What will the man do this evening?', 'a' => 'Attend a concert', 'b' => 'Visit his parents', 'c' => 'Work on a project', 'd' => 'Go to the gym', 'k' => 'C'],
+        ['q' => 'What will the man do this evening?', 'a' => 'Attend a concert', 'b' => 'Visit his parents', 'c' => 'Work on a project', 'd' => 'Go to the gym', 'k' => 'C', 'gambar' => true],
         ['q' => 'What does the woman imply about the restaurant?', 'a' => 'It is too expensive', 'b' => 'It is closed today', 'c' => 'It has excellent service', 'd' => 'It needs a reservation', 'k' => 'D'],
-        ['q' => 'What is the problem?', 'a' => 'The printer is not working', 'b' => 'The room is too small', 'c' => 'The train is delayed', 'd' => 'The food is cold', 'k' => 'A'],
+        ['q' => 'What is the problem?', 'a' => 'The printer is not working', 'b' => 'The room is too small', 'c' => 'The train is delayed', 'd' => 'The food is cold', 'k' => 'A', 'gambar' => true],
         ['q' => 'What does the man offer to do?', 'a' => 'Drive the woman home', 'b' => 'Lend the woman a book', 'c' => 'Help the woman study', 'd' => 'Buy the woman lunch', 'k' => 'C'],
-        ['q' => 'Where will the speakers meet?', 'a' => 'At the library', 'b' => 'At the station', 'c' => 'At the cafe', 'd' => 'At the office', 'k' => 'C'],
+        ['q' => 'Where will the speakers meet?', 'a' => 'At the library', 'b' => 'At the station', 'c' => 'At the cafe', 'd' => 'At the office', 'k' => 'C', 'gambar' => true],
         ['q' => 'What is the woman looking for?', 'a' => 'Her passport', 'b' => 'Her notebook', 'c' => 'Her umbrella', 'd' => 'Her phone', 'k' => 'D'],
-        ['q' => 'What does the man think about the plan?', 'a' => 'It is a good idea', 'b' => 'It is too late', 'c' => 'It costs too much', 'd' => 'It will not work', 'k' => 'A'],
+        ['q' => 'What does the man think about the plan?', 'a' => 'It is a good idea', 'b' => 'It is too late', 'c' => 'It costs too much', 'd' => 'It will not work', 'k' => 'A', 'gambar' => true],
         ['q' => 'Why does the woman call the man?', 'a' => 'To cancel a meeting', 'b' => 'To ask for directions', 'c' => 'To confirm an appointment', 'd' => 'To order food', 'k' => 'C'],
-        ['q' => 'What will the woman probably do?', 'a' => 'Take the job', 'b' => 'Move to another city', 'c' => 'Change her major', 'd' => 'Buy a new car', 'k' => 'A'],
+        ['q' => 'What will the woman probably do?', 'a' => 'Take the job', 'b' => 'Move to another city', 'c' => 'Change her major', 'd' => 'Buy a new car', 'k' => 'A', 'gambar' => true],
         ['q' => 'What does the man mean?', 'a' => 'He has finished the report', 'b' => 'He needs more time', 'c' => 'He lost the report', 'd' => 'He wrote the wrong report', 'k' => 'B'],
     ],
     'listening_conversations' => [
         [
             'judul' => 'Conversation at the Library',
+            'gambar' => true,
             'soal' => [
                 ['q' => 'What is the woman trying to do?', 'a' => 'Borrow a book', 'b' => 'Return a laptop', 'c' => 'Pay a fine', 'd' => 'Print a document', 'k' => 'A'],
                 ['q' => 'Why can the woman not borrow the book today?', 'a' => 'The library is closed', 'b' => 'Her card has expired', 'c' => 'The book is missing', 'd' => 'She owes a fine', 'k' => 'B'],
@@ -130,6 +132,7 @@ return [
     'listening_talks' => [
         [
             'judul' => 'Talk about Recycling',
+            'gambar' => true,
             'soal' => [
                 ['q' => 'What is the talk mainly about?', 'a' => 'How to reduce waste through recycling', 'b' => 'The history of plastic', 'c' => 'How to build a factory', 'd' => 'The cost of electricity', 'k' => 'A'],
                 ['q' => 'According to the speaker, what is the first step in recycling?', 'a' => 'Buying new products', 'b' => 'Sorting waste', 'c' => 'Burning paper', 'd' => 'Driving to the store', 'k' => 'B'],

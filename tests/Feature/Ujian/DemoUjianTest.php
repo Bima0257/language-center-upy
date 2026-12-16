@@ -117,7 +117,7 @@ class DemoUjianTest extends TestCase
         );
     }
 
-    public function test_admin_membuka_demo_memakai_ui_pratinjau_ujian(): void
+    public function test_admin_membuka_demo_memakai_layout_pengerjaan_ujian(): void
     {
         $this->masukSebagai('admin');
 
@@ -127,7 +127,7 @@ class DemoUjianTest extends TestCase
             ->assertOk()
             ->inertiaPage();
 
-        $this->assertSame('Ujian/PratinjauPengerjaan/index', $page['component']);
+        $this->assertSame('Admin/DemoUjian/Mulai', $page['component']);
         $this->assertTrue($page['props']['demo']);
         $this->assertSame(route('admin.demo-ujian.daftar'), $page['props']['backUrl']);
         $this->assertSame(route('admin.ujian.detail', $ujian), $page['props']['manageUrl']);

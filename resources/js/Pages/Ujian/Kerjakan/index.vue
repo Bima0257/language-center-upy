@@ -3,14 +3,11 @@ import { Head, router } from "@inertiajs/vue3";
 import TataLetakUjian from "@/Layouts/TataLetakUjian.vue";
 import GridSoalModal from "@/Components/Ujian/GridSoalModal.vue";
 import ExamNavigationCard from "@/Components/Ujian/ExamNavigationCard.vue";
-import ReadingQuestionPane from "@/Components/Ujian/ExamTakePreview/ReadingQuestionPane.vue";
-import ListeningQuestionPane from "@/Components/Ujian/ExamTakePreview/ListeningQuestionPane.vue";
-import QuestionPreviewPane from "@/Components/Ujian/ExamTakePreview/QuestionPreviewPane.vue";
+import ExamContentLayout from "@/Components/Ujian/ExamContentLayout.vue";
 import ModalPelanggaran from "@/Pages/Ujian/Kerjakan/Components/ModalPelanggaran.vue";
 import ModalSesiDihentikan from "@/Pages/Ujian/Kerjakan/Components/ModalSesiDihentikan.vue";
 import ViolationStatusBanner from "@/Pages/Ujian/Kerjakan/Components/ViolationStatusBanner.vue";
 import QuestionNavigation from "@/Components/Ujian/QuestionNavigation.vue";
-import QuestionStatusBar from "@/Components/Ujian/QuestionStatusBar.vue";
 import SubmitConfirmationModal from "@/Pages/Ujian/Kerjakan/Components/SubmitConfirmationModal.vue";
 import PetunjukUjianModal from "@/Components/Ujian/PetunjukUjianModal.vue";
 import { IconMaximize } from "@tabler/icons-vue";
@@ -172,6 +169,7 @@ const totalDurationSeconds = computed(
 );
 
 const currentQuestionIndex = ref(0);
+const contentAreaRef = ref(null);
 
 // ============================================================
 // FOOTER NUMBER STRIP (per partUjian) — sliding window maks 5 nomor
@@ -310,6 +308,16 @@ const {
 
 const currentQuestion = computed(
     () => currentQuestions.value[currentQuestionIndex.value] || null,
+);
+
+watch(
+    () => currentQuestion.value?.id,
+    () => {
+        if (contentAreaRef.value) {
+            contentAreaRef.value.scrollTop = 0;
+        }
+    },
+    { flush: "post" },
 );
 
 const activePartValue = computed(() =>
@@ -460,8 +468,6 @@ function tanganiSesiDihentikan(data = {}) {
     exitFullscreen();
     deactivateSecurity();
 }
-
-const isStandaloneQuestion = computed(() => !materiSoal.value);
 
 const audioSrc = computed(() => {
     const path = materiSoal.value?.url_audio;
@@ -748,55 +754,27 @@ onUnmounted(() => {
                 :sesi-resmi="Boolean(sesiUjian.slot_ujian_id)"
             />
 
-            <div class="min-h-0 flex-1 overflow-hidden bg-canvas p-3 sm:p-4 lg:p-5">
-                <div
-                    class="exam-workspace-grid mx-auto grid h-full min-h-0 max-w-[1480px] grid-cols-1 gap-4 sm:gap-5 lg:gap-5"
-                    :class="
-                        isStandaloneQuestion
-                            ? 'lg:grid-cols-1'
-                            : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
-                    "
-                >
-                    <ReadingQuestionPane
-                        v-if="materiSoal && !isMaterialAudio"
-                        :materi-soal="materiSoal"
-                        :image-src="imageSrc"
-                    />
-                    <ListeningQuestionPane
-                        v-else-if="materiSoal && isMaterialAudio"
-                        :materi-soal="materiSoal"
-                        :image-src="imageSrc"
-                        :audio-src="audioSrc"
-                    />
-
-                    <section
-                        class="preview-question-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[20px] border bg-surface-container-low"
-                        :class="{
-                            'mx-auto w-full max-w-3xl self-start max-h-full':
-                                isStandaloneQuestion,
-                        }"
-                    >
-                        <QuestionStatusBar
-                            :answered="answeredInSection"
-                            :total="jumlahSoal"
-                            :show-petunjuk="adaPetunjuk"
-                            :is-offline="isOffline"
-                            :save-error="Boolean(saveError)"
-                            @show-petunjuk="showPetunjuk = true"
-                            @retry-save="retrySimpan"
-                        />
-
-                        <QuestionPreviewPane
-                            :current-question="currentQuestion"
-                            :current-number="currentQuestionIndex + 1"
-                            :total-questions="jumlahSoal"
-                            :answers="answers"
-                            :is-audio="isMaterialAudio"
-                            :show-question-text="true"
-                            @select-answer="selectAnswer"
-                        />
-                    </section>
-                </div>
+            <div ref="contentAreaRef" class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-canvas p-3 pb-20 sm:p-4 sm:pb-20 lg:p-5 lg:pb-20">
+                <ExamContentLayout
+                    :materi-soal="materiSoal"
+                    :is-material-audio="isMaterialAudio"
+                    :audio-src="audioSrc"
+                    :image-src="imageSrc"
+                    :current-question="currentQuestion"
+                    :current-number="currentQuestionIndex + 1"
+                    :total-questions="jumlahSoal"
+                    :answered="answeredInSection"
+                    :total="jumlahSoal"
+                    :answers="answers"
+                    :is-audio="isMaterialAudio"
+                    :show-question-text="true"
+                    :show-petunjuk="adaPetunjuk"
+                    :is-offline="isOffline"
+                    :save-error="Boolean(saveError)"
+                    @select-answer="selectAnswer"
+                    @show-petunjuk="showPetunjuk = true"
+                    @retry-save="retrySimpan"
+                />
             </div>
         </div>
 
@@ -884,18 +862,3 @@ onUnmounted(() => {
         @close="showGridModal = false"
     />
 </template>
-
-<style scoped>
-.exam-workspace-grid {
-    grid-auto-rows: minmax(0, 1fr);
-}
-
-.preview-question-panel {
-    border-color: color-mix(
-        in srgb,
-        var(--color-outline-variant) 86%,
-        transparent
-    );
-    background-color: var(--color-surface-white);
-}
-</style>

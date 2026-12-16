@@ -327,10 +327,10 @@ class PratinjauController extends Controller
                 'id' => "gen-listening-{$partIndex}",
                 'judul' => self::LISTENING_TITLES[$partName] ?? 'Audio Materi',
                 'isi_teks' => null,
-                'url_gambar' => 'assets/image/placeholder/default-passage.png',
+                'url_gambar' => null,
                 'url_audio' => 'assets/audio/demo.mp3',
                 'memiliki_audio' => true,
-                'memiliki_gambar' => true,
+                'memiliki_gambar' => false,
             ];
         }
 
@@ -347,10 +347,10 @@ class PratinjauController extends Controller
             'id' => "gen-reading-{$partIndex}",
             'judul' => $source['judul'],
             'isi_teks' => implode('', $paragraphs),
-            'url_gambar' => 'assets/image/placeholder/default-passage.png',
+            'url_gambar' => null,
             'url_audio' => null,
             'memiliki_audio' => false,
-            'memiliki_gambar' => true,
+            'memiliki_gambar' => false,
         ];
     }
 

@@ -68,6 +68,7 @@ class AuditLogTest extends TestCase
             'status' => true,
             'role_ids' => [$role->id],
             'jenis_peserta' => 'mahasiswa',
+            'jenis_kelamin' => 'laki-laki',
             'nomor_identitas' => 'AUDIT-001',
             'program_studi_id' => $programStudi->id,
             'tahun_mulai' => 2022,

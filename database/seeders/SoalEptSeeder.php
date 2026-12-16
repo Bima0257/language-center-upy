@@ -17,6 +17,8 @@ class SoalEptSeeder extends Seeder
 {
     private const AUDIO_LOKASI = 'assets/audio/demo.mp3';
 
+    private const GAMBAR_LOKASI = 'assets/image/default/4.png';
+
     public function run(): void
     {
         $ept = ProgramTes::where('nama', 'EPT')->firstOrFail();
@@ -27,7 +29,9 @@ class SoalEptSeeder extends Seeder
             ->where('system_key', JenisSection::READING->value)
             ->firstOrFail();
         $data = require database_path('seeders/data/ept_questions.php');
+        $judulBergambar = $this->judulMateriBergambar($data);
         $audioUkuran = $this->pastikanAudioDemo();
+        $gambarUkuran = $judulBergambar === [] ? null : $this->pastikanGambarDefault();
 
         foreach (['Bank Soal Ujian Resmi', 'Bank Soal Ujian Tryout'] as $namaBank) {
             $bank = BankSoal::where('program_tes_id', $ept->id)
@@ -36,12 +40,13 @@ class SoalEptSeeder extends Seeder
 
             if (Soal::where('bank_soal_id', $bank->id)->exists()) {
                 $this->selaraskanMediaAudio($bank, $audioUkuran);
-                $this->command->info("SoalEptSeeder dilewati — soal {$namaBank} sudah ada, media audio diselaraskan.");
+                $this->selaraskanMediaGambar($bank, $judulBergambar, $gambarUkuran);
+                $this->command->info("SoalEptSeeder dilewati — soal {$namaBank} sudah ada, media audio dan gambar diselaraskan.");
 
                 continue;
             }
 
-            $this->seedBank($bank, $listening, $reading, $data, $audioUkuran);
+            $this->seedBank($bank, $listening, $reading, $data, $audioUkuran, $gambarUkuran);
         }
 
         $this->command->info('Soal EPT berhasil dibuat: 2 bank × 50 Listening dan 50 Reading.');
@@ -67,6 +72,26 @@ class SoalEptSeeder extends Seeder
         return (int) $disk->size(self::AUDIO_LOKASI);
     }
 
+    private function pastikanGambarDefault(): ?int
+    {
+        $sumber = public_path(self::GAMBAR_LOKASI);
+
+        if (! is_file($sumber)) {
+            $this->command->warn('SoalEptSeeder: berkas gambar default tidak ditemukan di '.$sumber.'.');
+
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+        $ukuranSumber = (int) filesize($sumber);
+
+        if (! $disk->exists(self::GAMBAR_LOKASI) || $disk->size(self::GAMBAR_LOKASI) !== $ukuranSumber) {
+            $disk->put(self::GAMBAR_LOKASI, file_get_contents($sumber));
+        }
+
+        return (int) $disk->size(self::GAMBAR_LOKASI);
+    }
+
     private function selaraskanMediaAudio(BankSoal $bank, ?int $audioUkuran): void
     {
         DB::table('media_materi_soal')
@@ -86,6 +111,119 @@ class SoalEptSeeder extends Seeder
 
     /**
      * @param  array<string, mixed>  $data
+     * @return array<int, string>
+     */
+    private function judulMateriBergambar(array $data): array
+    {
+        $judul = [];
+
+        foreach ($data['reading_passages'] ?? [] as $passage) {
+            if (! empty($passage['gambar'])) {
+                $judul[] = (string) $passage['judul'];
+            }
+        }
+
+        foreach ($data['listening_short'] ?? [] as $index => $item) {
+            if (! empty($item['gambar'])) {
+                $judul[] = 'Short Conversation '.((int) $index + 1);
+            }
+        }
+
+        foreach ($data['listening_conversations'] ?? [] as $conversation) {
+            if (! empty($conversation['gambar'])) {
+                $judul[] = (string) $conversation['judul'];
+            }
+        }
+
+        foreach ($data['listening_talks'] ?? [] as $talk) {
+            if (! empty($talk['gambar'])) {
+                $judul[] = (string) $talk['judul'];
+            }
+        }
+
+        return array_values(array_unique($judul));
+    }
+
+    /**
+     * @param  array<int, string>  $judulBergambar
+     */
+    private function selaraskanMediaGambar(BankSoal $bank, array $judulBergambar, ?int $gambarUkuran): void
+    {
+        $materiIds = DB::table('materi_soal')
+            ->where('bank_soal_id', $bank->id)
+            ->pluck('id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->all();
+
+        if ($materiIds === []) {
+            return;
+        }
+
+        $materiTargetIds = $judulBergambar === []
+            ? []
+            : DB::table('materi_soal')
+                ->where('bank_soal_id', $bank->id)
+                ->whereIn('judul', $judulBergambar)
+                ->pluck('id')
+                ->map(fn (mixed $id): string => (string) $id)
+                ->all();
+
+        $queryGambarLama = DB::table('media_materi_soal')
+            ->whereIn('materi_soal_id', $materiIds)
+            ->where('jenis_media', 'image');
+
+        if ($materiTargetIds === []) {
+            $queryGambarLama->delete();
+        } else {
+            $queryGambarLama->whereNotIn('materi_soal_id', $materiTargetIds)->delete();
+        }
+
+        if ($materiTargetIds === []) {
+            return;
+        }
+
+        $waktu = now();
+        $atribut = [
+            'lokasi_berkas' => self::GAMBAR_LOKASI,
+            'nama_asli' => '4.png',
+            'tipe_mime' => 'image/png',
+            'ukuran_bita' => $gambarUkuran,
+            'durasi_detik' => null,
+            'urutan' => 2,
+            'updated_at' => $waktu,
+        ];
+
+        DB::table('media_materi_soal')
+            ->whereIn('materi_soal_id', $materiTargetIds)
+            ->where('jenis_media', 'image')
+            ->update($atribut);
+
+        $materiDenganGambar = DB::table('media_materi_soal')
+            ->whereIn('materi_soal_id', $materiTargetIds)
+            ->where('jenis_media', 'image')
+            ->pluck('materi_soal_id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->all();
+
+        $barisBaru = [];
+
+        foreach (array_values(array_diff($materiTargetIds, $materiDenganGambar)) as $materiId) {
+            $barisBaru[] = [
+                'id' => (string) Str::uuid(),
+                'materi_soal_id' => $materiId,
+                'jenis_media' => 'image',
+                ...$atribut,
+                'created_at' => $waktu,
+            ];
+        }
+
+        if ($barisBaru !== []) {
+            DB::table('media_materi_soal')->insert($barisBaru);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
      */
     private function seedBank(
         BankSoal $bank,
@@ -93,6 +231,7 @@ class SoalEptSeeder extends Seeder
         Section $reading,
         array $data,
         ?int $audioUkuran,
+        ?int $gambarUkuran,
     ): void {
         $partSoal = PartSoal::where('bank_soal_id', $bank->id)->get();
 
@@ -111,6 +250,7 @@ class SoalEptSeeder extends Seeder
 
         $waktu = now();
         $audioLokasi = self::AUDIO_LOKASI;
+        $gambarLokasi = self::GAMBAR_LOKASI;
 
         $materiRows = [];
         $mediaRows = [];
@@ -126,7 +266,7 @@ class SoalEptSeeder extends Seeder
         $partMenyimakPercakapan = $part($listening->id, 2);
         $partMenyimakTalk = $part($listening->id, 3);
 
-        $buatMateri = function (string $judul, ?string $isiTeks, bool $denganAudio) use (
+        $buatMateri = function (string $judul, ?string $isiTeks, bool $denganAudio, bool $denganGambar = false) use (
             &$materiRows,
             &$mediaRows,
             &$urutanMateri,
@@ -134,6 +274,8 @@ class SoalEptSeeder extends Seeder
             $waktu,
             $audioLokasi,
             $audioUkuran,
+            $gambarLokasi,
+            $gambarUkuran,
         ): string {
             $materiId = (string) Str::uuid();
 
@@ -158,6 +300,22 @@ class SoalEptSeeder extends Seeder
                     'ukuran_bita' => $audioUkuran,
                     'durasi_detik' => null,
                     'urutan' => 1,
+                    'created_at' => $waktu,
+                    'updated_at' => $waktu,
+                ];
+            }
+
+            if ($denganGambar) {
+                $mediaRows[] = [
+                    'id' => (string) Str::uuid(),
+                    'materi_soal_id' => $materiId,
+                    'jenis_media' => 'image',
+                    'lokasi_berkas' => $gambarLokasi,
+                    'nama_asli' => '4.png',
+                    'tipe_mime' => 'image/png',
+                    'ukuran_bita' => $gambarUkuran,
+                    'durasi_detik' => null,
+                    'urutan' => 2,
                     'created_at' => $waktu,
                     'updated_at' => $waktu,
                 ];
@@ -192,7 +350,12 @@ class SoalEptSeeder extends Seeder
         };
 
         foreach ($data['reading_passages'] as $passage) {
-            $materiId = $buatMateri($passage['judul'], $passage['isi_teks'], false);
+            $materiId = $buatMateri(
+                $passage['judul'],
+                $passage['isi_teks'],
+                false,
+                ! empty($passage['gambar']),
+            );
 
             foreach ($passage['soal'] as $item) {
                 $buatSoal($item, $reading->id, $materiId, $partMembacaPassage, $urutanMembaca++);
@@ -204,12 +367,22 @@ class SoalEptSeeder extends Seeder
         }
 
         foreach ($data['listening_short'] as $index => $item) {
-            $materiId = $buatMateri('Short Conversation '.($index + 1), null, true);
+            $materiId = $buatMateri(
+                'Short Conversation '.($index + 1),
+                null,
+                true,
+                ! empty($item['gambar']),
+            );
             $buatSoal($item, $listening->id, $materiId, $partMenyimakIndividu, $urutanMenyimak++);
         }
 
         foreach ($data['listening_conversations'] as $conversation) {
-            $materiId = $buatMateri($conversation['judul'], null, true);
+            $materiId = $buatMateri(
+                $conversation['judul'],
+                null,
+                true,
+                ! empty($conversation['gambar']),
+            );
 
             foreach ($conversation['soal'] as $item) {
                 $buatSoal($item, $listening->id, $materiId, $partMenyimakPercakapan, $urutanMenyimak++);
@@ -217,7 +390,12 @@ class SoalEptSeeder extends Seeder
         }
 
         foreach ($data['listening_talks'] as $talk) {
-            $materiId = $buatMateri($talk['judul'], null, true);
+            $materiId = $buatMateri(
+                $talk['judul'],
+                null,
+                true,
+                ! empty($talk['gambar']),
+            );
 
             foreach ($talk['soal'] as $item) {
                 $buatSoal($item, $listening->id, $materiId, $partMenyimakTalk, $urutanMenyimak++);

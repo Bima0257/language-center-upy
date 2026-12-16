@@ -22,6 +22,10 @@ const punyaIzin = (nama) => userPermissions.value.includes(nama);
 const canPreview = computed(() => punyaIzin('admin.ujian.pratinjau'));
 const canArrange = computed(() => punyaIzin('admin.ujian.part.susunan'));
 const canViewDaftar = computed(() => punyaIzin('admin.ujian.daftar'));
+const daftarUrl = computed(() => route('admin.ujian.daftar', {
+    program_tes_id: props.ujian.program_tes_id,
+    pelaksanaan: props.ujian.pelaksanaan,
+}));
 const terkunciSusunan = computed(() => props.susunanTerkunci || !canArrange.value);
 
 const activeSectionId = ref(String(props.ujian.part_ujian?.[0]?.id || ''));
@@ -270,7 +274,8 @@ watch(partTabs, (tabs) => {
     <Head :title="ujian.judul" />
     <TataLetakDasbor
         :title="ujian.judul"
-        :back-href="canViewDaftar ? route('admin.ujian.daftar') : null"
+        :back-href="canViewDaftar ? daftarUrl : null"
+        :prefer-history="false"
         back-label="Daftar Ujian"
     >
         <template v-if="!isOffline && canPreview" #header-actions>
