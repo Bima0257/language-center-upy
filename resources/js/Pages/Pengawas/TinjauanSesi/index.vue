@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import InformasiPeserta from '@/Pages/Pengawas/TinjauanSesi/Components/InformasiPeserta.vue';
@@ -82,10 +82,20 @@ async function terminateSession() {
 }
 
 const REFRESH_INTERVAL_MS = 10000;
+const sesiAktif = computed(() => props.sesiUjian?.status === 'in_progress');
+
 let refreshInterval = null;
 let refreshInFlight = false;
 
+function stopAutoRefresh() {
+    if (refreshInterval !== null) {
+        clearInterval(refreshInterval);
+        refreshInterval = null;
+    }
+}
+
 function refreshSesi() {
+    if (!sesiAktif.value) return;
     if (refreshInFlight) return;
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     if (reviewForm.processing || koreksiForm.processing || terminateForm.processing) return;
@@ -102,12 +112,29 @@ function refreshSesi() {
     });
 }
 
-onMounted(() => {
+function startAutoRefresh() {
+    if (refreshInterval !== null) return;
+
     refreshInterval = setInterval(refreshSesi, REFRESH_INTERVAL_MS);
+}
+
+onMounted(() => {
+    if (sesiAktif.value) {
+        startAutoRefresh();
+    }
+});
+
+watch(sesiAktif, (aktif) => {
+    if (aktif) {
+        startAutoRefresh();
+    } else {
+        stopAutoRefresh();
+    }
 });
 
 onUnmounted(() => {
-    if (refreshInterval) clearInterval(refreshInterval);
+    stopAutoRefresh();
+    refreshInFlight = false;
 });
 </script>
 
@@ -141,7 +168,7 @@ onUnmounted(() => {
             <RingkasanSkor
                 v-if="sesiUjian.skor_total !== null"
                 :sesi-ujian="sesiUjian"
-                class="lg:col-start-1 lg:row-start-2"
+                class="lg:col-span-2 lg:row-start-2"
             />
         </div>
 

@@ -21,7 +21,7 @@ function formatDateTime(value) {
 </script>
 
 <template>
-    <BaseCard>
+    <BaseCard padding="p-4 sm:p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div class="flex min-w-0 items-center gap-2">
                 <IconHistory :size="20" class="shrink-0 text-secondary" />
@@ -35,7 +35,7 @@ function formatDateTime(value) {
         <div v-if="aktivitas.length" class="divide-y divide-outline-variant/20">
             <div v-for="log in aktivitas" :key="log.id" class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div class="min-w-0">
-                    <p class="truncate text-body-md text-text-heading">
+                    <p class="break-words whitespace-normal text-body-md text-text-heading">
                         <span class="font-semibold">{{ log.causer }}</span>
                         <span class="text-text-muted"> · {{ log.description }}</span>
                     </p>

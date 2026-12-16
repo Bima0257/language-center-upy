@@ -1,4 +1,5 @@
 import {
+    IconAlertTriangle,
     IconChartPie,
     IconClipboardCheck,
     IconCircleCheck,
@@ -50,6 +51,12 @@ const MENU_PESERTA = {
         route: "ujian.pendaftaran.daftar",
         permission: "ujian.pendaftaran.daftar",
     },
+    riwayatUjian: {
+        label: "Riwayat Ujian",
+        icon: IconHistory,
+        route: "ujian.riwayat",
+        permission: "ujian.riwayat",
+    },
     jadwalUjian: {
         label: "Jadwal Ujian",
         icon: IconCalendarTime,
@@ -73,6 +80,7 @@ const MENU_UTAMA_PESERTA = [
     { ...MENU_PESERTA.pendaftaranUjian, id: "pendaftaran-ujian" },
     { ...MENU_PESERTA.tryout, id: "latihan-soal", label: "Latihan Soal" },
     { ...MENU_PESERTA.ujianResmi, id: "ujian-resmi" },
+    { ...MENU_PESERTA.riwayatUjian, id: "riwayat-ujian" },
     { ...MENU_PESERTA.sertifikat, id: "sertifikat" },
     { ...MENU_PESERTA.jadwalUjian, id: "jadwal-ujian" },
     { ...MENU_PESERTA.profilSaya, id: "profil-saya" },
@@ -90,6 +98,81 @@ export function getMenuUtamaPeserta(roles = [], permissions = [], portal = null)
     const isSuperadmin = roles.includes("superadmin");
 
     return MENU_UTAMA_PESERTA.filter(
+        (item) => !item.permission || isSuperadmin || permissions.includes(item.permission),
+    );
+}
+
+const MENU_UTAMA_ADMIN = [
+    {
+        id: "approval-pendaftaran",
+        label: "Approval Pendaftaran",
+        icon: IconCircleCheck,
+        route: "admin.pendaftaran-ujian.approval",
+        permission: "admin.pendaftaran-ujian.approval",
+    },
+    {
+        id: "daftar-ujian",
+        label: "Daftar Ujian",
+        icon: IconClipboardCheck,
+        route: "admin.ujian.daftar",
+        permission: "admin.ujian.daftar",
+    },
+    {
+        id: "monitoring-ujian",
+        label: "Monitoring Ujian",
+        icon: IconEyeCheck,
+        route: "pengawas.dasbor",
+        permission: "pengawas.dasbor",
+    },
+    {
+        id: "perlu-tinjauan",
+        label: "Perlu Tinjauan",
+        icon: IconAlertTriangle,
+        route: "pengawas.ditandai",
+        permission: "pengawas.ditandai",
+    },
+    {
+        id: "penjadwalan-ujian",
+        label: "Penjadwalan Ujian",
+        icon: IconCalendarEvent,
+        route: "admin.periode-ujian.daftar",
+        permission: "admin.periode-ujian.daftar",
+    },
+    {
+        id: "nilai-offline",
+        label: "Nilai Offline",
+        icon: IconEdit,
+        route: "admin.nilai-offline.daftar",
+        permission: "admin.nilai-offline.daftar",
+    },
+    {
+        id: "sertifikat",
+        label: "Sertifikat",
+        icon: IconCertificate,
+        route: "admin.sertifikat.daftar",
+        permission: "admin.sertifikat.daftar",
+    },
+    {
+        id: "bank-soal",
+        label: "Bank Soal",
+        icon: IconFolders,
+        route: "pustaka-soal.bank-soal.daftar",
+        permission: "pustaka-soal.bank-soal.daftar",
+    },
+];
+
+export function getMenuUtamaAdmin(roles = [], permissions = [], portal = null) {
+    const portalAktif = portal || (
+        roles.includes("peserta")
+            ? "peserta"
+            : (roles.includes("admin") || roles.includes("superadmin") ? "admin" : "none")
+    );
+
+    if (portalAktif !== "admin") return [];
+
+    const isSuperadmin = roles.includes("superadmin");
+
+    return MENU_UTAMA_ADMIN.filter(
         (item) => !item.permission || isSuperadmin || permissions.includes(item.permission),
     );
 }
@@ -114,6 +197,7 @@ export function getNav(roles, permissions = [], portal = null) {
             MENU_PESERTA.tryout,
             MENU_PESERTA.ujianResmi,
             MENU_PESERTA.pendaftaranUjian,
+            MENU_PESERTA.riwayatUjian,
             MENU_PESERTA.sertifikat,
         );
     }

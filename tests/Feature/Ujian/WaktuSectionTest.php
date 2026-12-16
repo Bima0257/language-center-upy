@@ -412,6 +412,29 @@ class WaktuSectionTest extends TestCase
         $this->assertSame(StatusSesi::SUBMITTED, $sesi->fresh()->status);
     }
 
+    public function test_section_terakhir_habis_waktu_auto_submit_walau_belum_semua_terjawab(): void
+    {
+        [$sesi, $data] = $this->mulaiSesi();
+
+        Carbon::setTestNow(now()->addMinutes(46));
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/keaktifan')
+            ->assertOk()
+            ->assertJsonPath('part_ujian_aktif_id', $data['part2']->id);
+
+        $durasiSectionTerakhir = (int) $data['part2']->fresh()->section->durasi_menit;
+        Carbon::setTestNow(now()->addMinutes($durasiSectionTerakhir + 1));
+
+        $response = $this->postJson('/ujian/sesi/'.$sesi->id.'/keaktifan')
+            ->assertOk();
+
+        $response->assertJsonPath('status', 'total_habis');
+        $response->assertJsonPath('diserahkan', true);
+        $response->assertJsonPath('sesi_aktif', false);
+
+        $this->assertSame(StatusSesi::SUBMITTED, $sesi->fresh()->status);
+        $this->assertSame(0, $sesi->jawaban()->count());
+    }
+
     public function test_total_timeout_auto_submit_dan_menilai(): void
     {
         [$sesi] = $this->mulaiSesi();

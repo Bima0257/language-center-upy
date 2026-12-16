@@ -12,13 +12,12 @@ defineProps({
     isAudio: { type: Boolean, default: false },
     showQuestionText: { type: Boolean, default: true },
     showAnswerKey: { type: Boolean, default: false },
-    showPetunjuk: { type: Boolean, default: false },
     isOffline: { type: Boolean, default: false },
     saveError: { type: Boolean, default: false },
     embedded: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["select-answer", "show-petunjuk", "retry-save"]);
+const emit = defineEmits(["select-answer", "retry-save"]);
 </script>
 
 <template>
@@ -31,10 +30,8 @@ const emit = defineEmits(["select-answer", "show-petunjuk", "retry-save"]);
             :total-questions="totalQuestions"
             :answered="answered"
             :total="total"
-            :show-petunjuk="showPetunjuk"
             :is-offline="isOffline"
             :save-error="saveError"
-            @show-petunjuk="emit('show-petunjuk')"
             @retry-save="emit('retry-save')"
         />
 

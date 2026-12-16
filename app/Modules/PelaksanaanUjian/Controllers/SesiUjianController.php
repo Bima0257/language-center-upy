@@ -3,10 +3,12 @@
 namespace App\Modules\PelaksanaanUjian\Controllers;
 
 use App\Enums\JenisPelanggaran;
+use App\Enums\ModeUjian;
 use App\Enums\StatusSesi;
 use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjadwalan\FilterJadwalUjianRequest;
+use App\Http\Requests\Ujian\FilterRiwayatUjianRequest;
 use App\Models\Pengguna;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
@@ -23,6 +25,7 @@ use App\Modules\PelaksanaanUjian\Actions\SimpanJawaban;
 use App\Modules\PelaksanaanUjian\DTOs\HasilWaktuUjian;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Services\DetektorPerangkat;
+use App\Modules\PelaksanaanUjian\Services\LayananHasilUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
 use App\Modules\PelaksanaanUjian\Services\LayananWaktuUjian;
 use App\Modules\PendaftaranUjian\Services\LayananPendaftaranUjian;
@@ -44,6 +47,7 @@ class SesiUjianController extends Controller
         private Keaktifan $keaktifan,
         private CatatPelanggaran $catatPelanggaran,
         private LayananPelaksanaanUjian $layananPelaksanaan,
+        private LayananHasilUjian $layananHasil,
         private LayananPendaftaranUjian $layananPendaftaran,
         private LayananWaktuUjian $layananWaktu,
         private SesiUjianRepositoryInterface $sesiRepo,
@@ -60,6 +64,53 @@ class SesiUjianController extends Controller
 
         return Inertia::render('Ujian/Tersedia/index', [
             'ujian' => $this->layananPelaksanaan->daftarTryoutTersedia($programStudiId),
+        ]);
+    }
+
+    public function riwayat(FilterRiwayatUjianRequest $request): Response
+    {
+        $tervalidasi = $request->validated();
+        $tab = $tervalidasi['tab'] ?? 'resmi';
+
+        /** @var Pengguna $pengguna */
+        $pengguna = auth()->user();
+
+        return Inertia::render('Profil/RiwayatUjian/index', [
+            'sesiUjian' => $this->sesiRepo->paginateRiwayatUntukPengguna(
+                penggunaId: $pengguna->id,
+                mode: $tab === 'tryout' ? ModeUjian::TRYOUT : ModeUjian::OFFICIAL,
+                pencarian: $tervalidasi['q'] ?? null,
+                perHalaman: (int) ($tervalidasi['per_page'] ?? 10),
+            ),
+            'filters' => [
+                'tab' => $tab,
+            ],
+        ]);
+    }
+
+    public function hasil(SesiUjian $sesiUjian): Response|RedirectResponse
+    {
+        /** @var Pengguna $pengguna */
+        $pengguna = auth()->user();
+
+        $sesi = $this->sesiRepo->temukanHasilUntukPengguna($sesiUjian->id, $pengguna->id);
+
+        abort_if($sesi === null, 404);
+
+        if ($sesi->hasilTidakSah()) {
+            return to_route('ujian.riwayat')
+                ->with('error', 'Hasil ujian ini dinyatakan tidak sah.');
+        }
+
+        if ($sesi->status !== StatusSesi::SUBMITTED) {
+            return to_route('ujian.riwayat')
+                ->with('error', 'Hasil ujian belum tersedia.');
+        }
+
+        return Inertia::render('Ujian/Hasil/index', [
+            ...$this->layananHasil->dataRekap($sesi),
+            'backUrl' => route('ujian.riwayat'),
+            'backLabel' => 'Riwayat Ujian',
         ]);
     }
 

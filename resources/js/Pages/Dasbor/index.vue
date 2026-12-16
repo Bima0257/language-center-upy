@@ -5,7 +5,7 @@ import TataLetakDasbor from "@/Layouts/TataLetakDasbor.vue";
 import HeroBanner from "@/Pages/Dasbor/Components/HeroBanner.vue";
 import QuickActionMenu from "@/Pages/Dasbor/Components/QuickActionMenu.vue";
 import StatsGrid from "@/Pages/Dasbor/Components/StatsGrid.vue";
-import { getMenuUtamaPeserta } from "@/Composables/useNav";
+import { getMenuUtamaAdmin, getMenuUtamaPeserta } from "@/Composables/useNav";
 import AssignmentsList from "@/Pages/Dasbor/Components/AssignmentsList.vue";
 import AdminStatCards from "@/Pages/Dasbor/Components/AdminStatCards.vue";
 import SuperadminStatCards from "@/Pages/Dasbor/Components/SuperadminStatCards.vue";
@@ -62,6 +62,7 @@ const portal = page.props.auth?.portal || (
 );
 const isPeserta = portal === "peserta";
 const menuUtamaPeserta = computed(() => getMenuUtamaPeserta(roles, permissions.value, portal));
+const menuUtamaAdmin = computed(() => getMenuUtamaAdmin(roles, permissions.value, portal));
 const isSuperadmin = roles.includes("superadmin");
 const isAdmin = portal === "admin";
 const can = (permission) => isSuperadmin || permissions.value.includes(permission);
@@ -137,6 +138,10 @@ const adaKartuAdmin = computed(() => (
 
         <!-- === ADMIN DASHBOARD === -->
         <template v-else-if="isAdmin">
+            <div v-if="menuUtamaAdmin.length" class="mb-6 md:hidden">
+                <QuickActionMenu :items="menuUtamaAdmin" />
+            </div>
+
             <SuperadminStatCards
                 v-if="isSuperadmin"
                 :statistik-sistem="statistikSistem"
@@ -163,18 +168,18 @@ const adaKartuAdmin = computed(() => (
 
             <div
                 v-if="bisaTren || bisaSesiDitandai"
-                class="mb-6 grid grid-cols-1 gap-6"
+                class="mb-6 grid min-w-0 grid-cols-1 gap-4 sm:gap-6"
                 :class="bisaTren && bisaSesiDitandai ? 'xl:grid-cols-2' : 'xl:grid-cols-1'"
             >
                 <AdminTrendCharts
                     v-if="bisaTren"
-                    class="xl:h-[19rem]"
+                    class="min-w-0 xl:h-[19rem]"
                     :tren-kelulusan="trenKelulusan"
                     :ringkasan-kelulusan="ringkasanKelulusan"
                 />
                 <AdminFlaggedSessions
                     v-if="bisaSesiDitandai"
-                    class="xl:h-[19rem]"
+                    class="min-w-0 xl:h-[19rem]"
                     :sesi="sesiDitandaiTerbaru"
                     :can-detail="bisaDetailSesi"
                 />

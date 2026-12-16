@@ -445,6 +445,7 @@ class IdentityService implements IdentityContract
 
         return Role::query()
             ->where('name', '!=', 'superadmin')
+            ->where('name', '!=', 'peserta')
             ->with('parents:id,name')
             ->orderBy('name')
             ->get(['id', 'name', 'is_default', 'is_system'])
@@ -1348,6 +1349,10 @@ class IdentityService implements IdentityContract
 
         if ($parents->contains('name', 'superadmin')) {
             throw new PesanPenggunaException('Role superadmin tidak dapat digunakan dalam inheritance.');
+        }
+
+        if ($parents->contains('name', 'peserta')) {
+            throw new PesanPenggunaException('Role peserta tidak dapat digunakan sebagai parent.');
         }
 
         if (in_array($role->id, $parentIds, true)) {

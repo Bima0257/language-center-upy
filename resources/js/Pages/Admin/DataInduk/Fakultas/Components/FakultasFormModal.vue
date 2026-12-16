@@ -19,10 +19,10 @@ const emit = defineEmits(['close', 'submit']);
     >
         <template #header>
             <BaseModalHeader>
-                <div class="px-8 py-4">
-                    <div class="flex items-center justify-between">
-                         <h2 id="fakultas-modal-title" class="text-headline-md font-bold text-text-heading">{{ props.creating ? 'Tambah Fakultas' : 'Ubah Fakultas' }}</h2>
-                         <BaseIconButton :size="36" aria-label="Tutup form fakultas" @click="emit('close')">
+                <div class="px-4 py-3.5 sm:px-8 sm:py-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 id="fakultas-modal-title" class="min-w-0 break-words text-title-lg font-bold text-text-heading sm:text-headline-md">{{ props.creating ? 'Tambah Fakultas' : 'Ubah Fakultas' }}</h2>
+                        <BaseIconButton :size="36" aria-label="Tutup form fakultas" @click="emit('close')">
                             <IconX :size="20" />
                         </BaseIconButton>
                     </div>
@@ -31,7 +31,7 @@ const emit = defineEmits(['close', 'submit']);
         </template>
 
         <template #default>
-            <form id="form-fakultas" @submit.prevent="emit('submit')" class="space-y-5 px-8 pb-8 pt-6">
+            <form id="form-fakultas" @submit.prevent="emit('submit')" class="space-y-4 px-4 pb-4 pt-4 sm:space-y-5 sm:px-8 sm:pb-8 sm:pt-6">
                 <BaseFormGrid>
                     <div>
                         <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Fakultas *</label>
@@ -55,7 +55,7 @@ const emit = defineEmits(['close', 'submit']);
         </template>
         <template #footer>
             <BaseModalFooter>
-                <div class="px-8 pb-3">
+                <div class="px-4 pb-3 sm:px-8">
                     <BaseFormActions
                         form="form-fakultas"
                         :processing="props.form.processing"

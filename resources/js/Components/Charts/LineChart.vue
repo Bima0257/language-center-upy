@@ -127,7 +127,7 @@ onUnmounted(() => document.removeEventListener('dashboard-theme-changed', refres
 </script>
 
 <template>
-    <div class="h-64">
+    <div class="h-56 sm:h-64">
         <Line :data="chartData" :options="chartOptions" />
     </div>
 </template>

@@ -28,7 +28,7 @@ const adaTren = computed(() => (props.trenKelulusan.persentase || []).some((valu
 </script>
 
 <template>
-    <BaseCard>
+    <BaseCard padding="p-4 sm:p-6">
         <div
             v-if="ringkasanKelulusan.total > 0"
             class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-label-md text-text-muted"
@@ -48,7 +48,7 @@ const adaTren = computed(() => (props.trenKelulusan.persentase || []).some((valu
             title="Tingkat Kelulusan per Periode Ujian"
             color-token="--color-success"
         />
-        <div v-else class="flex h-64 items-center justify-center px-6 text-center text-label-md text-text-muted">
+        <div v-else class="flex h-56 items-center justify-center px-4 text-center text-label-md text-text-muted sm:h-64 sm:px-6">
             Belum ada data kelulusan pada periode ini.
         </div>
     </BaseCard>

@@ -18,7 +18,7 @@ class LayananHasilUjian
     /**
      * @return array<string, mixed>
      */
-    public function data(SesiUjian $sesi): array
+    public function data(SesiUjian $sesi, bool $sertakanReview = true): array
     {
         $sesi->loadMissing([
             'jawaban',
@@ -32,7 +32,7 @@ class LayananHasilUjian
         $ujian = $sesi->ujian ?? $sesi->slotUjian?->periodeUjian?->ujian;
         $sertifikat = $this->sertifikatRepo->temukanUntukSesi($sesi->id);
 
-        return [
+        $data = [
             'sesi' => [
                 'id' => $sesi->id,
                 'status' => $sesi->status->value,
@@ -69,7 +69,6 @@ class LayananHasilUjian
                 ])
                 ->values()
                 ->all(),
-            'review' => $this->susunReview($sesi, $ujian),
             'sertifikat' => $sertifikat !== null ? [
                 'id' => $sertifikat->id,
                 'nomor_sertifikat' => $sertifikat->nomor_sertifikat,
@@ -77,6 +76,22 @@ class LayananHasilUjian
                 'berlaku_hingga' => $sertifikat->berlaku_hingga->toDateString(),
             ] : null,
         ];
+
+        if ($sertakanReview) {
+            $data['review'] = $this->susunReview($sesi, $ujian);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Data rekap hasil untuk peserta: tanpa review soal, jawaban, maupun kunci.
+     *
+     * @return array<string, mixed>
+     */
+    public function dataRekap(SesiUjian $sesi): array
+    {
+        return $this->data($sesi, false);
     }
 
     /**

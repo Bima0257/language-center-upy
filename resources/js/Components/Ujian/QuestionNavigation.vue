@@ -45,15 +45,15 @@ const finishLabel = computed(() => (
 ));
 
 const finishDisabled = computed(() => (
-    !props.isLastSection && (!props.allAnswered || props.isFinishing)
+    !props.allAnswered || props.isFinishing
 ));
 
 const finishTitle = computed(() => {
+    if (!props.allAnswered) return 'Semua soal pada section ini harus terjawab';
+
     if (props.isLastSection) return 'Selesaikan ujian';
 
-    if (props.allAnswered) return 'Selesaikan section ini';
-
-    return 'Semua soal pada section ini harus terjawab';
+    return 'Selesaikan section ini';
 });
 
 const prevDisabled = computed(() => (

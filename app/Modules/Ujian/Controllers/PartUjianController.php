@@ -55,7 +55,7 @@ class PartUjianController extends Controller
             return $this->tanganiGagalUbah($exception);
         }
 
-        return back()->with('success', 'Susunan part ujian disimpan.');
+        return back()->with('success', 'Susunan soal ujian disimpan.');
     }
 
     public function susunUlangSoal(SusunUlangSoalRequest $request, Ujian $ujian, PartUjian $partUjian): RedirectResponse

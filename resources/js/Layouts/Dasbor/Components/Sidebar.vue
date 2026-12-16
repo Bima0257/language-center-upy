@@ -3,13 +3,17 @@ import { Link, router, usePage } from "@inertiajs/vue3";
 import { computed, ref, watch } from "vue";
 import {
     IconChevronDown,
+    IconX,
 } from "@tabler/icons-vue";
 import { findActiveNavItem, getNav } from "@/Composables/useNav";
 import ProfileCard from "@/Layouts/Dasbor/Components/ProfileCard.vue";
 
 const props = defineProps({
     collapsed: { type: Boolean, default: false },
+    mobileOpen: { type: Boolean, default: false },
 });
+
+const emit = defineEmits(["close-mobile"]);
 
 const page = usePage();
 const roles = page.props.auth?.roles || [];
@@ -88,10 +92,15 @@ for (const item of nav) {
     }
 }
 
+function tutupDrawerMobile() {
+    if (props.mobileOpen) emit("close-mobile");
+}
+
 watch(
     () => page.url,
     () => {
         activeRouteName.value = currentRouteName();
+        tutupDrawerMobile();
 
         for (const item of nav) {
             if (item.children && isGroupActive(item.children)) {
@@ -103,9 +112,34 @@ watch(
 </script>
 
 <template>
+    <Teleport to="body">
+        <Transition
+            enter-active-class="transition-opacity duration-200 ease-out"
+            enter-from-class="opacity-0"
+            enter-to-class="opacity-100"
+            leave-active-class="transition-opacity duration-150 ease-in"
+            leave-from-class="opacity-100"
+            leave-to-class="opacity-0"
+        >
+            <div
+                v-if="props.mobileOpen"
+                class="fixed inset-0 z-[60] bg-scrim/40 backdrop-blur-xs md:hidden"
+                aria-hidden="true"
+                @click="emit('close-mobile')"
+                @touchmove.prevent
+            />
+        </Transition>
+    </Teleport>
+
     <aside
-        class="hidden md:flex flex-col px-3 pb-8 bg-sidebar shrink-0 h-full transition-all duration-300 shadow-[6px_0_20px_-8px_rgba(0,0,0,0.25)]"
-        :class="collapsed ? 'w-[80px]' : 'w-[280px]'"
+        class="fixed inset-y-0 left-0 z-[70] flex h-full shrink-0 flex-col bg-sidebar px-3 pb-8 shadow-[6px_0_20px_-8px_rgba(0,0,0,0.25)] transition-all duration-300 md:static md:z-auto"
+        :class="[
+            collapsed ? 'w-[80px]' : 'w-[280px]',
+            props.mobileOpen
+                ? 'translate-x-0 visible'
+                : '-translate-x-full invisible md:visible md:translate-x-0',
+        ]"
+        aria-label="Navigasi utama"
     >
         <div
             class="mb-10 flex items-center relative border-b border-on-primary-container/10 dark:border-surface-container-highest transition-all duration-200"
@@ -120,12 +154,21 @@ watch(
             />
             <h1
                 v-show="!collapsed"
-                class="min-w-0 leading-tight text-sidebar-text"
+                class="min-w-0 flex-1 leading-tight text-sidebar-text"
                 title="UPY Language Center"
             >
                 <span class="block truncate text-title-lg font-bold">UPY</span>
                 <span class="block truncate text-label-md font-medium leading-snug text-sidebar-text-muted">Language Center</span>
             </h1>
+            <button
+                v-if="props.mobileOpen"
+                type="button"
+                class="ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sidebar-text-muted transition-colors hover:bg-on-primary-container/10 hover:text-sidebar-text md:hidden"
+                aria-label="Tutup menu navigasi"
+                @click="emit('close-mobile')"
+            >
+                <IconX :size="20" />
+            </button>
         </div>
 
         <nav class="flex-1 space-y-2 overflow-y-auto overscroll-y-contain app-scrollbar">
@@ -175,6 +218,7 @@ watch(
                                          : 'text-sidebar-text-muted hover:text-sidebar-text-hover',
                                 ]"
                                 style="padding-left: 2.25rem"
+                                @click="tutupDrawerMobile"
                             >
                                 <span
                                     class="absolute inset-y-0 left-[20px] right-0 rounded-lg transition-all duration-200"
@@ -201,6 +245,7 @@ watch(
                     v-else
                     :href="item.route === '#' ? '#' : route(item.route)"
                     :class="itemActiveClass(aktif(item.route))"
+                    @click="tutupDrawerMobile"
                 >
                     <span :class="barClass(aktif(item.route))"></span>
                     <component
@@ -220,6 +265,7 @@ watch(
         <ProfileCard
             :user="page.props.auth.user"
             :collapsed="collapsed"
+            @click="tutupDrawerMobile"
         />
     </aside>
 </template>

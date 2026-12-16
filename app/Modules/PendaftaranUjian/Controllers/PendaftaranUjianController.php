@@ -44,8 +44,7 @@ class PendaftaranUjianController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        return to_route('admin.pendaftaran-ujian.daftar')
-            ->with('success', 'Periode pendaftaran berhasil dibuat.');
+        return back()->with('success', 'Periode pendaftaran berhasil dibuat.');
     }
 
     public function perbarui(

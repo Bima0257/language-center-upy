@@ -241,7 +241,7 @@ const sectionTimer = usePengaturWaktuUjian({
 const totalTimer = usePengaturWaktuUjian({
     totalSeconds: Math.max(0, Number(props.waktu?.total?.sisa_detik ?? 0)),
     elapsedSeconds: 0,
-    onExpire: () => submitExam(),
+    onExpire: () => selesaikanKarenaWaktuSection(),
 });
 
 const {
@@ -635,7 +635,7 @@ async function selesaikanSectionManual() {
 }
 
 async function submitExam() {
-    if (sedangSubmit.value) return;
+    if (!semuaTerjawab.value || sedangSubmit.value) return;
     sedangSubmit.value = true;
 
     try {
@@ -688,6 +688,7 @@ watch(strikeCount, (val) => {
 
 function backToExam() {
     showViolationModal.value = false;
+    enterFullscreen();
 }
 
 onMounted(() => {
@@ -744,7 +745,9 @@ onUnmounted(() => {
                 :section-total-questions="jumlahSoal"
                 :total-answered="answeredTotal"
                 :total-questions="totalQuestions"
+                :show-petunjuk="adaPetunjuk"
                 @select-part="selectPart"
+                @show-petunjuk="showPetunjuk = true"
             />
 
             <ViolationStatusBanner
@@ -768,11 +771,9 @@ onUnmounted(() => {
                     :answers="answers"
                     :is-audio="isMaterialAudio"
                     :show-question-text="true"
-                    :show-petunjuk="adaPetunjuk"
                     :is-offline="isOffline"
                     :save-error="Boolean(saveError)"
                     @select-answer="selectAnswer"
-                    @show-petunjuk="showPetunjuk = true"
                     @retry-save="retrySimpan"
                 />
             </div>

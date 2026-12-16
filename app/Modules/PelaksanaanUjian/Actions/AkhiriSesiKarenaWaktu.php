@@ -29,7 +29,7 @@ class AkhiriSesiKarenaWaktu
         }
 
         try {
-            return $this->serahkanUjian->execute($sesiId, $alasan);
+            return $this->serahkanUjian->execute($sesiId, $alasan, wajibSectionLengkap: false);
         } catch (Throwable $exception) {
             $sesiTerkini = $this->sesiRepo->findOrFail($sesiId);
 

@@ -187,12 +187,24 @@ class PenilaianUjianTest extends TestCase
             'pengguna_id' => $pengguna->id,
             'status' => StatusSesi::IN_PROGRESS,
             'dimulai_pada' => now()->subMinutes(10),
+            'part_ujian_aktif_id' => $partUjian->id,
             'keaktifan_terakhir_pada' => now(),
             'jumlah_pelanggaran' => 0,
             'ditandai' => false,
         ]);
 
         return compact('pengguna', 'sesi', 'soal');
+    }
+
+    private function jawabSemuaSoal(array $dataUjian, string $jawaban = 'B'): void
+    {
+        foreach ($dataUjian['soal'] as $soal) {
+            Jawaban::create([
+                'sesi_ujian_id' => $dataUjian['sesi']->id,
+                'soal_id' => $soal->id,
+                'teks_jawaban' => $jawaban,
+            ]);
+        }
     }
 
     public function test_submit_menggunakan_semua_soal_ujian_dan_tabel_konversi(): void
@@ -202,6 +214,11 @@ class PenilaianUjianTest extends TestCase
             'sesi_ujian_id' => $dataUjian['sesi']->id,
             'soal_id' => $dataUjian['soal'][0]->id,
             'teks_jawaban' => 'A',
+        ]);
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][1]->id,
+            'teks_jawaban' => 'B',
         ]);
 
         $response = $this->actingAs($dataUjian['pengguna'])
@@ -239,6 +256,11 @@ class PenilaianUjianTest extends TestCase
             'soal_id' => $dataUjian['soal'][0]->id,
             'teks_jawaban' => 'A',
         ]);
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][1]->id,
+            'teks_jawaban' => 'B',
+        ]);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
@@ -266,6 +288,7 @@ class PenilaianUjianTest extends TestCase
     public function test_sertifikat_tidak_diterbitkan_jika_tidak_lulus(): void
     {
         $dataUjian = $this->buatSesi();
+        $this->jawabSemuaSoal($dataUjian);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
@@ -311,6 +334,11 @@ class PenilaianUjianTest extends TestCase
             'soal_id' => $dataUjian['soal'][0]->id,
             'teks_jawaban' => 'A',
         ]);
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][1]->id,
+            'teks_jawaban' => 'B',
+        ]);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
@@ -343,6 +371,11 @@ class PenilaianUjianTest extends TestCase
             'soal_id' => $dataUjian['soal'][0]->id,
             'teks_jawaban' => 'A',
         ]);
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][1]->id,
+            'teks_jawaban' => 'B',
+        ]);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
@@ -351,6 +384,42 @@ class PenilaianUjianTest extends TestCase
         $this->assertDatabaseMissing('sertifikat', [
             'sesi_ujian_id' => $dataUjian['sesi']->id,
         ]);
+    }
+
+    public function test_serahkan_ditolak_jika_section_aktif_belum_semua_terjawab(): void
+    {
+        $dataUjian = $this->buatSesi();
+
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Semua soal pada section ini harus terjawab sebelum menyelesaikan ujian.');
+
+        $this->assertSame(StatusSesi::IN_PROGRESS, $dataUjian['sesi']->fresh()->status);
+    }
+
+    public function test_serahkan_tryout_ditolak_jika_section_aktif_belum_semua_terjawab(): void
+    {
+        $dataUjian = $this->buatSesi(mode: ModeUjian::TRYOUT);
+
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][0]->id,
+            'teks_jawaban' => 'A',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Semua soal pada section ini harus terjawab sebelum menyelesaikan ujian.');
+
+        $this->assertSame(StatusSesi::IN_PROGRESS, $dataUjian['sesi']->fresh()->status);
     }
 
     public function test_halaman_verifikasi_sertifikat_menampilkan_status_berlaku(): void
@@ -407,6 +476,7 @@ class PenilaianUjianTest extends TestCase
     public function test_submit_menolak_jika_aturan_section_belum_dikonfigurasi(): void
     {
         $dataUjian = $this->buatSesi(false);
+        $this->jawabSemuaSoal($dataUjian);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
@@ -422,6 +492,42 @@ class PenilaianUjianTest extends TestCase
         $this->actingAs($dataUjian['pengguna'])
             ->postJson("/ujian/sesi/{$dataUjian['sesi']->id}/jawaban", [
                 'soal_id' => $dataUjian['soal'][0]->id,
+                'teks_jawaban' => 'Z',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('teks_jawaban');
+    }
+
+    public function test_jawaban_soal_audio_tanpa_teks_pilihan_dapat_disimpan(): void
+    {
+        $dataUjian = $this->buatSesi();
+        $soalAudio = $dataUjian['soal'][0];
+
+        $soalAudio->update([
+            'teks_soal' => '',
+            'pilihan_a' => '',
+            'pilihan_b' => '',
+            'pilihan_c' => '',
+            'pilihan_d' => '',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->postJson("/ujian/sesi/{$dataUjian['sesi']->id}/jawaban", [
+                'soal_id' => $soalAudio->id,
+                'teks_jawaban' => 'B',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => 'saved']);
+
+        $this->assertDatabaseHas('jawaban', [
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $soalAudio->id,
+            'teks_jawaban' => 'B',
+        ]);
+
+        $this->actingAs($dataUjian['pengguna'])
+            ->postJson("/ujian/sesi/{$dataUjian['sesi']->id}/jawaban", [
+                'soal_id' => $soalAudio->id,
                 'teks_jawaban' => 'Z',
             ])
             ->assertUnprocessable()
@@ -473,7 +579,7 @@ class PenilaianUjianTest extends TestCase
                 ->where('review.0.jawaban_peserta', 'A')
                 ->where('review.0.benar', true)
                 ->where('review.1.nomor', 2)
-                ->where('review.1.jawaban_peserta', null)
+                ->where('review.1.jawaban_peserta', 'B')
                 ->where('review.1.benar', false)
                 ->where('ujian.tampilkan_kunci', false)
                 ->missing('review.0.kunci_jawaban'));
@@ -493,6 +599,11 @@ class PenilaianUjianTest extends TestCase
             'sesi_ujian_id' => $dataUjian['sesi']->id,
             'soal_id' => $dataUjian['soal'][0]->id,
             'teks_jawaban' => 'A',
+        ]);
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][1]->id,
+            'teks_jawaban' => 'B',
         ]);
 
         $this->actingAs($dataUjian['pengguna'])
@@ -523,6 +634,11 @@ class PenilaianUjianTest extends TestCase
             'soal_id' => $dataUjian['soal'][0]->id,
             'teks_jawaban' => 'A',
         ]);
+        Jawaban::create([
+            'sesi_ujian_id' => $dataUjian['sesi']->id,
+            'soal_id' => $dataUjian['soal'][1]->id,
+            'teks_jawaban' => 'B',
+        ]);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
@@ -541,6 +657,7 @@ class PenilaianUjianTest extends TestCase
     public function test_halaman_hasil_menampilkan_status_tidak_lulus_tanpa_sertifikat(): void
     {
         $dataUjian = $this->buatSesi();
+        $this->jawabSemuaSoal($dataUjian);
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")

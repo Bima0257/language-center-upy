@@ -8,11 +8,8 @@ const props = defineProps({
     data: { type: Array, default: () => [] },
     columns: { type: Array, required: true },
     tableKey: { type: String, default: 'admin-program-tes-bank-soal' },
-    canCreate: { type: Boolean, default: false },
     canView: { type: Boolean, default: false },
 });
-
-const emit = defineEmits(['create']);
 
 const tableColumns = computed(() => [
     ...props.columns,
@@ -49,9 +46,5 @@ const tableColumns = computed(() => [
         :columns="tableColumns"
         title="Daftar Program Tes"
         searchable
-    >
-        <template v-if="canCreate" #actions>
-            <BaseTambahData @click="emit('create')" />
-        </template>
-    </AppDataTable>
+    />
 </template>

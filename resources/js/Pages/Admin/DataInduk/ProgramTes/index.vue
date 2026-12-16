@@ -59,7 +59,10 @@ function submit() {
 
     form.post(route('admin.data-induk.program-tes.simpan'), {
         preserveScroll: true,
-        onSuccess: closeModal,
+        onSuccess: () => {
+            form.reset();
+            closeModal();
+        },
     });
 }
 

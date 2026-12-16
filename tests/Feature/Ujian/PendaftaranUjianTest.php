@@ -278,7 +278,9 @@ class PendaftaranUjianTest extends TestCase
             'aktif' => true,
         ]);
 
-        $this->post('/admin/pendaftaran-ujian', [
+        $urlDaftar = '/admin/pendaftaran-ujian?program_tes_id='.$programTes->id.'&f_program_tes_id='.$programTes->id.'&per_page=15';
+
+        $this->from($urlDaftar)->post('/admin/pendaftaran-ujian', [
             'periode_ujian_id' => $periodeUjian->id,
             'nama' => 'Pendaftaran Baru',
             'tanggal_dibuka' => '2027-01-10',
@@ -286,7 +288,7 @@ class PendaftaranUjianTest extends TestCase
             'tanggal_ditutup' => '2027-01-12',
             'jam_ditutup' => '16:00',
             'aktif' => true,
-        ])->assertRedirect();
+        ])->assertRedirect($urlDaftar);
 
         $periode = PeriodePendaftaranUjian::where('periode_ujian_id', $periodeUjian->id)->firstOrFail();
 

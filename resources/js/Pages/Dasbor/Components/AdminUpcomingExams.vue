@@ -20,7 +20,7 @@ function formatTime(value) {
 </script>
 
 <template>
-    <BaseCard>
+    <BaseCard padding="p-4 sm:p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div class="flex min-w-0 items-center gap-2">
                 <IconCalendarEvent :size="20" class="shrink-0 text-secondary" />
@@ -41,17 +41,17 @@ function formatTime(value) {
                 v-for="slot in jadwal"
                 :key="slot.id"
                 :href="canDetailPeriode ? route('admin.periode-ujian.detail', slot.periode_ujian_id) : undefined"
-                class="flex items-start justify-between gap-3 rounded-xl border border-outline-variant/30 px-4 py-3 transition-colors hover:border-secondary hover:bg-surface-container-low/50"
+                class="flex flex-col gap-2 rounded-xl border border-outline-variant/30 px-3.5 py-3 transition-colors hover:border-secondary hover:bg-surface-container-low/50 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-4"
             >
                 <div class="min-w-0">
-                    <p class="truncate text-body-md font-semibold text-text-heading">
+                    <p class="break-words text-body-md font-semibold text-text-heading">
                         {{ slot.ujian }}
                     </p>
-                    <p class="truncate text-label-md text-text-muted">
+                    <p class="break-words text-label-md text-text-muted">
                         {{ slot.program_tes }} · {{ slot.pendaftar }}/{{ slot.kapasitas }} pendaftar
                     </p>
                 </div>
-                <div class="shrink-0 text-right">
+                <div class="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end sm:gap-0 sm:text-right">
                     <p class="text-label-md font-medium text-text-body">{{ formatDate(slot.tanggal) }}</p>
                     <p class="text-label-md text-text-muted">{{ formatTime(slot.waktu_mulai) }}–{{ formatTime(slot.waktu_selesai) }}</p>
                 </div>

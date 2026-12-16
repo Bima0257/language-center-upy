@@ -33,6 +33,10 @@ function teksSoal(question) {
 
     return '—';
 }
+
+function nomorSoal(question, index) {
+    return question.nomor ?? index + 1;
+}
 </script>
 
 <template>
@@ -58,11 +62,11 @@ function teksSoal(question) {
                             class="size-4 rounded border-outline-variant accent-secondary focus:ring-secondary disabled:cursor-not-allowed disabled:opacity-50"
                             :checked="selectedIds.includes(question.id)"
                             :disabled="isLocked(question) || !canSelect"
-                            :aria-label="`Pilih soal nomor ${indeks + 1}`"
+                            :aria-label="`Pilih soal nomor ${nomorSoal(question, indeks)}`"
                             @change="emit('toggle-select', question.id)"
                         />
                     </td>
-                    <td class="px-5 py-4 text-center text-body-md text-text-muted">{{ indeks + 1 }}</td>
+                    <td class="px-5 py-4 text-center text-body-md text-text-muted">{{ nomorSoal(question, indeks) }}</td>
                     <td class="px-5 py-4 min-w-[260px] max-w-md">
                         <div
                             v-if="question.materi_soal?.url_audio || question.materi_soal?.url_gambar"

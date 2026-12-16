@@ -1,6 +1,7 @@
 <script setup>
 import { h } from 'vue';
 import { IconEye } from '@tabler/icons-vue';
+import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 
@@ -49,5 +50,41 @@ const columns = [
         :columns="columns"
         title="Daftar Fakultas"
         searchable
-    />
+    >
+        <template #mobile="{ rows }">
+            <div class="space-y-3">
+                <div
+                    v-for="row in rows"
+                    :key="row.id"
+                    class="rounded-xl border border-outline-variant/30 p-3.5"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="break-words text-body-md font-semibold text-text-heading">
+                                {{ row.original.nama }}
+                            </p>
+                            <p class="mt-0.5 text-label-md text-text-muted">
+                                Kode: {{ row.original.kode }}
+                            </p>
+                        </div>
+                        <BaseBadge class="shrink-0">
+                            {{ row.original.program_studi_count ?? 0 }} prodi
+                        </BaseBadge>
+                    </div>
+
+                    <div class="mt-3 border-t border-outline-variant/20 pt-3">
+                        <BaseButton
+                            :href="props.detailUrl(row.original.id)"
+                            variant="secondary"
+                            size="sm"
+                            class="min-h-10 w-full"
+                            aria-label="Lihat program studi"
+                        >
+                            <IconEye :size="16" /> Lihat Program Studi
+                        </BaseButton>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </AppDataTable>
 </template>

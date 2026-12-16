@@ -51,7 +51,10 @@ function submit() {
 
     form.post(route('admin.data-induk.fakultas.simpan'), {
         preserveScroll: true,
-        onSuccess: closeModal,
+        onSuccess: () => {
+            form.reset();
+            closeModal();
+        },
     });
 }
 

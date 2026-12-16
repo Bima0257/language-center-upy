@@ -23,7 +23,7 @@ function formatDateTime(value) {
 </script>
 
 <template>
-    <BaseCard class="flex h-full flex-col">
+    <BaseCard padding="p-4 sm:p-6" class="flex h-full min-w-0 flex-col">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div class="flex min-w-0 items-center gap-2">
                 <IconAlertTriangle :size="20" class="shrink-0 text-error-red" />
@@ -43,14 +43,14 @@ function formatDateTime(value) {
                 v-for="item in sesi"
                 :key="item.id"
                 :href="canDetail ? route('pengawas.sesi.detail', item.id) : undefined"
-                class="flex items-start justify-between gap-3 rounded-xl border border-error-red/20 bg-error-container/10 px-4 py-3 transition-colors hover:border-error-red/50"
+                class="flex flex-col gap-2 rounded-xl border border-error-red/20 bg-error-container/10 px-3.5 py-3 transition-colors hover:border-error-red/50 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-4"
             >
                 <div class="min-w-0">
-                    <p class="truncate text-body-md font-semibold text-text-heading">{{ item.pengguna }}</p>
-                    <p class="truncate text-label-md text-text-muted">{{ item.ujian }}</p>
+                    <p class="break-words text-body-md font-semibold text-text-heading">{{ item.pengguna }}</p>
+                    <p class="break-words text-label-md text-text-muted">{{ item.ujian }}</p>
                     <p class="mt-1 text-label-md text-text-muted">{{ formatDateTime(item.created_at) }}</p>
                 </div>
-                <BaseBadge variant="danger">{{ item.jumlah_pelanggaran }} pelanggaran</BaseBadge>
+                <BaseBadge variant="danger" class="self-start">{{ item.jumlah_pelanggaran }} pelanggaran</BaseBadge>
             </component>
         </div>
 

@@ -46,32 +46,45 @@ function errorFor(field) {
         </div>
 
         <div class="px-6 pb-6 pt-3">
-            <template v-if="isAudio">
-                <div class="space-y-4 rounded-xl border border-pastel-purple/40 bg-pastel-purple/10 p-4">
-                    <p class="flex items-center gap-1.5 text-label-md text-text-muted">
-                        <IconInfoCircle :size="16" class="text-secondary shrink-0" />
-                        Soal menggunakan audio materi soal sesuai policy section. Peserta hanya memilih A/B/C/D.
-                    </p>
-                    <div v-if="materiSoalMode === 'none'" class="flex items-center gap-2 text-label-md text-error-red">
-                        <IconHeadphones :size="16" class="shrink-0" />
-                        Soal audio wajib memakai materi soal audio — buat materi soal di atas.
-                    </div>
-                    <PemilihKunciJawaban v-model="question.kunci_jawaban" :option-keys="optionKeys" label="Pilihan Jawaban" size="compact" />
+            <div v-if="isAudio" class="mb-4 space-y-2 rounded-xl border border-pastel-purple/40 bg-pastel-purple/10 p-4">
+                <p class="flex items-start gap-1.5 text-label-md text-text-muted">
+                    <IconInfoCircle :size="16" class="mt-0.5 shrink-0 text-secondary" />
+                    <span>
+                        Soal menggunakan audio materi soal sesuai policy section. Teks soal dan teks pilihan A/B/C/D
+                        bersifat opsional — kosongkan jika peserta hanya memilih A/B/C/D dari audio.
+                    </span>
+                </p>
+                <div v-if="materiSoalMode === 'none'" class="flex items-start gap-2 text-label-md text-error-red">
+                    <IconHeadphones :size="16" class="mt-0.5 shrink-0" />
+                    <span>Soal audio wajib memakai materi soal audio — buat materi soal di atas.</span>
                 </div>
-            </template>
+            </div>
 
-            <template v-else>
-                <BaseFormGrid>
-                    <div class="sm:col-span-2">
-                        <label class="text-body-md font-medium text-text-heading block mb-1.5">Teks Soal <span class="text-error-red">*</span></label>
-                        <BaseTextarea v-model="question.teks_soal" rows="4" required />
-                        <p v-if="errorFor('teks_soal')" class="mt-1 text-error-red text-xs">{{ errorFor('teks_soal') }}</p>
-                    </div>
+            <BaseFormGrid>
+                <div class="sm:col-span-2">
+                    <label class="text-body-md font-medium text-text-heading block mb-1.5">
+                        Teks Soal
+                        <span v-if="!isAudio" class="text-error-red">*</span>
+                        <span v-else class="text-label-md font-normal text-text-muted">(Opsional)</span>
+                    </label>
+                    <BaseTextarea v-model="question.teks_soal" rows="4" :required="!isAudio" />
+                    <p v-if="errorFor('teks_soal')" class="mt-1 text-error-red text-xs">{{ errorFor('teks_soal') }}</p>
+                </div>
 
-                    <InputPilihan class="sm:col-span-2" :form="question" :option-keys="optionKeys" size="compact" />
-                    <PemilihKunciJawaban class="sm:col-span-2" v-model="question.kunci_jawaban" :option-keys="optionKeys" size="compact" />
-                </BaseFormGrid>
-            </template>
+                <InputPilihan
+                    class="sm:col-span-2"
+                    :form="question"
+                    :option-keys="optionKeys"
+                    size="compact"
+                    :required="!isAudio"
+                />
+                <PemilihKunciJawaban
+                    class="sm:col-span-2"
+                    v-model="question.kunci_jawaban"
+                    :option-keys="optionKeys"
+                    size="compact"
+                />
+            </BaseFormGrid>
         </div>
     </div>
 </template>

@@ -210,6 +210,69 @@ class PeranPenggunaTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_peserta_tidak_tersedia_sebagai_parent_role(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $peserta = Role::findByName('peserta');
+
+        $createPage = $this->get(route('admin.identity.roles.create'))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertNull(
+            collect($createPage['props']['roles'])->firstWhere('id', $peserta->id),
+        );
+
+        $role = Role::findByName('admin');
+
+        $editPage = $this->get(route('admin.identity.roles.edit', $role))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertNull(
+            collect($editPage['props']['roles'])->firstWhere('id', $peserta->id),
+        );
+    }
+
+    public function test_role_dengan_parent_peserta_ditolak(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $peserta = Role::findByName('peserta');
+        $admin = Role::findByName('admin');
+
+        $this->post(route('admin.identity.roles.store'), [
+            'name' => 'role-parent-peserta',
+            'parent_role_ids' => [$peserta->id],
+            'grant_permission_ids' => [],
+            'deny_permission_ids' => [],
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Role peserta tidak dapat digunakan sebagai parent.');
+
+        $this->assertDatabaseMissing('roles', [
+            'name' => 'role-parent-peserta',
+        ]);
+
+        $this->post(route('admin.identity.roles.store'), [
+            'name' => 'role-valid-admin',
+            'parent_role_ids' => [$admin->id],
+            'grant_permission_ids' => [],
+            'deny_permission_ids' => [],
+        ])->assertRedirect();
+
+        $role = Role::query()->where('name', 'role-valid-admin')->firstOrFail();
+
+        $this->put(route('admin.identity.roles.update', $role), [
+            'parent_role_ids' => [$peserta->id],
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Role peserta tidak dapat digunakan sebagai parent.');
+
+        $this->assertSame([$admin->id], $role->fresh()->parents->pluck('id')->all());
+    }
+
     public function test_halaman_role_dan_form_edit_menampilkan_permission_efektif(): void
     {
         $this->masukSebagai('superadmin');

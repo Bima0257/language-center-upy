@@ -1,6 +1,7 @@
 <script setup>
 import RichTextEditor from '@/Components/Shared/RichTextEditor.vue';
 import DropDown from '@/Components/Shared/DropDown.vue';
+import BaseFieldLabel from '@/Components/Base/BaseFieldLabel.vue';
 import KebijakanMateriSoalFields from './KebijakanMateriSoalFields.vue';
 import { IconX } from '@tabler/icons-vue';
 
@@ -27,7 +28,7 @@ const jenisSectionOptions = [
     <BaseModal
         :show="show"
         @close="emit('close')"
-        max-width="2xl"
+        max-width="4xl"
         aria-labelledby="section-modal-title"
     >
         <template #header>
@@ -49,7 +50,8 @@ const jenisSectionOptions = [
                         <DropDown
                             v-model="form.program_tes_id"
                             :options="programTes"
-                            label="Program Tes *"
+                            label="Program Tes"
+                            :required="creating"
                             placeholder="Pilih program tes"
                             option-label="nama"
                             option-value="id"
@@ -60,11 +62,20 @@ const jenisSectionOptions = [
                         <p v-if="creating" class="text-label-md text-text-muted mt-1">Kode section dibuat otomatis setelah disimpan.</p>
                     </div>
                     <div>
-                        <label class="text-label-md font-medium text-text-heading block mb-1.5">Nama Section *</label>
-                        <input type="text" v-model="form.nama" required maxlength="100" placeholder="Reading"
-                               class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
-                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik di program tes ini.</p>
-                        <p v-if="form.errors.nama" class="text-error-red text-xs mt-1">{{ form.errors.nama }}</p>
+                        <BaseFieldLabel for="section-nama" value="Nama Section" required />
+                        <input
+                            id="section-nama"
+                            v-model="form.nama"
+                            type="text"
+                            required
+                            maxlength="100"
+                            placeholder="Reading"
+                            :aria-invalid="Boolean(form.errors.nama)"
+                            :aria-describedby="form.errors.nama ? 'section-nama-hint section-nama-error' : 'section-nama-hint'"
+                            class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary aria-invalid:border-error-red"
+                        />
+                        <p id="section-nama-hint" class="mt-1.5 text-xs leading-snug text-text-muted">Maksimal 100 karakter dan harus unik di program tes ini.</p>
+                        <p v-if="form.errors.nama" id="section-nama-error" class="text-error-red text-xs mt-1" role="alert">{{ form.errors.nama }}</p>
                     </div>
                     <div>
                         <DropDown
@@ -79,11 +90,22 @@ const jenisSectionOptions = [
                         <p v-if="form.errors.system_key" class="text-error-red text-xs mt-1">{{ form.errors.system_key }}</p>
                     </div>
                     <div>
-                        <label class="text-label-md font-medium text-text-heading block mb-1.5">Durasi Section (menit) *</label>
-                        <input type="number" v-model="form.durasi_menit" required step="1" min="1" max="600" placeholder="45"
-                               class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary" />
-                        <p class="mt-1.5 text-xs leading-snug text-text-muted">Isi 1–600 menit.</p>
-                        <p v-if="form.errors.durasi_menit" class="text-error-red text-xs mt-1">{{ form.errors.durasi_menit }}</p>
+                        <BaseFieldLabel for="section-durasi-menit" value="Durasi Section (menit)" required />
+                        <input
+                            id="section-durasi-menit"
+                            v-model="form.durasi_menit"
+                            type="number"
+                            required
+                            step="1"
+                            min="1"
+                            max="600"
+                            placeholder="45"
+                            :aria-invalid="Boolean(form.errors.durasi_menit)"
+                            :aria-describedby="form.errors.durasi_menit ? 'section-durasi-hint section-durasi-error' : 'section-durasi-hint'"
+                            class="w-full px-4 py-3.5 bg-surface-container-lowest border border-outline-variant rounded-2xl text-text-body text-body-md focus:outline-none focus:border-secondary aria-invalid:border-error-red"
+                        />
+                        <p id="section-durasi-hint" class="mt-1.5 text-xs leading-snug text-text-muted">Isi 1–600 menit.</p>
+                        <p v-if="form.errors.durasi_menit" id="section-durasi-error" class="text-error-red text-xs mt-1" role="alert">{{ form.errors.durasi_menit }}</p>
                     </div>
                 </BaseFormGrid>
                 <div v-if="!creating && form.kode" class="rounded-2xl bg-surface-container-low px-4 py-3">

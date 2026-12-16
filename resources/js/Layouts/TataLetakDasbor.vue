@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { usePage } from "@inertiajs/vue3";
 import Sidebar from "@/Layouts/Dasbor/Components/Sidebar.vue";
 import TopBar from "@/Layouts/Dasbor/Components/TopBar.vue";
@@ -27,6 +27,7 @@ const props = defineProps({
 const breadcrumbs = props.breadcrumbs || getBreadcrumbs(props.title);
 
 const sidebarCollapsed = ref(false);
+const sidebarMobileOpen = ref(false);
 
 const page = usePage();
 const appVersion = page.props.app?.version || "";
@@ -64,23 +65,46 @@ watch(
     () => page.url,
     () => {
         activeRouteName.value = currentRouteName();
+        sidebarMobileOpen.value = false;
     },
 );
+
+function onKeydown(event) {
+    if (event.key === "Escape") sidebarMobileOpen.value = false;
+}
+
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onUnmounted(() => window.removeEventListener("keydown", onKeydown));
+
+const kelasKonten = computed(() => {
+    if (isAdmin.value) {
+        return props.compact ? "p-4 md:p-6" : "p-4 sm:p-6 md:p-8";
+    }
+
+    return props.compact
+        ? "p-4 pb-24 md:p-6 md:pb-6"
+        : "p-4 pb-24 sm:p-6 md:p-8 md:pb-8";
+});
 </script>
 
 <template>
     <div class="flex h-dvh flex-col overflow-hidden md:flex-row">
         <Sidebar
-            :collapsed="sidebarCollapsed"
+            :collapsed="sidebarCollapsed && !sidebarMobileOpen"
+            :mobile-open="sidebarMobileOpen"
+            @close-mobile="sidebarMobileOpen = false"
         />
         <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <TopBar @toggle-sidebar="sidebarCollapsed = !sidebarCollapsed" />
+            <TopBar
+                @toggle-sidebar="sidebarCollapsed = !sidebarCollapsed"
+                @open-mobile-sidebar="sidebarMobileOpen = true"
+            />
             <div
                 class="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain app-scrollbar dashboard-scroll-area bg-surface"
             >
                 <div
                     class="min-h-full flex flex-col"
-                    :class="props.compact ? 'p-4 pb-24 md:p-6 md:pb-6' : 'p-4 pb-24 sm:p-6 md:p-8 md:pb-8'"
+                    :class="kelasKonten"
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-3"
@@ -153,7 +177,7 @@ watch(
             </div>
             <ScrollToTop container=".dashboard-scroll-area" :bottom-threshold="96" />
         </main>
-        <MobileNav />
+        <MobileNav v-if="!isAdmin" />
         <ConfirmDialog />
     </div>
 </template>

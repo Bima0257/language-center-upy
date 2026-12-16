@@ -9,6 +9,10 @@ Route::middleware(['auth', 'verified', 'route.permission'])
     ->name('ujian.')
     ->group(function () {
         Route::get('/tersedia', [SesiUjianController::class, 'tersedia'])->name('tersedia');
+        Route::get('/riwayat', [SesiUjianController::class, 'riwayat'])->name('riwayat');
+        Route::get('/sesi/{sesiUjian}/hasil', [SesiUjianController::class, 'hasil'])
+            ->whereUuid('sesiUjian')
+            ->name('hasil');
         Route::get('/jadwal', [SesiUjianController::class, 'jadwal'])->name('jadwal');
         Route::get('/sertifikat', [SesiUjianController::class, 'sertifikat'])->name('sertifikat');
         Route::get('/sertifikat/{sertifikat}', [SesiUjianController::class, 'detailSertifikat'])

@@ -22,16 +22,11 @@ class SoalRepository implements SoalRepositoryInterface
         return Soal::query()
             ->with(['materiSoal.mediaMateriSoal', 'bankSoal', 'section', 'partSoal'])
             ->withCount('partUjian')
-            ->leftJoin('part_soal', 'part_soal.id', '=', 'soal.part_soal_id')
-            ->leftJoin('materi_soal', 'materi_soal.id', '=', 'soal.materi_soal_id')
-            ->select('soal.*')
             ->when($sectionId, fn ($q) => $q->where('soal.section_id', $sectionId))
             ->when($bankSoalId, fn ($q) => $q->where('soal.bank_soal_id', $bankSoalId))
             ->when($materiId, fn ($q) => $q->where('soal.materi_soal_id', $materiId))
             ->when($partSoalId, fn ($q) => $q->where('soal.part_soal_id', $partSoalId))
-            ->orderByRaw('COALESCE(part_soal.urutan, 999999)')
-            ->orderByRaw('COALESCE(materi_soal.urutan, 999999)')
-            ->orderBy('materi_soal.id')
+            ->orderBy('soal.created_at')
             ->orderBy('soal.urutan')
             ->orderBy('soal.id')
             ->paginate($perPage)
@@ -41,6 +36,29 @@ class SoalRepository implements SoalRepositoryInterface
     public function paginatorKosong(int $perPage = 20): LengthAwarePaginator
     {
         return Soal::query()->whereRaw('1 = 0')->paginate($perPage);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function jumlahPerSectionDanPart(string $bankSoalId): array
+    {
+        $baris = DB::table('soal')
+            ->where('bank_soal_id', $bankSoalId)
+            ->selectRaw('section_id, part_soal_id, COUNT(*) as jumlah')
+            ->groupBy('section_id', 'part_soal_id')
+            ->get();
+
+        $hasil = [];
+
+        foreach ($baris as $item) {
+            $data = (array) $item;
+            $sectionId = (string) ($data['section_id'] ?? '');
+            $partId = (string) ($data['part_soal_id'] ?? '');
+            $hasil[$sectionId.'|'.$partId] = (int) ($data['jumlah'] ?? 0);
+        }
+
+        return $hasil;
     }
 
     public function find(string $id): ?Soal
@@ -129,6 +147,18 @@ class SoalRepository implements SoalRepositoryInterface
     public function urutanMaksimumMateriSoal(string $materiId): int
     {
         return Soal::where('materi_soal_id', $materiId)->max('urutan') ?? 0;
+    }
+
+    public function urutanMaksimumSoalDalamPart(
+        string $bankId,
+        string $sectionId,
+        string $partSoalId,
+    ): int {
+        return (int) (Soal::query()
+            ->where('bank_soal_id', $bankId)
+            ->where('section_id', $sectionId)
+            ->where('part_soal_id', $partSoalId)
+            ->max('urutan') ?? 0);
     }
 
     public function urutanMaksimumSoal(

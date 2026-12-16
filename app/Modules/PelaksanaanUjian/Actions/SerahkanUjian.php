@@ -12,8 +12,10 @@ use App\Modules\DataInduk\Actions\TerbitkanSertifikat;
 use App\Modules\Notifikasi\Actions\KirimNotifikasi;
 use App\Modules\Notifikasi\DTOs\DataNotifikasiBaru;
 use App\Modules\PelaksanaanUjian\DTOs\HasilPenyerahan;
+use App\Modules\PelaksanaanUjian\Repositories\Contracts\JawabanRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiPartUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
+use App\Modules\PelaksanaanUjian\Services\LayananPelaksanaanUjian;
 use App\Modules\Penilaian\Actions\HitungPenilaianSesi;
 use App\Modules\Penilaian\DTOs\HasilPenilaianSesi;
 use App\Modules\Penilaian\Repositories\Contracts\HasilPenilaianRepositoryInterface;
@@ -32,13 +34,16 @@ class SerahkanUjian
         private LayananAturanPenilaian $layananAturan,
         private TerbitkanSertifikat $terbitkanSertifikat,
         private KirimNotifikasi $kirimNotifikasi,
+        private LayananPelaksanaanUjian $layananPelaksanaan,
+        private JawabanRepositoryInterface $jawabanRepo,
     ) {}
 
     public function execute(
         string $sesiId,
         AlasanSelesaiPart $alasan = AlasanSelesaiPart::DISERAHKAN,
+        bool $wajibSectionLengkap = true,
     ): HasilPenyerahan {
-        [$sesi, $hasil, $skorMembaca, $skorMenyimak] = DB::transaction(function () use ($sesiId, $alasan): array {
+        [$sesi, $hasil, $skorMembaca, $skorMenyimak] = DB::transaction(function () use ($sesiId, $alasan, $wajibSectionLengkap): array {
             $sesi = $this->sesiRepo->temukanDenganJawabanUntukUpdate($sesiId);
 
             if (! $sesi || $sesi->status === StatusSesi::SUBMITTED) {
@@ -47,6 +52,19 @@ class SerahkanUjian
 
             if ($sesi->status !== StatusSesi::IN_PROGRESS) {
                 throw new PesanPenggunaException('Sesi ujian sudah tidak aktif dan tidak dapat dinilai.');
+            }
+
+            if ($wajibSectionLengkap) {
+                if ($sesi->partUjianAktif === null) {
+                    throw new PesanPenggunaException('Section aktif tidak ditemukan. Ujian tidak dapat diselesaikan.');
+                }
+
+                $soalIds = $this->layananPelaksanaan->idSoalUntukSectionAktif($sesi);
+                $terjawab = $this->jawabanRepo->hitungTerjawab($sesiId, $soalIds);
+
+                if ($terjawab < count($soalIds)) {
+                    throw new PesanPenggunaException('Semua soal pada section ini harus terjawab sebelum menyelesaikan ujian.');
+                }
             }
 
             $this->sesiPartRepo->selesaikanSemuaTerbuka($sesiId, $alasan, now());
@@ -129,7 +147,7 @@ class SerahkanUjian
             tipe: TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
             judul: 'Hasil ujian tersedia',
             pesan: 'Ujian Anda telah selesai.',
-            url: route('dasbor', absolute: false),
+            url: route('ujian.hasil', $sesiId, false),
             data: ['sesi_ujian_id' => $sesiId],
             kunci: "hasil-ujian:{$sesiId}",
         ));

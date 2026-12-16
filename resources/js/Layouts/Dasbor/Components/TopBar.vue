@@ -7,7 +7,7 @@ import { getNav, searchNavMenus } from "@/Composables/useNav";
 import { FOTO_PROFIL_DEFAULT, fotoProfilUrl } from "@/constants/profil";
 import NotificationMenu from "@/Layouts/Dasbor/Components/NotificationMenu.vue";
 
-defineEmits(["toggle-sidebar"]);
+defineEmits(["toggle-sidebar", "open-mobile-sidebar"]);
 
 const page = usePage();
 const nav = getNav(
@@ -15,6 +15,16 @@ const nav = getNav(
     page.props.auth?.permissions || [],
     page.props.auth?.portal || null,
 );
+
+const isAdminPortal = computed(() => {
+    const portal = page.props.auth?.portal;
+
+    if (portal) return portal === "admin";
+
+    const roles = page.props.auth?.roles || [];
+
+    return roles.includes("admin") || roles.includes("superadmin");
+});
 
 const accountOpen = ref(false);
 const kataKunci = ref("");
@@ -151,7 +161,17 @@ onUnmounted(() => {
     <header
         class="relative z-10 flex shrink-0 justify-between items-center w-full px-4 py-3 sm:px-6 md:px-8 bg-surface-white dark:bg-surface-container-lowest border-b border-outline-variant/50 dark:border-outline-variant/70 shadow-standard dark:shadow-none"
     >
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3 sm:gap-4">
+            <button
+                v-if="isAdminPortal"
+                type="button"
+                @click="$emit('open-mobile-sidebar')"
+                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-body transition-colors hover:bg-surface-container-low dark:hover:bg-surface-container md:hidden"
+                title="Buka menu navigasi"
+                aria-label="Buka menu navigasi"
+            >
+                <IconMenu2 :size="22" stroke="1.5" />
+            </button>
             <Link
                 :href="route('dasbor')"
                 class="flex items-center md:hidden"

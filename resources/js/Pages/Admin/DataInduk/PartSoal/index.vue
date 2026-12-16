@@ -215,7 +215,12 @@ function submit() {
 
     form.post(route('admin.data-induk.part-soal.simpan'), {
         preserveScroll: true,
-        onSuccess: closeModal,
+        onSuccess: () => {
+            form.reset();
+            form.bank_soal_id = bankFilter.value || '';
+            form.section_id = sectionAktif.value;
+            closeModal();
+        },
     });
 }
 

@@ -49,7 +49,7 @@ const inheritedIds = computed(() => {
 });
 
 const parentOptions = computed(() => props.roles
-    .filter(role => role.id !== props.role?.id)
+    .filter(role => role.id !== props.role?.id && role.name !== 'peserta')
     .map(role => ({ value: role.id, label: role.name })));
 
 const categories = computed(() => props.permissionCategories.map(category => ({

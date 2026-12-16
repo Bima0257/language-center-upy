@@ -11,6 +11,11 @@ interface SoalRepositoryInterface
 {
     public function paginateDenganFilter(array $filter = [], int $perPage = 20): LengthAwarePaginator;
 
+    /**
+     * @return array<string, int> map "section_id|part_soal_id" => jumlah soal
+     */
+    public function jumlahPerSectionDanPart(string $bankSoalId): array;
+
     public function paginatorKosong(int $perPage = 20): LengthAwarePaginator;
 
     public function find(string $id): ?Soal;
@@ -55,6 +60,12 @@ interface SoalRepositoryInterface
     public function deleteBanyak(array $ids): int;
 
     public function urutanMaksimumMateriSoal(string $materiId): int;
+
+    public function urutanMaksimumSoalDalamPart(
+        string $bankId,
+        string $sectionId,
+        string $partSoalId,
+    ): int;
 
     public function urutanMaksimumSoal(
         string $bankId,

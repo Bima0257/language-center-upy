@@ -31,30 +31,34 @@ const jamTutupError = computed(() => {
 
 <template>
     <form :id="props.formId" class="space-y-5" @submit.prevent="emit('submit')">
-        <DropDown
-            v-if="props.creating"
-            v-model="props.form.periode_ujian_id"
-            :options="props.periodeUjian"
-            label="Periode Ujian *"
-            placeholder="Pilih periode ujian"
-            option-label="judul"
-            option-value="id"
-        />
-        <p v-if="props.form.errors.periode_ujian_id" class="text-xs text-error-red">{{ props.form.errors.periode_ujian_id }}</p>
+        <BaseFormGrid>
+            <div v-if="props.creating">
+                <DropDown
+                    v-model="props.form.periode_ujian_id"
+                    :options="props.periodeUjian"
+                    label="Periode Ujian *"
+                    placeholder="Pilih periode ujian"
+                    option-label="judul"
+                    option-value="id"
+                />
+                <p v-if="props.form.errors.periode_ujian_id" class="mt-1 text-xs text-error-red">
+                    {{ props.form.errors.periode_ujian_id }}
+                </p>
+            </div>
 
-        <div>
-            <label class="mb-2 block text-label-md font-medium text-text-heading">Nama Periode Pendaftaran *</label>
-            <input
-                v-model="props.form.nama"
-                type="text"
-                required
-                maxlength="255"
-                placeholder="Gelombang Pendaftaran Agustus 2026"
-                class="w-full rounded-2xl border border-outline-variant bg-surface-container-lowest px-4 py-3.5 text-body-md text-text-body focus:border-secondary focus:outline-none"
-            />
-            <p class="mt-1 text-xs text-text-muted">Maksimal 255 karakter.</p>
-            <p v-if="props.form.errors.nama" class="mt-1 text-xs text-error-red">{{ props.form.errors.nama }}</p>
-        </div>
+            <div :class="{ 'sm:col-span-2': !props.creating }">
+                <label class="mb-2 block text-label-md font-medium text-text-heading">Nama Periode Pendaftaran *</label>
+                <input
+                    v-model="props.form.nama"
+                    type="text"
+                    required
+                    maxlength="255"
+                    placeholder="Gelombang Pendaftaran Agustus 2026"
+                    class="w-full rounded-2xl border border-outline-variant bg-surface-container-lowest px-4 py-3.5 text-body-md text-text-body focus:border-secondary focus:outline-none"
+                />
+                <p v-if="props.form.errors.nama" class="mt-1 text-xs text-error-red">{{ props.form.errors.nama }}</p>
+            </div>
+        </BaseFormGrid>
 
         <div>
             <p class="text-body-md font-semibold text-text-heading">Waktu Pendaftaran</p>

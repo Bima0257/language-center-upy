@@ -22,6 +22,7 @@ const page = usePage();
 
 const props = defineProps({
     soal: { type: Object, default: () => ({ data: [] }) },
+    nomorSoalSebelum: { type: Number, default: 0 },
     programTes: { type: Array, default: () => [] },
     bankSoal: { type: Array, default: () => [] },
     bankSoalTerpilih: { type: Object, default: null },
@@ -462,22 +463,72 @@ const semuaSoalTampilTerpilih = computed(() => (
     && soalTampil.value.every((question) => soalTerpilih.value.includes(question.id))
 ));
 
-function bandingkanMateri(kiri, kanan) {
-    const urutanKiri = Number(kiri.materiSoal?.urutan ?? 0);
-    const urutanKanan = Number(kanan.materiSoal?.urutan ?? 0);
+const urutanSectionMap = computed(() => {
+    const map = new Map();
+
+    props.opsiSection.forEach((section, index) => {
+        const urutan = Number(section.urutan);
+
+        map.set(String(section.value), Number.isFinite(urutan) ? urutan : index + 1);
+    });
+
+    return map;
+});
+
+function bandingkanPart(kiri, kanan) {
+    const urutanKiri = Number(kiri.partSoal?.urutan ?? 999999);
+    const urutanKanan = Number(kanan.partSoal?.urutan ?? 999999);
 
     if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
 
-    return String(kiri.materiSoal?.id ?? '').localeCompare(String(kanan.materiSoal?.id ?? ''));
+    return String(kiri.partSoal?.id ?? '').localeCompare(String(kanan.partSoal?.id ?? ''));
+}
+
+function waktuSoal(question) {
+    const waktu = Date.parse(question.created_at ?? '');
+
+    return Number.isFinite(waktu) ? waktu : 0;
 }
 
 function bandingkanSoal(kiri, kanan) {
-    const urutanKiri = Number(kiri.urutan ?? 0);
-    const urutanKanan = Number(kanan.urutan ?? 0);
+    const waktu = waktuSoal(kiri) - waktuSoal(kanan);
+
+    if (waktu !== 0) return waktu;
+
+    const urutanKiri = Number(kiri.urutan ?? 999999);
+    const urutanKanan = Number(kanan.urutan ?? 999999);
 
     if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
 
     return String(kiri.id).localeCompare(String(kanan.id));
+}
+
+function waktuTerbaruKelompok(group) {
+    return group.soal.reduce(
+        (terbaru, question) => Math.max(terbaru, waktuSoal(question)),
+        0,
+    );
+}
+
+function bandingkanKelompok(kiri, kanan) {
+    const waktu = waktuTerbaruKelompok(kiri) - waktuTerbaruKelompok(kanan);
+
+    if (waktu !== 0) return waktu;
+
+    const urutanKiri = Number(kiri.soal[kiri.soal.length - 1]?.urutan ?? 0);
+    const urutanKanan = Number(kanan.soal[kanan.soal.length - 1]?.urutan ?? 0);
+
+    if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
+
+    const urutanMateriKiri = Number(kiri.materiSoal?.urutan ?? 999999);
+    const urutanMateriKanan = Number(kanan.materiSoal?.urutan ?? 999999);
+
+    if (urutanMateriKiri !== urutanMateriKanan) return urutanMateriKiri - urutanMateriKanan;
+
+    const idKiri = String(kiri.materiSoal?.id ?? 'standalone');
+    const idKanan = String(kanan.materiSoal?.id ?? 'standalone');
+
+    return idKiri.localeCompare(idKanan);
 }
 
 const kelompokSoalPerSection = computed(() => {
@@ -495,25 +546,23 @@ const kelompokSoalPerSection = computed(() => {
             bucket.partSoal.set(pid, {
                 partSoal: q.part_soal || null,
                 materiSoalGroups: new Map(),
-                standalone: [],
             });
         }
         const partSoalBucket = bucket.partSoal.get(pid);
+        const kunciKelompok = q.materi_soal
+            ? String(q.materi_soal_id || q.materi_soal.id)
+            : '__standalone__';
 
-        if (q.materi_soal) {
-            if (!partSoalBucket.materiSoalGroups.has(q.materi_soal_id)) {
-                partSoalBucket.materiSoalGroups.set(q.materi_soal_id, {
-                    materiSoal: q.materi_soal,
-                    soal: [],
-                });
-            }
-            partSoalBucket.materiSoalGroups.get(q.materi_soal_id).soal.push(q);
-        } else {
-            partSoalBucket.standalone.push(q);
+        if (!partSoalBucket.materiSoalGroups.has(kunciKelompok)) {
+            partSoalBucket.materiSoalGroups.set(kunciKelompok, {
+                materiSoal: q.materi_soal || null,
+                soal: [],
+            });
         }
+        partSoalBucket.materiSoalGroups.get(kunciKelompok).soal.push(q);
     }
 
-    return Array.from(sectionMap.values())
+    const kelompok = Array.from(sectionMap.values())
         .map((s) => ({
             section_id: s.section_id,
             label: namaSectionDariId(s.section_id),
@@ -525,12 +574,35 @@ const kelompokSoalPerSection = computed(() => {
                             ...group,
                             soal: [...group.soal].sort(bandingkanSoal),
                         }))
-                        .sort(bandingkanMateri),
-                    standalone: [...p.standalone].sort(bandingkanSoal),
+                        .sort(bandingkanKelompok),
                 }))
-                .sort((a, b) => (a.partSoal?.urutan ?? 99) - (b.partSoal?.urutan ?? 99)),
+                .sort(bandingkanPart),
         }))
-        .sort((a, b) => a.label.localeCompare(b.label));
+        .sort((a, b) => {
+            const urutanKiri = urutanSectionMap.value.get(a.section_id) ?? 999999;
+            const urutanKanan = urutanSectionMap.value.get(b.section_id) ?? 999999;
+
+            if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
+
+            return a.label.localeCompare(b.label, 'id');
+        });
+
+    let nomorBerikutnya = Number(props.nomorSoalSebelum ?? 0)
+        + (Number(props.soal?.from ?? 1) || 1);
+
+    for (const section of kelompok) {
+        for (const part of section.partSoal) {
+            part.groups = part.groups.map((group) => ({
+                ...group,
+                soal: group.soal.map((question) => ({
+                    ...question,
+                    nomor: nomorBerikutnya++,
+                })),
+            }));
+        }
+    }
+
+    return kelompok;
 });
 
 function applyFilters() {

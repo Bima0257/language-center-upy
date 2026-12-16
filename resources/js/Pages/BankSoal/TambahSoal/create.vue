@@ -225,8 +225,6 @@ const indexUrl = computed(() => {
     <TataLetakDasbor
         title="Tambah Soal Baru"
         hide-header
-        :back-href="route('pustaka-soal.daftar', indexUrl)"
-        back-label="Bank Soal"
         :breadcrumbs="[
             { label: 'Bank Soal', route: 'pustaka-soal.daftar' },
             { label: 'Tambah Soal Baru' },

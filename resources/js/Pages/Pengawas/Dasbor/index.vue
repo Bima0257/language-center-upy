@@ -1,13 +1,13 @@
 <script setup>
 import { Head, router } from '@inertiajs/vue3';
-import { computed, h, onMounted, onUnmounted, ref } from 'vue';
+import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import AppDataTable from '@/Components/Ui/AppDataTable.vue';
 import AppTabs from '@/Components/Ui/AppTabs.vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseButton from '@/Components/Base/BaseButton.vue';
 import { jenisPesertaIdentitasLabel } from '@/constants/jenisPeserta';
-import { IconEye, IconRefresh } from '@tabler/icons-vue';
+import { IconEye } from '@tabler/icons-vue';
 
 const props = defineProps({
     sesiAktif: { type: Array, default: () => [] },
@@ -333,23 +333,60 @@ const tableColumns = computed(() => {
         : columns.filter((column) => column.id !== 'actions');
 });
 
-let refreshInterval = null;
-
+const REFRESH_INTERVAL_MS = 10000;
 const reloadProps = ['sesiAktif', 'sesiDitandai', 'totalSesiAktif', 'totalSesiDitandai'];
+const adaSesiAktif = computed(() => Number(props.totalSesiAktif || 0) > 0);
+
+let refreshInterval = null;
+let refreshInFlight = false;
+
+function stopAutoRefresh() {
+    if (refreshInterval !== null) {
+        clearInterval(refreshInterval);
+        refreshInterval = null;
+    }
+}
+
+function refreshSesiAktif() {
+    if (refreshInFlight) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+
+    refreshInFlight = true;
+
+    router.reload({
+        preserveScroll: true,
+        preserveState: true,
+        only: reloadProps,
+        onFinish: () => {
+            refreshInFlight = false;
+        },
+    });
+}
+
+function startAutoRefresh() {
+    if (refreshInterval !== null) return;
+
+    refreshInterval = setInterval(refreshSesiAktif, REFRESH_INTERVAL_MS);
+}
 
 onMounted(() => {
-    refreshInterval = setInterval(() => {
-        router.reload({ preserveScroll: true, only: reloadProps });
-    }, 10000);
+    if (adaSesiAktif.value) {
+        startAutoRefresh();
+    }
+});
+
+watch(adaSesiAktif, (aktif) => {
+    if (aktif) {
+        startAutoRefresh();
+    } else {
+        stopAutoRefresh();
+    }
 });
 
 onUnmounted(() => {
-    if (refreshInterval) clearInterval(refreshInterval);
+    stopAutoRefresh();
+    refreshInFlight = false;
 });
-
-function refreshNow() {
-    router.reload({ preserveScroll: true, only: reloadProps });
-}
 </script>
 
 <template>
@@ -358,12 +395,6 @@ function refreshNow() {
         title="Monitoring Ujian"
         subtitle="Pantau sesi ujian yang sedang berjalan dan perlu ditinjau"
     >
-        <div class="mb-4 flex justify-end">
-            <BaseButton variant="secondary" size="xs" @click="refreshNow">
-                <IconRefresh :size="18" /> Segarkan (auto 10 detik)
-            </BaseButton>
-        </div>
-
         <AppTabs
             :model-value="activeTab"
             :tabs="tabs"

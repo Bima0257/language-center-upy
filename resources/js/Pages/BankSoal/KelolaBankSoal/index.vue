@@ -257,9 +257,7 @@ async function destroy(bank) {
                 table-key="admin-program-tes-bank-soal"
                 :data="ringkasanProgramTes"
                 :columns="programTesKolom"
-                :can-create="bisaTambahBank"
                 :can-view="canViewProgramTes"
-                @create="openCreate"
             />
         </template>
 

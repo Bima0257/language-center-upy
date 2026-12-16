@@ -1,6 +1,5 @@
 <script setup>
 import AudioPlayer from "@/Components/Ujian/AudioPlayer.vue";
-import RichTextViewer from "@/Components/Shared/RichTextViewer.vue";
 import { useMediaLoad } from "@/Composables/useMediaLoad";
 
 const props = defineProps({
@@ -27,16 +26,6 @@ function stripHtml(html) {
             : 'rounded-xl border bg-surface-white p-5 sm:p-6'"
     >
         <div class="min-w-0">
-            <div v-if="materiSoal?.judul" class="mb-3.5">
-                <RichTextViewer
-                    :content="materiSoal.judul"
-                    variant="title"
-                    role="heading"
-                    aria-level="1"
-                    class="text-base font-semibold leading-snug tracking-[-0.01em] text-text-heading sm:text-lg"
-                />
-            </div>
-
             <p v-if="audioSrc" class="mb-2.5 text-[13px] text-text-muted">
                 Putar audio sebelum menjawab soal.
             </p>

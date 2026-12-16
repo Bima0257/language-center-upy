@@ -115,7 +115,11 @@ function openCreate() {
 function submit() {
     form.post(route('admin.data-induk.section.simpan'), {
         preserveScroll: true,
-        onSuccess: closeModal,
+        onSuccess: () => {
+            form.reset();
+            form.program_tes_id = props.programTes.id;
+            closeModal();
+        },
     });
 }
 

@@ -1,11 +1,39 @@
 <script setup>
+import { computed, ref, watch } from 'vue';
 import BaseBadge from '@/Components/Base/BaseBadge.vue';
 import BaseCard from '@/Components/Base/BaseCard.vue';
+import Pagination from '@/Components/Shared/Pagination.vue';
 
-defineProps({
+const props = defineProps({
     pelanggaran: { type: Array, default: () => [] },
     batasPelanggaran: { type: Number, default: 3 },
 });
+
+const perPage = 10;
+const currentPage = ref(1);
+
+const total = computed(() => props.pelanggaran.length);
+const lastPage = computed(() => Math.max(1, Math.ceil(total.value / perPage)));
+const pelanggaranTampil = computed(() => {
+    const mulai = (currentPage.value - 1) * perPage;
+
+    return props.pelanggaran.slice(mulai, mulai + perPage);
+});
+const nomorAwal = computed(() => (currentPage.value - 1) * perPage + 1);
+const nomorAkhir = computed(() => Math.min(currentPage.value * perPage, total.value));
+
+function gantiHalaman(page) {
+    currentPage.value = page;
+}
+
+watch(
+    () => props.pelanggaran.length,
+    () => {
+        if (currentPage.value > lastPage.value) {
+            currentPage.value = lastPage.value;
+        }
+    },
+);
 
 const violationTypeLabels = {
     tab_switch: 'Pindah Tab',
@@ -66,12 +94,12 @@ function formatDateTime(value) {
                 </thead>
                 <tbody>
                     <tr
-                        v-for="(v, index) in pelanggaran"
+                        v-for="(v, index) in pelanggaranTampil"
                         :key="v.id"
                         class="border-b border-outline-variant/20 last:border-0"
                     >
                         <td class="px-4 py-2.5 text-label-md tabular-nums text-text-muted">
-                            {{ index + 1 }}
+                            {{ nomorAwal + index }}
                         </td>
                         <td class="px-4 py-2.5 text-label-md font-medium text-text-heading">
                             {{ violationTypeLabel(v.jenis) }}
@@ -90,6 +118,25 @@ function formatDateTime(value) {
                     </tr>
                 </tbody>
             </table>
+        </div>
+
+        <div
+            v-if="total > 0"
+            class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 px-4 py-3"
+        >
+            <p class="text-label-md text-text-muted">
+                Menampilkan {{ nomorAwal }}–{{ nomorAkhir }} dari {{ total }} pelanggaran
+            </p>
+            <Pagination
+                mode="client"
+                :current-page="currentPage"
+                :last-page="lastPage"
+                :per-page="perPage"
+                :total="total"
+                align="end"
+                marginless
+                @page-change="gantiHalaman"
+            />
         </div>
     </BaseCard>
 </template>

@@ -129,7 +129,7 @@ class SimpanNilaiOffline
                     tipe: TipeNotifikasi::HASIL_UJIAN_TERSEDIA,
                     judul: 'Hasil ujian tersedia',
                     pesan: "Nilai ujian {$ujian->judul} telah diinput.",
-                    url: route('dasbor', absolute: false),
+                    url: route('ujian.hasil', $sesi->id, false),
                     data: ['sesi_ujian_id' => $sesi->id],
                     kunci: "hasil-offline:{$sesi->id}",
                 ));

@@ -46,6 +46,7 @@ class LayananSoal
                 'value' => $section->id,
                 'label' => $section->nama,
                 'kode' => $section->kode,
+                'urutan' => $section->urutan,
                 'deskripsi' => $section->deskripsi,
                 'aktif' => $section->aktif,
             ])
@@ -76,6 +77,73 @@ class LayananSoal
     public function bankSoalAktif(string $id): bool
     {
         return $this->bankSoalRepo->adaAktif($id);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $opsiSection
+     */
+    private function hitungNomorSoalSebelum(
+        BankSoal $bankSoal,
+        array $opsiSection,
+        iterable $partSoal,
+        ?string $sectionId,
+        ?string $partSoalId,
+    ): int {
+        if ($sectionId === null) {
+            return 0;
+        }
+
+        $jumlahPerGrup = $this->soalRepo->jumlahPerSectionDanPart($bankSoal->id);
+        $partPerSection = [];
+
+        foreach ($partSoal as $part) {
+            if (! $part instanceof PartSoal) {
+                continue;
+            }
+
+            $partPerSection[(string) $part->section_id][] = $part;
+        }
+
+        foreach ($partPerSection as &$parts) {
+            usort($parts, function (PartSoal $kiri, PartSoal $kanan): int {
+                $urutanKiri = (int) ($kiri->urutan ?? 999999);
+                $urutanKanan = (int) ($kanan->urutan ?? 999999);
+
+                if ($urutanKiri !== $urutanKanan) {
+                    return $urutanKiri <=> $urutanKanan;
+                }
+
+                return strcmp((string) $kiri->id, (string) $kanan->id);
+            });
+        }
+        unset($parts);
+
+        $total = 0;
+
+        foreach ($opsiSection as $section) {
+            $idSection = (string) $section['value'];
+            $parts = $partPerSection[$idSection] ?? [];
+
+            if ($idSection === (string) $sectionId) {
+                if ($partSoalId !== null) {
+                    foreach ($parts as $part) {
+                        if ((string) $part->id === (string) $partSoalId) {
+                            break;
+                        }
+
+                        $total += $jumlahPerGrup[$idSection.'|'.$part->id] ?? 0;
+                    }
+                }
+
+                break;
+            }
+
+            foreach ($parts as $part) {
+                $total += $jumlahPerGrup[$idSection.'|'.$part->id] ?? 0;
+            }
+        }
+
+        return $total;
     }
 
     public function dataDaftar(array $filter): array
@@ -160,9 +228,19 @@ class LayananSoal
         $soal = $bankSoal !== null
             ? $this->soalRepo->paginateDenganFilter($normalizedFilter, self::SOAL_PER_HALAMAN_PUSTAKA)
             : $this->soalRepo->paginatorKosong(self::SOAL_PER_HALAMAN_PUSTAKA);
+        $nomorSoalSebelum = $bankSoal !== null
+            ? $this->hitungNomorSoalSebelum(
+                $bankSoal,
+                $opsiSection,
+                $partSoal,
+                $normalizedFilter['section'] ?? null,
+                $normalizedFilter['part_soal_id'] ?? null,
+            )
+            : 0;
 
         return [
             'soal' => $soal,
+            'nomorSoalSebelum' => $nomorSoalSebelum,
             'programTes' => $this->programTesRepo->semuaAktifBerurutan(),
             'bankSoal' => $this->bankSoalRepo->semuaAktifDenganProgramTesDanJumlah($programTesId),
             'materiYatim' => $bankSoal !== null
@@ -191,21 +269,22 @@ class LayananSoal
         }
 
         $soal = $this->soalRepo->semuaKunciJawabanUntukBank($bankSoal->id)
-            ->sortBy(function (Soal $item): string {
-                $materi = $item->materiSoal;
-                $urutanPart = $item->partSoal === null ? 999 : $item->partSoal->urutan;
-                $urutanMateri = $materi === null ? 999 : $materi->urutan;
-                $idMateri = $materi === null ? '' : $materi->id;
+            ->sort(function (Soal $kiri, Soal $kanan): int {
+                $waktuKiri = $kiri->created_at?->format('Y-m-d H:i:s.u') ?? '';
+                $waktuKanan = $kanan->created_at?->format('Y-m-d H:i:s.u') ?? '';
+                $waktu = strcmp($waktuKiri, $waktuKanan);
 
-                return sprintf(
-                    '%03d-%03d-%03d-%s-%03d-%s',
-                    $item->section->urutan,
-                    $urutanPart,
-                    $urutanMateri,
-                    $idMateri,
-                    $item->urutan,
-                    $item->id,
-                );
+                if ($waktu !== 0) {
+                    return $waktu;
+                }
+
+                $urutan = ((int) $kiri->urutan) <=> ((int) $kanan->urutan);
+
+                if ($urutan !== 0) {
+                    return $urutan;
+                }
+
+                return strcmp((string) $kiri->id, (string) $kanan->id);
             })
             ->values();
 
@@ -280,14 +359,13 @@ class LayananSoal
                         $this->pastikanIntegritasTeks($dataSoal, 'soal');
                     }
 
-                    $kunciGrup = $sectionId.'|'.$partSoalId.'|'.($materiId ?? 'tanpa-materi');
+                    $kunciGrup = $sectionId.'|'.$partSoalId;
 
                     if (! isset($urutanPerGrup[$kunciGrup])) {
-                        $urutanPerGrup[$kunciGrup] = $this->soalRepo->urutanMaksimumSoal(
+                        $urutanPerGrup[$kunciGrup] = $this->soalRepo->urutanMaksimumSoalDalamPart(
                             $bankSoalId,
                             $sectionId,
                             $partSoalId,
-                            $materiId,
                         ) + 1;
                     }
 

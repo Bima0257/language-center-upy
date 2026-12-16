@@ -64,7 +64,7 @@ function changePage(page) {
                 &laquo;
             </button>
             <template v-for="(page, index) in clientPageItems" :key="`${page ?? 'ellipsis'}-${index}`">
-                <span v-if="page === null" class="px-2 py-2 text-label-md text-text-muted">â€¦</span>
+                <span v-if="page === null" class="px-2 py-2 text-label-md text-text-muted">&hellip;</span>
                 <button
                     v-else
                     type="button"

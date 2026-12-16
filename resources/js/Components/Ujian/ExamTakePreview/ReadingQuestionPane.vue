@@ -26,16 +26,6 @@ function stripHtml(html) {
             : 'rounded-xl border bg-surface-white p-5 sm:p-6'"
     >
         <div class="min-w-0">
-            <div v-if="materiSoal?.judul" class="mb-3.5">
-                <RichTextViewer
-                    :content="materiSoal.judul"
-                    variant="title"
-                    role="heading"
-                    aria-level="1"
-                    class="text-base font-semibold leading-snug tracking-[-0.01em] text-text-heading sm:text-lg"
-                />
-            </div>
-
             <div
                 v-if="materiSoal?.isi_teks"
                 class="exam-reading-content space-y-3 font-sans text-base leading-[1.8] text-text-body [&_.rich-text-content]:leading-[1.8] [&_.rich-text-content]:text-text-body [&_.rich-text-content_p]:mb-3 [&_.rich-text-content_h1]:mb-2 [&_.rich-text-content_h1]:text-[17px] [&_.rich-text-content_h2]:mb-2 [&_.rich-text-content_h2]:text-base [&_.rich-text-content_h3]:mb-1.5 [&_.rich-text-content_h3]:text-[15px] [&_.rich-text-content_ol]:mb-3 [&_.rich-text-content_ul]:mb-3"

@@ -3,13 +3,16 @@ defineProps({
     form: { type: Object, required: true },
     optionKeys: { type: Array, default: () => ["A", "B", "C", "D"] },
     size: { type: String, default: "md" },
+    required: { type: Boolean, default: true },
 });
 </script>
 
 <template>
     <div>
         <p class="text-label-md font-medium text-text-heading mb-2">
-            Pilihan Jawaban <span class="text-error-red">*</span>
+            Pilihan Jawaban
+            <span v-if="required" class="text-error-red">*</span>
+            <span v-else class="font-normal text-text-muted">(Opsional)</span>
         </p>
         <div :class="size === 'md' ? 'space-y-3' : 'space-y-2'">
             <div
@@ -30,7 +33,7 @@ defineProps({
                 <input
                     type="text"
                     v-model="form['pilihan_' + key.toLowerCase()]"
-                    required
+                    :required="required"
                     :placeholder="'Teks pilihan ' + key"
                     :class="[
                         'flex-1 px-4 py-2.5 border border-outline-variant text-body-md text-text-body focus:outline-none focus:border-secondary',

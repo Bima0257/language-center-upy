@@ -533,7 +533,9 @@ onUnmounted(() => {
                 :section-total-questions="jumlahSoal"
                 :total-answered="answeredTotal"
                 :total-questions="totalQuestions"
+                :show-petunjuk="adaPetunjuk"
                 @select-part="selectPart"
+                @show-petunjuk="showPetunjuk = true"
             />
 
             <div ref="contentAreaRef" class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-canvas p-3 sm:p-4 lg:p-5">
@@ -550,9 +552,7 @@ onUnmounted(() => {
                     :answers="answers"
                     :is-audio="isMaterialAudio"
                     :show-question-text="true"
-                    :show-petunjuk="adaPetunjuk"
                     @select-answer="selectAnswer"
-                    @show-petunjuk="showPetunjuk = true"
                 />
             </div>
         </div>

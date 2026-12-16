@@ -87,6 +87,13 @@ const aturanUrutanTeks = computed(() => {
     return 'Urutan soal pada section ini tidak dapat diubah. Hanya section Reading yang dapat diatur urutannya.';
 });
 
+function stripHtml(html) {
+    const div = document.createElement('div');
+    div.innerHTML = html || '';
+
+    return (div.textContent || '').trim();
+}
+
 function questionRowsFor(partUjianId) {
     return props.soalPerPart[partUjianId] || [];
 }
@@ -169,7 +176,7 @@ function buildBlocks(partUjianId) {
                 partSoalId,
                 materiSoalId,
                 title: materiSoalId
-                    ? (materiSoal?.judul || 'Materi Soal')
+                    ? (stripHtml(materiSoal?.judul) || 'Materi Soal')
                     : 'Soal Standalone',
                 isStandalone: materiSoalId === null,
                 hasAudio: Boolean(materiSoal?.url_audio),

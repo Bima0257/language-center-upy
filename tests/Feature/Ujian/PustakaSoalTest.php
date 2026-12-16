@@ -566,6 +566,69 @@ class PustakaSoalTest extends TestCase
         ));
     }
 
+    public function test_nomor_soal_sebelum_melanjutkan_antar_part_dan_section(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $sectionMenyimak = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Listening')
+            ->firstOrFail();
+        $sectionMembaca = Section::where('program_tes_id', $programTes->id)
+            ->where('nama', 'Reading')
+            ->firstOrFail();
+        $bankSoal = BankSoal::create([
+            'program_tes_id' => $programTes->id,
+            'nama' => 'Bank Soal Urutan Nomor '.uniqid(),
+            'aktif' => true,
+        ]);
+
+        $partMenyimakPertama = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $sectionMenyimak->id,
+            'nama' => 'Listening Part 1',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+        $partMenyimakKedua = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $sectionMenyimak->id,
+            'nama' => 'Listening Part 2',
+            'urutan' => 2,
+            'aktif' => true,
+        ]);
+        $partMembacaPertama = PartSoal::create([
+            'bank_soal_id' => $bankSoal->id,
+            'section_id' => $sectionMembaca->id,
+            'nama' => 'Reading Part 1',
+            'urutan' => 1,
+            'aktif' => true,
+        ]);
+
+        $this->buatSoalBank($bankSoal, $partMenyimakPertama, 'Soal listening 1', 1);
+        $this->buatSoalBank($bankSoal, $partMenyimakPertama, 'Soal listening 2', 2);
+        $this->buatSoalBank($bankSoal, $partMenyimakKedua, 'Soal listening 3', 1);
+        $this->buatSoalBank($bankSoal, $partMembacaPertama, 'Soal reading 1', 1);
+
+        $url = fn (Section $section, PartSoal $part): string => '/pustaka-soal?bank_soal_id='.$bankSoal->id
+            .'&section='.$section->id
+            .'&part_soal_id='.$part->id;
+
+        $pagePartPertama = $this->get($url($sectionMenyimak, $partMenyimakPertama))
+            ->assertOk()
+            ->inertiaPage();
+        $pagePartKedua = $this->get($url($sectionMenyimak, $partMenyimakKedua))
+            ->assertOk()
+            ->inertiaPage();
+        $pageSectionBerikutnya = $this->get($url($sectionMembaca, $partMembacaPertama))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(0, $pagePartPertama['props']['nomorSoalSebelum']);
+        $this->assertSame(2, $pagePartKedua['props']['nomorSoalSebelum']);
+        $this->assertSame(3, $pageSectionBerikutnya['props']['nomorSoalSebelum']);
+    }
+
     public function test_pustaka_soal_fallback_ke_section_aktif_jika_filter_tidak_valid(): void
     {
         $this->masukSebagai('admin');

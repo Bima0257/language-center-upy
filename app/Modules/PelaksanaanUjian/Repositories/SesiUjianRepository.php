@@ -467,6 +467,47 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         ];
     }
 
+    public function paginateRiwayatUntukPengguna(
+        string $penggunaId,
+        ModeUjian $mode,
+        ?string $pencarian,
+        int $perHalaman = 10,
+    ): LengthAwarePaginator {
+        return SesiUjian::query()
+            ->with([
+                'ujian.programTes',
+                'slotUjian.periodeUjian.ujian.programTes',
+            ])
+            ->where('pengguna_id', $penggunaId)
+            ->whereIn('status', [StatusSesi::SUBMITTED, StatusSesi::TERMINATED])
+            ->when(
+                $mode === ModeUjian::OFFICIAL,
+                fn (Builder $query) => $query->whereNotNull('slot_ujian_id'),
+            )
+            ->when(
+                $mode === ModeUjian::TRYOUT,
+                fn (Builder $query) => $query
+                    ->whereNull('slot_ujian_id')
+                    ->whereNotNull('ujian_id'),
+            )
+            ->when(filled($pencarian), function (Builder $query) use ($pencarian): void {
+                $query->where(function (Builder $query) use ($pencarian): void {
+                    $query->whereHas('ujian', fn (Builder $ujianQuery) => $ujianQuery
+                        ->where('judul', 'like', "%{$pencarian}%")
+                        ->orWhereHas('programTes', fn (Builder $programQuery) => $programQuery
+                            ->where('nama', 'like', "%{$pencarian}%")))
+                        ->orWhereHas('slotUjian.periodeUjian.ujian', fn (Builder $ujianQuery) => $ujianQuery
+                            ->where('judul', 'like', "%{$pencarian}%")
+                            ->orWhereHas('programTes', fn (Builder $programQuery) => $programQuery
+                                ->where('nama', 'like', "%{$pencarian}%")));
+                });
+            })
+            ->orderByRaw('COALESCE(diserahkan_pada, dihentikan_pada, created_at) DESC')
+            ->orderByDesc('id')
+            ->paginate($perHalaman)
+            ->withQueryString();
+    }
+
     public function riwayatUntukPeserta(string $penggunaId): Collection
     {
         return SesiUjian::with([

@@ -19,12 +19,11 @@ const props = defineProps({
     isAudio: { type: Boolean, default: false },
     showQuestionText: { type: Boolean, default: true },
     showAnswerKey: { type: Boolean, default: false },
-    showPetunjuk: { type: Boolean, default: false },
     isOffline: { type: Boolean, default: false },
     saveError: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["select-answer", "show-petunjuk", "retry-save"]);
+const emit = defineEmits(["select-answer", "retry-save"]);
 
 const layoutMode = computed(() => resolveExamContentLayout(props.materiSoal));
 
@@ -42,7 +41,6 @@ const questionPanelProps = computed(() => ({
     isAudio: props.isAudio,
     showQuestionText: props.showQuestionText,
     showAnswerKey: props.showAnswerKey,
-    showPetunjuk: props.showPetunjuk,
     isOffline: props.isOffline,
     saveError: props.saveError,
 }));
@@ -72,7 +70,6 @@ const questionPanelProps = computed(() => ({
                 <ExamQuestionPanel
                     v-bind="questionPanelProps"
                     @select-answer="emit('select-answer', $event)"
-                    @show-petunjuk="emit('show-petunjuk')"
                     @retry-save="emit('retry-save')"
                 />
             </template>
@@ -91,7 +88,6 @@ const questionPanelProps = computed(() => ({
                         v-bind="questionPanelProps"
                         embedded
                         @select-answer="emit('select-answer', $event)"
-                        @show-petunjuk="emit('show-petunjuk')"
                         @retry-save="emit('retry-save')"
                     />
                 </section>
@@ -101,7 +97,6 @@ const questionPanelProps = computed(() => ({
                 <ExamQuestionPanel
                     v-bind="questionPanelProps"
                     @select-answer="emit('select-answer', $event)"
-                    @show-petunjuk="emit('show-petunjuk')"
                     @retry-save="emit('retry-save')"
                 />
             </template>

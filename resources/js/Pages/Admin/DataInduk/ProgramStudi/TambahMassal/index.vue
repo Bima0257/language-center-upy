@@ -137,12 +137,12 @@ function submit() {
             Maksimal 10 program studi per sekali simpan. Nama dan kode harus unik di seluruh program studi.
         </p>
 
-        <div v-if="serverErrors.length" class="mt-4 rounded-2xl border border-error-red/30 bg-error-container/30 px-5 py-4 text-error-red text-body-md">
+        <div v-if="serverErrors.length" class="mt-4 rounded-2xl border border-error-red/30 bg-error-container/30 px-4 py-3.5 text-body-md text-error-red sm:px-5 sm:py-4">
             <p v-for="(error, index) in serverErrors" :key="index">{{ error }}</p>
         </div>
 
-        <div class="flex justify-end mt-6">
-            <BaseButton size="lg" :disabled="form.processing || programStudi.length === 0" @click="submit">
+        <div class="mt-6 flex justify-end">
+            <BaseButton size="lg" class="w-full sm:w-auto" :disabled="form.processing || programStudi.length === 0" @click="submit">
                 {{ form.processing ? 'Menyimpan...' : 'Simpan Semua' }}
             </BaseButton>
         </div>

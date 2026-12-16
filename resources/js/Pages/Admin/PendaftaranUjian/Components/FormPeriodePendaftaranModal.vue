@@ -15,7 +15,7 @@ const emit = defineEmits(['close', 'submit']);
 <template>
     <BaseModal
         :show="props.show"
-        max-width="3xl"
+        max-width="4xl"
         aria-labelledby="registration-period-modal-title"
         @close="emit('close')"
     >

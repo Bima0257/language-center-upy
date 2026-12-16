@@ -1,17 +1,14 @@
 <script setup>
-import { IconInfoCircle } from '@tabler/icons-vue';
-
 defineProps({
     currentNumber: { type: Number, default: 0 },
     totalQuestions: { type: Number, default: 0 },
     answered: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
-    showPetunjuk: { type: Boolean, default: false },
     isOffline: { type: Boolean, default: false },
     saveError: { type: Boolean, default: false },
 });
 
-defineEmits(['show-petunjuk', 'retry-save']);
+defineEmits(['retry-save']);
 </script>
 
 <template>
@@ -35,18 +32,7 @@ defineEmits(['show-petunjuk', 'retry-save']);
                 <strong class="font-semibold text-text-heading">{{ answered }}/{{ total }}</strong>
             </span>
 
-            <button
-                v-if="showPetunjuk"
-                type="button"
-                class="inline-flex items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-white px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
-                @click="$emit('show-petunjuk')"
-            >
-                <IconInfoCircle :size="13" />
-                Petunjuk
-            </button>
-
-            <span
-                v-if="isOffline"
+            <span v-if="isOffline"
                 class="rounded-full bg-warning-container px-2.5 py-1 text-[11px] font-semibold text-on-warning-container"
                 title="Jawaban disimpan sementara di perangkat ini"
             >

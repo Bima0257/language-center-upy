@@ -2,6 +2,7 @@
 
 namespace App\Modules\PelaksanaanUjian\Repositories\Contracts;
 
+use App\Enums\ModeUjian;
 use App\Models\SesiUjian;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -76,6 +77,13 @@ interface SesiUjianRepositoryInterface
      * @return array{tryoutSelesai: int, ujianResmiSelesai: int, rataRataSkor: float|null}
      */
     public function ringkasanHasilUntukPengguna(string $penggunaId): array;
+
+    public function paginateRiwayatUntukPengguna(
+        string $penggunaId,
+        ModeUjian $mode,
+        ?string $pencarian,
+        int $perHalaman = 10,
+    ): LengthAwarePaginator;
 
     /**
      * @param  array<int, string>  $slotUjianIds

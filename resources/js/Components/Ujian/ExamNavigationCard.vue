@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { IconInfoCircle } from "@tabler/icons-vue";
 
 const props = defineProps({
     sectionName: { type: String, default: "Section" },
@@ -11,9 +12,10 @@ const props = defineProps({
     sectionTotalQuestions: { type: Number, default: 0 },
     totalAnswered: { type: Number, default: 0 },
     totalQuestions: { type: Number, default: 0 },
+    showPetunjuk: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["select-part"]);
+const emit = defineEmits(["select-part", "show-petunjuk"]);
 
 const sectionProgressPercent = computed(() =>
     props.sectionTotalQuestions
@@ -69,10 +71,10 @@ const totalComplete = computed(
             ></span>
 
             <div
-                class="exam-part-tabs min-w-0 justify-self-center lg:col-start-3 lg:justify-self-start"
+                class="exam-part-tabs flex min-w-0 items-center gap-2 justify-self-center lg:col-start-3 lg:justify-self-start"
             >
                 <div
-                    class="exam-tabs-scroll flex max-w-full items-center overflow-x-auto rounded-full border p-0.5"
+                    class="exam-tabs-scroll flex min-w-0 max-w-full items-center overflow-x-auto rounded-full border p-0.5"
                 >
                     <button
                         v-for="part in partTabs"
@@ -90,6 +92,17 @@ const totalComplete = computed(
                         {{ part.label }}
                     </button>
                 </div>
+
+                <button
+                    v-if="showPetunjuk"
+                    type="button"
+                    class="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-white px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
+                    title="Lihat petunjuk section dan part"
+                    @click="emit('show-petunjuk')"
+                >
+                    <IconInfoCircle :size="13" />
+                    Petunjuk Part
+                </button>
             </div>
 
             <div

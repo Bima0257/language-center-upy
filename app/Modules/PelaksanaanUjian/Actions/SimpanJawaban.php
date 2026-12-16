@@ -64,6 +64,10 @@ class SimpanJawaban
             'D' => $soal->pilihan_d,
         ])->filter(fn (string $pilihan): bool => trim($pilihan) !== '')->keys()->all();
 
+        if ($pilihanTersedia === []) {
+            $pilihanTersedia = ['A', 'B', 'C', 'D'];
+        }
+
         if ($jawabanNormal !== null && ! in_array($jawabanNormal, $pilihanTersedia, true)) {
             throw ValidationException::withMessages([
                 'teks_jawaban' => 'Pilihan jawaban tidak valid untuk soal ini.',

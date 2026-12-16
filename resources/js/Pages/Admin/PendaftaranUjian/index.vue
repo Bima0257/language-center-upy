@@ -39,9 +39,9 @@ const form = useForm({
     periode_ujian_id: '',
     nama: '',
     tanggal_dibuka: '',
-    jam_dibuka: '',
+    jam_dibuka: '00:00',
     tanggal_ditutup: '',
-    jam_ditutup: '',
+    jam_ditutup: '23:59',
     aktif: true,
     catatan: '',
 });
@@ -263,7 +263,10 @@ function submit() {
 
         form.post(route('admin.pendaftaran-ujian.simpan'), {
             preserveScroll: true,
-            onSuccess: closeModal,
+            onSuccess: () => {
+                form.reset();
+                closeModal();
+            },
         });
 
         return;
