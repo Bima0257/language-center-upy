@@ -133,7 +133,14 @@ const partSoalUntukSection = computed(() => props.partSoal
         String(part.bank_soal_id) === String(bankSoalTerpilihId.value) &&
         String(part.section_id) === String(sectionTerpilih.value),
     )
-    .sort((left, right) => (left.urutan ?? 0) - (right.urutan ?? 0)));
+    .sort((left, right) => {
+        const urutanKiri = Number(left.urutan ?? 999999);
+        const urutanKanan = Number(right.urutan ?? 999999);
+
+        if (urutanKiri !== urutanKanan) return urutanKiri - urutanKanan;
+
+        return String(left.id).localeCompare(String(right.id));
+    }));
 
 function partTabLabel(part) {
     const sectionName = props.opsiSection.find(

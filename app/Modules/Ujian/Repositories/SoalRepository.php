@@ -204,6 +204,7 @@ class SoalRepository implements SoalRepositoryInterface
                 'teks_soal',
                 'kunci_jawaban',
                 'urutan',
+                'created_at',
             ])
             ->where('bank_soal_id', $bankId)
             ->orderBy('urutan')

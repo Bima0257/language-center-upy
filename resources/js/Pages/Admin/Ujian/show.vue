@@ -57,7 +57,8 @@ const pesanWaktu = computed(() => {
 
 const sectionTabs = computed(() => (props.ujian.part_ujian || []).map((partUjian) => ({
     value: String(partUjian.id),
-    label: `${partUjian.section?.nama || partUjian.judul || 'Section'} (${questionRowsFor(partUjian.id).length})`,
+    label: partUjian.section?.nama || partUjian.judul || 'Section',
+    count: questionRowsFor(partUjian.id).length,
 })));
 
 const activeSection = computed(() => (props.ujian.part_ujian || []).find(
@@ -127,7 +128,8 @@ const partTabs = computed(() => {
 
     return partIdsFor(partUjianId).map((partId) => ({
         value: partId,
-        label: `${partNameFor(partId)} (${questionRows.filter((row) => String(row.soal?.part_soal_id || 'none') === partId).length})`,
+        label: partNameFor(partId),
+        count: questionRows.filter((row) => String(row.soal?.part_soal_id || 'none') === partId).length,
     }));
 });
 

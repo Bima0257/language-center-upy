@@ -46,6 +46,10 @@ function isActiveTab(item) {
     return String(props.modelValue) === String(item.value);
 }
 
+function hasCount(item) {
+    return item.count !== undefined && item.count !== null;
+}
+
 function tabClasses(item) {
     if (isActiveTab(item)) {
         return '-mb-px bg-surface-white text-text-heading shadow-soft';
@@ -80,7 +84,7 @@ function tabClasses(item) {
                         :aria-selected="isActiveTab(item)"
                         :disabled="item.disabled"
                         :tabindex="isActiveTab(item) && !item.disabled ? 0 : -1"
-                        class="relative inline-flex h-11 min-w-28 max-w-56 shrink-0 items-center justify-center truncate rounded-t-xl pl-5 pr-5 text-label-md font-semibold transition-all duration-150 focus:z-20 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+                        class="relative inline-flex h-11 min-w-28 max-w-56 shrink-0 items-center justify-center gap-2 rounded-t-xl pl-5 pr-5 text-label-md font-semibold transition-all duration-150 focus:z-20 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
                         :class="[
                             tabClasses(item),
                             activeAction && isActiveTab(item) && $slots['active-action']
@@ -90,13 +94,20 @@ function tabClasses(item) {
                         @click="emit('update:modelValue', item.value)"
                         @keydown="onKeydown($event, index)"
                     >
-                        <template v-if="item.mobileLabel">
+                        <span v-if="item.mobileLabel" class="min-w-0 truncate">
                             <span class="sm:hidden">{{ item.mobileLabel }}</span>
                             <span class="hidden sm:inline">{{ item.label }}</span>
-                        </template>
-                        <template v-else>
-                            {{ item.label }}
-                        </template>
+                        </span>
+                        <span v-else class="min-w-0 truncate">{{ item.label }}</span>
+                        <span
+                            v-if="hasCount(item)"
+                            class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[11px] font-semibold leading-none tabular-nums"
+                            :class="isActiveTab(item)
+                                ? 'bg-primary-container text-on-primary-container'
+                                : 'bg-surface-container-high text-text-muted'"
+                        >
+                            {{ item.count }}
+                        </span>
                     </button>
                     <div
                         v-if="activeAction && isActiveTab(item) && $slots['active-action']"

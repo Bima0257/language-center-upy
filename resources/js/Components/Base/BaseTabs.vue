@@ -20,6 +20,22 @@ function isActiveTab(item) {
     return String(props.modelValue) === String(item.value);
 }
 
+function hasCount(item) {
+    return item.count !== undefined && item.count !== null;
+}
+
+function countClasses(item) {
+    if (isUnderline.value) {
+        return isActiveTab(item)
+            ? 'bg-primary-container text-on-primary-container'
+            : 'bg-surface-container-high text-text-muted';
+    }
+
+    return isActiveTab(item)
+        ? 'bg-on-primary/20 text-on-primary'
+        : 'bg-surface-container-high text-text-muted';
+}
+
 function isFocusableTab(item, index) {
     if (item.disabled) return false;
 
@@ -142,7 +158,14 @@ const buttonBaseClass = computed(() => {
                     :size="16"
                     aria-hidden="true"
                 />
-                {{ item.label }}
+                <span class="truncate">{{ item.label }}</span>
+                <span
+                    v-if="hasCount(item)"
+                    class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[11px] font-semibold leading-none tabular-nums"
+                    :class="countClasses(item)"
+                >
+                    {{ item.count }}
+                </span>
             </button>
             <div
                 v-if="props.activeAction && isActiveTab(item) && $slots['active-action']"

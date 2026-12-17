@@ -123,9 +123,9 @@ function onQuestionSort() {
                 <div
                     v-for="block in displayBlocks"
                     :key="block.key"
-                    class="rounded-2xl border border-outline-variant/40 bg-surface-white"
+                    class="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-low/40"
                 >
-                    <div class="flex flex-wrap items-center gap-2 border-b border-outline-variant/30 px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-2 border-b border-outline-variant/40 bg-surface-container-low px-4 py-3">
                         <span class="inline-block rounded-full bg-pastel-purple/40 px-3 py-1 text-label-md font-semibold text-text-heading">
                             {{ block.title }}
                         </span>

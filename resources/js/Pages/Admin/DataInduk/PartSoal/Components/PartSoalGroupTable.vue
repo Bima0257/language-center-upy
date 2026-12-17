@@ -1,5 +1,5 @@
 <script setup>
-import { IconBook, IconEdit, IconEye, IconGripVertical, IconLock, IconTrash } from '@tabler/icons-vue';
+import { IconBook, IconEdit, IconEye, IconGripVertical, IconTrash } from '@tabler/icons-vue';
 import draggable from 'vuedraggable';
 import { computed, ref } from 'vue';
 
@@ -99,37 +99,40 @@ const hasLockedPart = computed(() =>
                                     </BaseButton>
 
                                     <template v-if="canUpdate || canDelete">
-                                        <div v-if="element.dipakai_ujian_aktif" class="flex items-center gap-1.5 text-label-md text-warning">
-                                            <IconLock :size="16" />
-                                            <span>Dikunci ujian aktif</span>
-                                        </div>
-                                        <template v-else>
-                                            <BaseButton
-                                                v-if="canUpdate"
-                                                variant="secondary"
-                                                icon-only
-                                                title="Ubah"
-                                                aria-label="Ubah"
-                                                @click="emit('edit', element)"
-                                            >
-                                                <IconEdit :size="16" />
-                                            </BaseButton>
-                                            <BaseButton
-                                                v-if="canDelete"
-                                                variant="danger"
-                                                icon-only
-                                                :disabled="Number(element.soal_count || 0) > 0"
-                                                :title="Number(element.soal_count || 0) > 0
+                                        <BaseButton
+                                            v-if="canUpdate"
+                                            variant="secondary"
+                                            icon-only
+                                            :disabled="element.dipakai_ujian_aktif"
+                                            :title="element.dipakai_ujian_aktif
+                                                ? 'Tidak bisa diubah karena part dipakai ujian aktif'
+                                                : 'Ubah'"
+                                            :aria-label="element.dipakai_ujian_aktif
+                                                ? 'Tidak bisa diubah karena part dipakai ujian aktif'
+                                                : 'Ubah'"
+                                            @click="emit('edit', element)"
+                                        >
+                                            <IconEdit :size="16" />
+                                        </BaseButton>
+                                        <BaseButton
+                                            v-if="canDelete"
+                                            variant="danger"
+                                            icon-only
+                                            :disabled="element.dipakai_ujian_aktif || Number(element.soal_count || 0) > 0"
+                                            :title="element.dipakai_ujian_aktif
+                                                ? 'Tidak bisa dihapus karena part dipakai ujian aktif'
+                                                : Number(element.soal_count || 0) > 0
                                                     ? 'Tidak bisa dihapus karena masih memiliki soal'
                                                     : 'Hapus'"
-                                                :aria-label="Number(element.soal_count || 0) > 0
+                                            :aria-label="element.dipakai_ujian_aktif
+                                                ? 'Tidak bisa dihapus karena part dipakai ujian aktif'
+                                                : Number(element.soal_count || 0) > 0
                                                     ? 'Tidak bisa dihapus karena masih memiliki soal'
                                                     : 'Hapus'"
-                                                @click="emit('delete', element)"
-                                            >
-                                                <IconTrash :size="16" />
-                                            </BaseButton>
-                                        </template>
+                                            @click="emit('delete', element)"
+                                        >
+                                            <IconTrash :size="16" />
+                                        </BaseButton>
                                     </template>
                                 </div>
                             </td>

@@ -270,9 +270,47 @@ class LayananSoal
 
         $soal = $this->soalRepo->semuaKunciJawabanUntukBank($bankSoal->id)
             ->sort(function (Soal $kiri, Soal $kanan): int {
-                $waktuKiri = $kiri->created_at?->format('Y-m-d H:i:s.u') ?? '';
-                $waktuKanan = $kanan->created_at?->format('Y-m-d H:i:s.u') ?? '';
-                $waktu = strcmp($waktuKiri, $waktuKanan);
+                $urutanSection = ((int) $kiri->section->urutan) <=> ((int) $kanan->section->urutan);
+
+                if ($urutanSection !== 0) {
+                    return $urutanSection;
+                }
+
+                $namaSection = strcmp((string) $kiri->section->nama, (string) $kanan->section->nama);
+
+                if ($namaSection !== 0) {
+                    return $namaSection;
+                }
+
+                $partKiri = $kiri->partSoal;
+                $partKanan = $kanan->partSoal;
+
+                if ($partKiri === null || $partKanan === null) {
+                    if ($partKiri === $partKanan) {
+                        // kedua soal sama-sama tanpa part; lanjut ke urutan waktu
+                    } elseif ($partKiri === null) {
+                        return 1;
+                    } else {
+                        return -1;
+                    }
+                } else {
+                    $urutanPart = ((int) $partKiri->urutan) <=> ((int) $partKanan->urutan);
+
+                    if ($urutanPart !== 0) {
+                        return $urutanPart;
+                    }
+
+                    $idPart = strcmp((string) $partKiri->id, (string) $partKanan->id);
+
+                    if ($idPart !== 0) {
+                        return $idPart;
+                    }
+                }
+
+                $waktu = strcmp(
+                    $kiri->created_at?->format('Y-m-d H:i:s.u') ?? '',
+                    $kanan->created_at?->format('Y-m-d H:i:s.u') ?? '',
+                );
 
                 if ($waktu !== 0) {
                     return $waktu;
