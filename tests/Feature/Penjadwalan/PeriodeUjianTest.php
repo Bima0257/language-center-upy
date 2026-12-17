@@ -712,19 +712,33 @@ class PeriodeUjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $periodeUjian = PeriodeUjian::first();
-        $existing = SlotUjian::where('periode_ujian_id', $periodeUjian->id)->first();
-        $jumlahSlotAwal = SlotUjian::where('periode_ujian_id', $periodeUjian->id)->count();
+        $periodeUjian = PeriodeUjian::create([
+            'ujian_id' => $this->ujian()->id,
+            'judul' => 'Periode Slot Tumpang Tindih',
+            'tanggal_mulai' => now()->addDays(100)->toDateString(),
+            'tanggal_selesai' => now()->addDays(102)->toDateString(),
+            'aktif' => true,
+        ]);
+        $tanggal = now()->addDays(101)->toDateString();
+        SlotUjian::create([
+            'periode_ujian_id' => $periodeUjian->id,
+            'tanggal' => $tanggal,
+            'waktu_mulai' => '09:00:00',
+            'waktu_selesai' => '11:00:00',
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
 
         $this->post("/admin/periode-ujian/{$periodeUjian->id}/slot", [
-            'tanggal' => $existing->tanggal->format('Y-m-d'),
-            'waktu_mulai' => substr((string) $existing->waktu_mulai, 0, 5),
-            'waktu_selesai' => substr((string) $existing->waktu_selesai, 0, 5),
+            'tanggal' => $tanggal,
+            'waktu_mulai' => '09:00',
+            'waktu_selesai' => '11:00',
             'kapasitas_peserta' => 30,
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('error');
 
         $this->assertSame(
-            $jumlahSlotAwal,
+            1,
             SlotUjian::where('periode_ujian_id', $periodeUjian->id)->count(),
         );
     }

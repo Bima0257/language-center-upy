@@ -310,22 +310,36 @@ watch(currentQuestionIndex, (value) => {
 const mapGroups = computed(() => {
     if (!currentQuestions.value.length) return [];
 
-    const sectionName = currentQuestion.value?.section?.nama
-        || activeSection.value?.nama
-        || "Section";
+    const groups = new Map();
+    const sectionName = activeSection.value?.nama || "Section";
+    const sectionKode = activeSection.value?.kode || null;
 
-    return [
-        {
-            section: { nama: sectionName },
-            partSoal: { nama: currentPartName.value || "Question" },
-            nomorMulai: 1,
-            jumlahSoal: currentQuestions.value.length,
-            soal: currentQuestions.value.map((question, index) => ({
-                id: question.id,
-                nomor_global: index + 1,
-            })),
-        },
-    ];
+    currentQuestions.value.forEach((question, index) => {
+        const key = question._part_key || "none";
+
+        if (!groups.has(key)) {
+            groups.set(key, {
+                section: { nama: sectionName, kode: sectionKode },
+                partSoal: {
+                    id: question.part_soal?.id || null,
+                    nama: question.part_soal?.nama || "Standalone Question",
+                },
+                nomorMulai: index + 1,
+                jumlahSoal: 0,
+                soal: [],
+            });
+        }
+
+        const group = groups.get(key);
+
+        group.soal.push({
+            id: question.id,
+            nomor_global: index + 1,
+        });
+        group.jumlahSoal = group.soal.length;
+    });
+
+    return [...groups.values()];
 });
 
 const demoSelesai = ref(false);
