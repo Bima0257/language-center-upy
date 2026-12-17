@@ -118,6 +118,7 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
                             ></span>
                             <span class="hidden sm:inline">{{ sesiUjian.pengguna?.name || 'Participant' }}</span>
                         </div>
+                        <slot name="header-actions" />
                         <button
                             v-if="showThemeToggle"
                             type="button"

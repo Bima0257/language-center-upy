@@ -97,7 +97,6 @@ const gridClass = computed(() => {
 });
 
 const supportLinks = [
-    { label: 'Verifikasi Sertifikat', href: route('sertifikat.scan') },
     { label: 'Panduan', href: '#how-it-works' },
     { label: 'Bantuan', href: '#faq' },
 ];

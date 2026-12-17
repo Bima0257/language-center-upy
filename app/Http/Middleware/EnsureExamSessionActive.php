@@ -33,6 +33,11 @@ class EnsureExamSessionActive
                 ], 409);
             }
 
+            if (! $dihentikan && $sesiUjian->status === StatusSesi::SUBMITTED) {
+                return to_route('ujian.hasil', $sesiUjian->id)
+                    ->with('success', 'Ujian sudah disubmit sebelumnya.');
+            }
+
             $pesanDasbor = $dihentikan && filled($sesiUjian->alasan_penghentian)
                 ? "{$pesan} Alasan: {$sesiUjian->alasan_penghentian}"
                 : $pesan;

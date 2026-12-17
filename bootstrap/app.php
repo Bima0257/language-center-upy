@@ -6,6 +6,7 @@ use App\Http\Middleware\EnforceRoutePermission;
 use App\Http\Middleware\EnsureDesktopDevice;
 use App\Http\Middleware\EnsureExamReady;
 use App\Http\Middleware\EnsureExamSessionActive;
+use App\Http\Middleware\EnsureGooglePasswordSet;
 use App\Http\Middleware\EnsureSessionIsCurrent;
 use App\Http\Middleware\EnsureUserActive;
 use App\Http\Middleware\EnsureVerified;
@@ -44,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => CheckRole::class,
             'route.permission' => EnforceRoutePermission::class,
             'verified.user' => EnsureVerified::class,
+            'google.password' => EnsureGooglePasswordSet::class,
             'exam.session.active' => EnsureExamSessionActive::class,
             'exam.desktop' => EnsureDesktopDevice::class,
             'exam.ready' => EnsureExamReady::class,

@@ -18,13 +18,13 @@ const props = defineProps({
 const emit = defineEmits(['submit', 'open-koreksi', 'terminate']);
 
 const reviewOptions = [
-    { id: 'sah', name: 'Sah' },
-    { id: 'tidak_sah', name: 'Tidak Sah' },
+    { id: 'sah', name: 'Valid' },
+    { id: 'tidak_sah', name: 'Tidak Valid' },
 ];
 
 const reviewStatusLabels = {
-    sah: 'Sah',
-    tidak_sah: 'Tidak Sah',
+    sah: 'Valid',
+    tidak_sah: 'Tidak Valid',
 };
 
 const reviewStatusVariants = {
@@ -56,8 +56,8 @@ function formatDateTime(value) {
     <BaseCard padding="p-4" class="h-full">
         <h2 class="mb-2 text-title-lg font-semibold text-text-heading">Keputusan Tinjauan</h2>
         <p class="mb-3 text-label-md leading-relaxed text-text-muted">
-            Keputusan <strong>Sah</strong> menerbitkan sertifikat bila peserta lulus.
-            Keputusan <strong>Tidak Sah</strong> mencabut sertifikat dan membuka kesempatan ujian ulang.
+            Keputusan <strong>Valid</strong> menerbitkan sertifikat bila peserta lulus.
+            Keputusan <strong>Tidak Valid</strong> mencabut sertifikat dan membuka kesempatan ujian ulang.
         </p>
 
         <form
@@ -95,7 +95,7 @@ function formatDateTime(value) {
                 />
                 <p class="mt-1 text-xs text-text-muted">
                     {{ catatanWajib
-                        ? 'Wajib diisi untuk keputusan tidak sah.'
+                        ? 'Wajib diisi untuk keputusan tidak valid.'
                         : 'Opsional, maksimal 2000 karakter.' }}
                 </p>
                 <p v-if="form.errors.catatan_tinjauan" class="mt-1 text-xs text-error-red">

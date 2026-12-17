@@ -59,7 +59,7 @@ class TinjauSesi
                         'sertifikat_error' => $exception->getMessage(),
                     ]);
 
-                    Log::error('Gagal menerbitkan sertifikat setelah keputusan Sah.', [
+                    Log::error('Gagal menerbitkan sertifikat setelah keputusan Valid.', [
                         'sesi_ujian_id' => $sesi->id,
                         'error' => $exception->getMessage(),
                     ]);
@@ -83,8 +83,8 @@ class TinjauSesi
                 ->log('review:'.$keputusan->status);
 
             $labelKeputusan = match ($keputusan->status) {
-                'sah' => 'Sah',
-                'tidak_sah' => 'Tidak sah',
+                'sah' => 'Valid',
+                'tidak_sah' => 'Tidak Valid',
                 default => $keputusan->status,
             };
 

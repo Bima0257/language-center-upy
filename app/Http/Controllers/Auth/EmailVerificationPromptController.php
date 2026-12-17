@@ -24,8 +24,14 @@ class EmailVerificationPromptController extends Controller
         /** @var Pengguna $pengguna */
         $pengguna = $request->user();
 
-        return $pengguna->hasVerifiedEmail()
-                    ? $this->tujuanSetelahAutentikasi->redirect($request, $pengguna)
-                    : Inertia::render('Auth/VerifyEmail/index', ['status' => session('status')]);
+        if (! $pengguna->hasVerifiedEmail()) {
+            return Inertia::render('Auth/VerifyEmail/index', ['status' => session('status')]);
+        }
+
+        if (! $pengguna->profilTerverifikasi()) {
+            return redirect()->route('onboarding.verify-identity');
+        }
+
+        return $this->tujuanSetelahAutentikasi->redirect($request, $pengguna);
     }
 }

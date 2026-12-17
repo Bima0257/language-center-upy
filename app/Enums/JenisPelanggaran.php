@@ -16,6 +16,8 @@ enum JenisPelanggaran: string
     case HEARTBEAT_LOST = 'heartbeat_lost';
     case WINDOW_BLUR = 'window_blur';
     case PRINT_ATTEMPT = 'print_attempt';
+    case REFRESH = 'refresh';
+    case BROWSER_SHORTCUT = 'browser_shortcut';
 
     /**
      * Tingkat bawaan untuk jenis pelanggaran ini.
@@ -30,6 +32,8 @@ enum JenisPelanggaran: string
             self::COPY_PASTE => TingkatPelanggaran::MAJOR,
             self::DEVTOOLS => TingkatPelanggaran::MAJOR,
             self::PRINT_ATTEMPT => TingkatPelanggaran::MAJOR,
+            self::REFRESH => TingkatPelanggaran::MINOR,
+            self::BROWSER_SHORTCUT => TingkatPelanggaran::MINOR,
             self::HEARTBEAT_LOST => TingkatPelanggaran::CRITICAL,
             self::MULTIPLE_LOGIN => TingkatPelanggaran::CRITICAL,
         };

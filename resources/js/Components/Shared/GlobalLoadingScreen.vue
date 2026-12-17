@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useGlobalLoading } from '@/Composables/useGlobalLoading';
 
-const { isVisible } = useGlobalLoading();
+const { isVisible, message } = useGlobalLoading();
 const dialog = ref(null);
 let previouslyFocusedElement = null;
 
@@ -76,6 +76,16 @@ onBeforeUnmount(closeDialog);
                 >
                     UPY Language Test
                 </h1>
+                <p
+                    v-if="message"
+                    id="global-loading-message"
+                    class="mt-3 text-body-md font-medium text-text-body"
+                    role="status"
+                    aria-live="polite"
+                    lang="en"
+                >
+                    {{ message }}
+                </p>
                 <div
                     id="global-loading-description"
                     class="mt-4 flex items-center gap-2"
@@ -83,7 +93,7 @@ onBeforeUnmount(closeDialog);
                     aria-live="polite"
                     aria-busy="true"
                 >
-                    <span class="sr-only">Memproses permintaan, mohon tunggu.</span>
+                    <span v-if="!message" class="sr-only">Memproses permintaan, mohon tunggu.</span>
                     <span
                         v-for="dot in 3"
                         :key="dot"

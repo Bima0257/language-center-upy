@@ -9,8 +9,8 @@ defineProps({
 defineEmits(['close', 'submit']);
 
 const reviewOptions = [
-    { id: 'sah', name: 'Sah' },
-    { id: 'tidak_sah', name: 'Tidak Sah' },
+    { id: 'sah', name: 'Valid' },
+    { id: 'tidak_sah', name: 'Tidak Valid' },
 ];
 </script>
 

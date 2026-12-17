@@ -2,20 +2,20 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
-use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Foundation\Http\FormRequest;
 
-class VerifikasiEmailRequest extends EmailVerificationRequest
+class VerifikasiEmailRequest extends FormRequest
 {
-    protected function failedAuthorization(): never
+    public function authorize(): bool
     {
-        throw new HttpResponseException(
-            redirect()
-                ->route('verification.notice')
-                ->with(
-                    'error',
-                    'Tautan verifikasi tidak valid atau sudah kedaluwarsa. Silakan kirim ulang email verifikasi.',
-                ),
-        );
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [];
     }
 }

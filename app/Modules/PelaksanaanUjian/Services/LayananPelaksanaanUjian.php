@@ -2,13 +2,16 @@
 
 namespace App\Modules\PelaksanaanUjian\Services;
 
+use App\Exceptions\PesanPenggunaException;
 use App\Models\Jawaban;
+use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Models\Soal;
 use App\Models\Ujian;
 use App\Modules\Ujian\Repositories\Contracts\PartUjianRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\SoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
+use App\Modules\Ujian\Services\LayananAsetUjian;
 use App\Modules\Ujian\Services\LayananKebijakanMateriSoal;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -19,6 +22,7 @@ class LayananPelaksanaanUjian
         private SoalRepositoryInterface $soalRepo,
         private UjianRepositoryInterface $ujianRepo,
         private LayananKebijakanMateriSoal $kebijakanMateri,
+        private LayananAsetUjian $layananAset,
     ) {}
 
     /**
@@ -47,7 +51,13 @@ class LayananPelaksanaanUjian
             ->temukanDenganIdDenganMateriSoal($idSoal)
             ->sortBy(fn (Soal $dataSoal): int => $urutanSoal[$dataSoal->id] ?? PHP_INT_MAX)
             ->values()
-            ->each(function (Soal $dataSoal) use ($materi): void {
+            ->each(function (Soal $dataSoal) use ($materi, $urutanSoal): void {
+                $posisi = $urutanSoal[$dataSoal->id] ?? null;
+
+                if ($posisi !== null) {
+                    $dataSoal->urutan = $posisi + 1;
+                }
+
                 if ($materi !== null) {
                     $dataSoal->materi = $materi;
                 }
@@ -83,6 +93,14 @@ class LayananPelaksanaanUjian
         }
 
         return $this->soalRepo->temukanDenganIdDenganMateriSoal([$soalId])->first();
+    }
+
+    public function materiAudioDalamSectionAktif(SesiUjian $sesi, string $materiSoalId): bool
+    {
+        return $this->soalUntukSesi($sesi)
+            ->contains(fn (Soal $soal): bool => $soal->materi_soal_id === $materiSoalId
+                && $soal->materi === 'audio'
+                && $soal->materiSoal?->memiliki_audio === true);
     }
 
     /**
@@ -146,6 +164,36 @@ class LayananPelaksanaanUjian
     public function soalUntukUjian(Ujian $ujian): Collection
     {
         return $this->kumpulkanSoalUntukUjian($ujian, false);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function daftarAsetUjian(Ujian $ujian): array
+    {
+        return $this->layananAset->dariSoal($this->soalUntukUjian($ujian));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function daftarAsetTryout(Pengguna $pengguna, string $ujianId): array
+    {
+        $ujian = $this->ujianRepo->temukanTryout($ujianId);
+
+        if ($ujian === null || ! $ujian->aktif || ! $ujian->programTes->aktif) {
+            throw new PesanPenggunaException('Ujian tryout tidak tersedia atau sudah tidak aktif.');
+        }
+
+        if (! $pengguna->adalahPesertaUjian()) {
+            throw new PesanPenggunaException('Hanya peserta ujian yang dapat mengikuti tryout.');
+        }
+
+        if (! $ujian->terbukaUntuk($pengguna)) {
+            throw new PesanPenggunaException('Ujian ini tidak tersedia untuk program studi Anda.');
+        }
+
+        return $this->daftarAsetUjian($ujian);
     }
 
     /**

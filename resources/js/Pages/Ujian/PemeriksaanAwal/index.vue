@@ -6,11 +6,25 @@ import DeviceCheckSection from '@/Pages/Ujian/PemeriksaanAwal/Components/DeviceC
 import CameraCheckSection from '@/Pages/Ujian/PemeriksaanAwal/Components/CameraCheckSection.vue';
 import SelfieCaptureSection from '@/Pages/Ujian/PemeriksaanAwal/Components/SelfieCaptureSection.vue';
 import ConnectionCheckSection from '@/Pages/Ujian/PemeriksaanAwal/Components/ConnectionCheckSection.vue';
+import { useGlobalLoading } from '@/Composables/useGlobalLoading';
+import { useToast } from '@/Composables/useToast';
+import {
+    PREPARING_EXAM_ERROR,
+    PREPARING_EXAM_MESSAGE,
+    usePreloadAsetUjian,
+} from '@/Modules/UjianModule/Composables/usePreloadAsetUjian';
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
 const props = defineProps({
     slotUjian: { type: Object, required: true },
+    asetUjian: { type: Array, default: () => [] },
 });
+
+const toast = useToast();
+const { beginGlobalLoading, endGlobalLoading } = useGlobalLoading();
+const { preload } = usePreloadAsetUjian();
+const sedangMenyiapkan = ref(false);
+let tokenLoadingMulai = null;
 
 const selfieSectionRef = ref(null);
 const photoPreview = ref(null);
@@ -153,12 +167,43 @@ function stopTracks() {
     }
 }
 
-function startExam() {
+function selesaikanLoadingMulai() {
+    if (tokenLoadingMulai === null) return;
+
+    endGlobalLoading(tokenLoadingMulai);
+    tokenLoadingMulai = null;
+    sedangMenyiapkan.value = false;
+}
+
+async function startExam() {
+    if (sedangMenyiapkan.value || form.processing) return;
+
     form.jenis_perangkat = deviceType.value;
     form.agen_pengguna_perangkat = navigator.userAgent || '';
     form.platform_perangkat = navigator.platform || navigator.userAgentData?.platform || '';
     form.max_touch_points = Number(navigator.maxTouchPoints || 0);
-    form.post(route('ujian.mulai', props.slotUjian.id));
+
+    sedangMenyiapkan.value = true;
+    tokenLoadingMulai = beginGlobalLoading({
+        message: PREPARING_EXAM_MESSAGE,
+        timeout: 0,
+    });
+
+    try {
+        await preload(props.asetUjian);
+    } catch (error) {
+        selesaikanLoadingMulai();
+
+        if (error?.name === 'AbortError') return;
+
+        toast.error(error?.message || PREPARING_EXAM_ERROR);
+
+        return;
+    }
+
+    form.post(route('ujian.mulai', props.slotUjian.id), {
+        onFinish: () => selesaikanLoadingMulai(),
+    });
 }
 
 onMounted(() => {
@@ -169,6 +214,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     stopTracks();
+    selesaikanLoadingMulai();
     connectionController?.abort();
     window.removeEventListener('online', checkConnection);
     window.removeEventListener('offline', tandaiKoneksiTerputus);
@@ -218,7 +264,7 @@ detectDevice();
 
                     <BaseButton
                         @click="startExam"
-                        :disabled="!allChecked || form.processing"
+                        :disabled="!allChecked || form.processing || sedangMenyiapkan"
                         size="xl"
                         class="w-full"
                     >

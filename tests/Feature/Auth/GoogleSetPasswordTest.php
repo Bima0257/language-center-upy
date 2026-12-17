@@ -27,6 +27,60 @@ class GoogleSetPasswordTest extends TestCase
             ->assertForbidden();
     }
 
+    private function buatPenggunaGoogleTanpaPassword(string $email, string $googleId): Pengguna
+    {
+        $pengguna = Pengguna::create([
+            'name' => 'Google Tanpa Password',
+            'email' => $email,
+            'password' => 'password-acak-awal',
+            'google_id' => $googleId,
+            'email_verified_at' => now(),
+            'status' => true,
+            'aktif' => true,
+        ]);
+
+        $pengguna->assignRole('peserta');
+
+        return $pengguna;
+    }
+
+    public function test_akun_google_tanpa_password_tidak_dapat_mengakses_lengkapi_identitas(): void
+    {
+        $pengguna = $this->buatPenggunaGoogleTanpaPassword('google-belum-password@ept.test', 'google-belum-password');
+
+        $this->actingAs($pengguna)
+            ->get(route('onboarding.verify-identity'))
+            ->assertRedirect(route('google.set-password'));
+    }
+
+    public function test_akun_google_tanpa_password_tidak_dapat_mengakses_dasbor(): void
+    {
+        $pengguna = $this->buatPenggunaGoogleTanpaPassword('google-belum-dasbor@ept.test', 'google-belum-dasbor');
+
+        $this->actingAs($pengguna)
+            ->get(route('dasbor'))
+            ->assertRedirect(route('google.set-password'));
+    }
+
+    public function test_upload_identitas_ditolak_sebelum_password_dibuat(): void
+    {
+        $pengguna = $this->buatPenggunaGoogleTanpaPassword('google-belum-upload@ept.test', 'google-belum-upload');
+
+        $this->actingAs($pengguna)
+            ->post(route('onboarding.upload-identity'), [])
+            ->assertRedirect(route('google.set-password'));
+    }
+
+    public function test_akun_google_sudah_membuat_password_dapat_membuka_lengkapi_identitas(): void
+    {
+        $pengguna = $this->buatPenggunaGoogleTanpaPassword('google-sudah-password@ept.test', 'google-sudah-password');
+        $pengguna->forceFill(['password_set_at' => now()])->save();
+
+        $this->actingAs($pengguna)
+            ->get(route('onboarding.verify-identity'))
+            ->assertOk();
+    }
+
     public function test_user_google_tanpa_password_dapat_set_password_tanpa_session(): void
     {
         $pengguna = Pengguna::create([

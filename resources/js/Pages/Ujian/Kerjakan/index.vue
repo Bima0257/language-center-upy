@@ -9,14 +9,16 @@ import ModalSesiDihentikan from "@/Pages/Ujian/Kerjakan/Components/ModalSesiDihe
 import ViolationStatusBanner from "@/Pages/Ujian/Kerjakan/Components/ViolationStatusBanner.vue";
 import QuestionNavigation from "@/Components/Ujian/QuestionNavigation.vue";
 import SubmitConfirmationModal from "@/Pages/Ujian/Kerjakan/Components/SubmitConfirmationModal.vue";
+import ExitTryoutModal from "@/Pages/Ujian/Kerjakan/Components/ExitTryoutModal.vue";
 import PetunjukUjianModal from "@/Components/Ujian/PetunjukUjianModal.vue";
-import { IconMaximize } from "@tabler/icons-vue";
+import { IconLogout, IconMaximize } from "@tabler/icons-vue";
 import { useToast } from "@/Composables/useToast";
 import { useTheme } from "@/Composables/useTheme";
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { usePengaturWaktuUjian } from "@/Modules/UjianModule/Composables/usePengaturWaktuUjian.js";
 import { useKeamananUjian } from "@/Modules/UjianModule/Composables/useKeamananUjian.js";
 import { useSimpanOtomatis } from "@/Modules/UjianModule/Composables/useSimpanOtomatis.js";
+import { usePemutaranAudioUjian } from "@/Modules/UjianModule/Composables/usePemutaranAudioUjian.js";
 import axios from "axios";
 
 const props = defineProps({
@@ -26,6 +28,7 @@ const props = defineProps({
         type: Object,
         default: () => ({ total: 0, terjawab: 0 }),
     },
+    audioTerputar: { type: Array, default: () => [] },
     waktu: { type: Object, default: () => ({}) },
 });
 
@@ -33,13 +36,12 @@ const toast = useToast();
 const { isDark, toggleTheme } = useTheme();
 
 const partUjianAktif = computed(() => props.sesiUjian.part_ujian_aktif);
+const isTryout = computed(() => !props.sesiUjian.slot_ujian_id);
 
 const currentQuestions = computed(() => {
     const sectionId = partUjianAktif.value?.section_id;
     if (!sectionId) return props.soalBank;
-    return props.soalBank
-        .filter((q) => q.section_id === sectionId)
-        .sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
+    return props.soalBank.filter((q) => q.section_id === sectionId);
 });
 
 const jumlahSoal = computed(() => currentQuestions.value.length);
@@ -306,6 +308,47 @@ const {
     onSesiDihentikan: (data) => tanganiSesiDihentikan(data),
 });
 
+const {
+    audioTerputar,
+    audioAktifId,
+    adaAudioAktif,
+    tandaiSudahDiputar,
+    mulaiPutarAudio,
+    selesaikanAudio,
+    lepasKunciAudio,
+    sinkronkanDaftarAudio,
+} = usePemutaranAudioUjian({
+    daftarAwal: props.audioTerputar,
+});
+
+watch(
+    () => props.audioTerputar,
+    (daftar) => sinkronkanDaftarAudio(daftar),
+);
+
+function tanganiAudioMulai(materiId) {
+    mulaiPutarAudio(materiId);
+}
+
+function tanganiAudioSelesai(materiId) {
+    selesaikanAudio(materiId);
+}
+
+function tanganiAudioSudahDiputar(materiId) {
+    tandaiSudahDiputar(materiId);
+}
+
+function tanganiAudioError(pesan) {
+    if (pesan) toast.error(pesan);
+}
+
+function pastikanTidakAdaAudioAktif() {
+    if (!adaAudioAktif.value) return true;
+
+    toast.warning("Finish the currently playing audio first.");
+    return false;
+}
+
 const currentQuestion = computed(
     () => currentQuestions.value[currentQuestionIndex.value] || null,
 );
@@ -347,6 +390,8 @@ const currentPartKey = computed(() => {
 const showViolationModal = ref(false);
 const currentViolation = ref(null);
 const showSubmitConfirm = ref(false);
+const showExitTryoutConfirm = ref(false);
+const sedangKeluar = ref(false);
 const showGridModal = ref(false);
 const showSesiDihentikan = ref(false);
 const alasanPenghentian = ref("");
@@ -457,6 +502,7 @@ watch(
 function tanganiSesiDihentikan(data = {}) {
     if (showSesiDihentikan.value) return;
 
+    lepasKunciAudio();
     showSesiDihentikan.value = true;
     alasanPenghentian.value = String(data?.alasan_penghentian ?? "").trim();
     showViolationModal.value = false;
@@ -480,6 +526,10 @@ const imageSrc = computed(() => {
 });
 
 function goToQuestion(index) {
+    if (index === currentQuestionIndex.value) return;
+
+    if (!pastikanTidakAdaAudioAktif()) return;
+
     if (index >= 0 && index < jumlahSoal.value) {
         currentQuestionIndex.value = index;
     }
@@ -528,12 +578,14 @@ function tanganiHasilWaktu(data) {
     }
 
     if (data.diserahkan) {
+        lepasKunciAudio();
         exitFullscreen();
-        window.location.href = data.redirect || "/dasbor";
+        window.location.href = data.redirect || route('ujian.hasil', props.sesiUjian.id);
         return;
     }
 
     if (!data.sesi_aktif) {
+        lepasKunciAudio();
         exitFullscreen();
         window.location.href = "/dasbor";
         return;
@@ -548,11 +600,12 @@ function tanganiHasilWaktu(data) {
         if (sedangPindahSection.value) return;
 
         sedangPindahSection.value = true;
+        lepasKunciAudio();
         sinkronTimer(data);
         setAbaikanPelanggaranFullscreen(true);
 
         router.reload({
-            only: ["sesiUjian", "soalBank", "ringkasanSoal", "waktu"],
+            only: ["sesiUjian", "soalBank", "ringkasanSoal", "audioTerputar", "waktu"],
             preserveState: true,
             preserveScroll: true,
             onSuccess: () => {
@@ -573,6 +626,7 @@ function tanganiHasilWaktu(data) {
 watch(
     () => props.sesiUjian.part_ujian_aktif_id,
     () => {
+        lepasKunciAudio();
         currentQuestionIndex.value = 0;
         syncSectionTimer(Math.max(0, Number(props.waktu?.section?.sisa_detik ?? 0)));
         startSectionTimer();
@@ -604,6 +658,8 @@ async function selesaikanKarenaWaktuSection() {
 }
 
 async function selesaikanSectionManual() {
+    if (!pastikanTidakAdaAudioAktif()) return;
+
     if (!semuaTerjawab.value || sectionTerakhir.value || sedangProsesWaktu.value) {
         return;
     }
@@ -634,7 +690,62 @@ async function selesaikanSectionManual() {
     }
 }
 
+function bukaKonfirmasiSubmit() {
+    if (!pastikanTidakAdaAudioAktif()) return;
+
+    showSubmitConfirm.value = true;
+}
+
+function bukaKonfirmasiKeluar() {
+    if (sedangKeluar.value || sedangSubmit.value || sedangProsesWaktu.value || showSesiDihentikan.value) {
+        return;
+    }
+
+    showExitTryoutConfirm.value = true;
+}
+
+function tutupKonfirmasiKeluar() {
+    if (sedangKeluar.value) return;
+
+    showExitTryoutConfirm.value = false;
+}
+
+async function keluarTryout() {
+    if (sedangKeluar.value) return;
+
+    sedangKeluar.value = true;
+    setAbaikanPelanggaranFullscreen(true);
+
+    try {
+        await flush();
+    } catch {
+        // Tetap keluar meskipun jawaban terakhir gagal tersimpan.
+    }
+
+    router.post(route('ujian.keluar-tryout', props.sesiUjian.id), {}, {
+        onSuccess: (page) => {
+            if (page?.props?.flash?.error) {
+                setAbaikanPelanggaranFullscreen(false);
+                showExitTryoutConfirm.value = false;
+                return;
+            }
+
+            showExitTryoutConfirm.value = false;
+            lepasKunciAudio();
+            exitFullscreen();
+            deactivateSecurity();
+        },
+        onError: () => setAbaikanPelanggaranFullscreen(false),
+        onException: () => setAbaikanPelanggaranFullscreen(false),
+        onFinish: () => {
+            sedangKeluar.value = false;
+        },
+    });
+}
+
 async function submitExam() {
+    if (!pastikanTidakAdaAudioAktif()) return;
+
     if (!semuaTerjawab.value || sedangSubmit.value) return;
     sedangSubmit.value = true;
 
@@ -698,6 +809,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    lepasKunciAudio();
     exitFullscreen();
     deactivateSecurity();
 });
@@ -726,6 +838,20 @@ onUnmounted(() => {
         :theme-mode="isDark ? 'dark' : 'light'"
         @toggle-theme="toggleTheme"
     >
+        <template #header-actions>
+            <button
+                v-if="isTryout"
+                type="button"
+                class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-error-red/30 bg-error-container/60 px-2.5 text-label-md font-semibold text-error-red transition-colors hover:bg-error-container focus:outline-none focus-visible:ring-2 focus-visible:ring-error-red/40 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+                :disabled="sedangKeluar || sedangSubmit || sedangProsesWaktu || showSesiDihentikan"
+                aria-label="Exit Tryout"
+                title="Exit Tryout"
+                @click="bukaKonfirmasiKeluar"
+            >
+                <IconLogout :size="17" aria-hidden="true" />
+                <span class="hidden sm:inline">Exit Tryout</span>
+            </button>
+        </template>
         <div
             class="flex h-full min-h-0 select-none flex-col bg-canvas"
             @copy.prevent
@@ -773,8 +899,16 @@ onUnmounted(() => {
                     :show-question-text="true"
                     :is-offline="isOffline"
                     :save-error="Boolean(saveError)"
+                    audio-sekali-putar
+                    :sesi-ujian-id="sesiUjian.id"
+                    :audio-terputar="audioTerputar"
+                    :audio-aktif-id="audioAktifId"
                     @select-answer="selectAnswer"
                     @retry-save="retrySimpan"
+                    @audio-started="tanganiAudioMulai"
+                    @audio-ended="tanganiAudioSelesai"
+                    @audio-sudah-diputar="tanganiAudioSudahDiputar"
+                    @audio-error="tanganiAudioError"
                 />
             </div>
         </div>
@@ -792,6 +926,7 @@ onUnmounted(() => {
                 :is-finishing="sedangProsesWaktu"
                 :keyboard-disabled="
                     showSubmitConfirm
+                        || showExitTryoutConfirm
                         || showGridModal
                         || showViolationModal
                         || showPetunjuk
@@ -800,7 +935,7 @@ onUnmounted(() => {
                         || sedangSubmit
                 "
                 @navigate="goToQuestion"
-                @submit="showSubmitConfirm = true"
+                @submit="bukaKonfirmasiSubmit"
                 @finish-section="selesaikanSectionManual"
                 @show-grid="showGridModal = true"
             />
@@ -837,6 +972,13 @@ onUnmounted(() => {
         :jumlah-soal="totalQuestions"
         @close="showSubmitConfirm = false"
         @submit="submitExam"
+    />
+
+    <ExitTryoutModal
+        :show="showExitTryoutConfirm"
+        :processing="sedangKeluar"
+        @close="tutupKonfirmasiKeluar"
+        @confirm="keluarTryout"
     />
 
     <ModalPelanggaran

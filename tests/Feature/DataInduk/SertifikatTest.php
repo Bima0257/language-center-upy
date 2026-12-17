@@ -553,6 +553,45 @@ class SertifikatTest extends TestCase
         $this->assertSame('Sertifikat/Scan/index', $page['component']);
     }
 
+    public function test_verifikasi_sertifikat_publik_tetap_dapat_diakses_dengan_sesi_login_kedaluwarsa(): void
+    {
+        $pengguna = $this->masukSebagai('peserta');
+        $sertifikat = $this->buatSertifikat($pengguna);
+
+        $pengguna->forceFill(['password' => bcrypt('password-baru')])->save();
+        $pengguna->increment('session_version');
+        $this->actingAs($pengguna->fresh());
+
+        $this->get(route('sertifikat.scan'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Sertifikat/Scan/index'));
+
+        $this->get(route('sertifikat.verifikasi', $sertifikat->verifikasi_token))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Sertifikat/Verifikasi/index'));
+
+        $this->get('/profil')->assertRedirect(route('login'));
+    }
+
+    public function test_verifikasi_sertifikat_publik_tetap_dapat_diakses_saat_akun_login_dinonaktifkan(): void
+    {
+        $pengguna = $this->masukSebagai('peserta');
+        $sertifikat = $this->buatSertifikat($pengguna);
+
+        $pengguna->update(['aktif' => false, 'status' => false]);
+        $this->actingAs($pengguna->fresh());
+
+        $this->get(route('sertifikat.scan'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Sertifikat/Scan/index'));
+
+        $this->get(route('sertifikat.verifikasi', $sertifikat->verifikasi_token))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Sertifikat/Verifikasi/index'));
+
+        $this->get('/profil')->assertRedirect(route('login'));
+    }
+
     public function test_tamu_diarahkan_ke_login_untuk_cek_sertifikat(): void
     {
         $this->get(route('admin.sertifikat.scan'))->assertRedirect('/login');

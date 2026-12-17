@@ -116,6 +116,64 @@ class WaktuSectionTest extends TestCase
         $this->assertSame(1, $page['props']['ringkasanSoal']['terjawab']);
     }
 
+    public function test_urutan_soal_sesi_mengikuti_urutan_soal_pada_ujian(): void
+    {
+        $pengguna = $this->masukSebagaiPeserta();
+        $data = $this->buatUjianUji();
+
+        $soalPertama = $data['soal1'];
+        $soalPertama->update(['urutan' => 3]);
+
+        $soalKedua = Soal::create([
+            'bank_soal_id' => $data['part1']->bank_soal_id,
+            'section_id' => $data['part1']->section_id,
+            'teks_soal' => 'Soal kedua urutan ujian',
+            'pilihan_a' => 'Pilihan A',
+            'pilihan_b' => 'Pilihan B',
+            'pilihan_c' => 'Pilihan C',
+            'pilihan_d' => 'Pilihan D',
+            'kunci_jawaban' => 'A',
+            'urutan' => 1,
+        ]);
+        $soalKetiga = Soal::create([
+            'bank_soal_id' => $data['part1']->bank_soal_id,
+            'section_id' => $data['part1']->section_id,
+            'teks_soal' => 'Soal ketiga urutan ujian',
+            'pilihan_a' => 'Pilihan A',
+            'pilihan_b' => 'Pilihan B',
+            'pilihan_c' => 'Pilihan C',
+            'pilihan_d' => 'Pilihan D',
+            'kunci_jawaban' => 'A',
+            'urutan' => 2,
+        ]);
+
+        $data['part1']->soalPartUjian()->create(['soal_id' => $soalKedua->id, 'urutan' => 2]);
+        $data['part1']->soalPartUjian()->create(['soal_id' => $soalKetiga->id, 'urutan' => 3]);
+
+        $this->post('/ujian/tryout/'.$data['ujian']->id.'/mulai')->assertRedirect();
+
+        $sesi = SesiUjian::where('ujian_id', $data['ujian']->id)
+            ->where('pengguna_id', $pengguna->id)
+            ->latest('created_at')
+            ->firstOrFail();
+
+        $page = $this->get('/ujian/sesi/'.$sesi->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(
+            [$soalPertama->id, $soalKedua->id, $soalKetiga->id],
+            collect($page['props']['soalBank'])->pluck('id')->all(),
+        );
+        $this->assertSame(
+            [1, 2, 3],
+            collect($page['props']['soalBank'])
+                ->pluck('urutan')
+                ->map(fn (mixed $urutan): int => (int) $urutan)
+                ->all(),
+        );
+    }
+
     public function test_catat_pelanggaran_mengembalikan_strike_dan_batas_sesi(): void
     {
         [$sesi] = $this->mulaiSesi();
@@ -268,6 +326,28 @@ class WaktuSectionTest extends TestCase
         $this->assertFalse($sesi->ditandai);
     }
 
+    public function test_pelanggaran_refresh_dan_browser_shortcut_diterima(): void
+    {
+        $sesi = $this->buatSesiResmi(3);
+
+        $refresh = app(CatatPelanggaran::class)->execute($sesi->id, 'refresh');
+        $shortcut = app(CatatPelanggaran::class)->execute($sesi->id, 'browser_shortcut');
+
+        $this->assertSame(1, $refresh->jumlahPelanggaran);
+        $this->assertSame(2, $shortcut->jumlahPelanggaran);
+
+        $this->assertDatabaseHas('catatan_pelanggaran', [
+            'sesi_ujian_id' => $sesi->id,
+            'jenis' => 'refresh',
+            'tingkat' => 'minor',
+        ]);
+        $this->assertDatabaseHas('catatan_pelanggaran', [
+            'sesi_ujian_id' => $sesi->id,
+            'jenis' => 'browser_shortcut',
+            'tingkat' => 'minor',
+        ]);
+    }
+
     public function test_serahkan_menolak_sesi_yang_sudah_dihentikan(): void
     {
         [$sesi] = $this->mulaiSesi();
@@ -409,6 +489,7 @@ class WaktuSectionTest extends TestCase
         ])->assertOk();
 
         $response->assertJsonPath('diserahkan', true);
+        $response->assertJsonPath('redirect', route('ujian.hasil', $sesi->id));
         $this->assertSame(StatusSesi::SUBMITTED, $sesi->fresh()->status);
     }
 
@@ -430,6 +511,7 @@ class WaktuSectionTest extends TestCase
         $response->assertJsonPath('status', 'total_habis');
         $response->assertJsonPath('diserahkan', true);
         $response->assertJsonPath('sesi_aktif', false);
+        $response->assertJsonPath('redirect', route('ujian.hasil', $sesi->id));
 
         $this->assertSame(StatusSesi::SUBMITTED, $sesi->fresh()->status);
         $this->assertSame(0, $sesi->jawaban()->count());

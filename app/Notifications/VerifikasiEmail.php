@@ -25,7 +25,13 @@ class VerifikasiEmail extends VerifyEmailNotification
             false,
         );
 
-        return rtrim((string) config('app.url'), '/').$relativeUrl;
+        $baseUrl = (string) config('app.url');
+
+        if (! app()->runningInConsole() && app()->bound('request')) {
+            $baseUrl = request()->getSchemeAndHttpHost();
+        }
+
+        return rtrim($baseUrl, '/').$relativeUrl;
     }
 
     /**

@@ -22,7 +22,7 @@ class MediaController extends Controller
 
     public function serve(Request $request, string $path): Response
     {
-        return $this->responDariDisk(Storage::disk('public'), $path);
+        return $this->responDariDisk(Storage::disk('public'), $path, $request, true);
     }
 
     public function servePrivate(Request $request, string $path): Response
@@ -80,11 +80,15 @@ class MediaController extends Controller
             $disk = Storage::disk('public');
         }
 
-        return $this->responDariDisk($disk, $path);
+        return $this->responDariDisk($disk, $path, $request);
     }
 
-    private function responDariDisk(FilesystemAdapter $disk, string $path): Response
-    {
+    private function responDariDisk(
+        FilesystemAdapter $disk,
+        string $path,
+        ?Request $request = null,
+        bool $cacheable = false,
+    ): Response {
         if (str_contains($path, '..') || ! $disk->exists($path)) {
             abort(404);
         }
@@ -103,6 +107,26 @@ class MediaController extends Controller
             abort(404);
         }
 
-        return $disk->response($path);
+        if (! $cacheable) {
+            return $disk->response($path);
+        }
+
+        $ukuran = @filesize($full);
+        $waktuUbah = @filemtime($full);
+        $response = response()->file($full);
+        $response->setPrivate();
+        $response->setMaxAge(3600);
+
+        if ($waktuUbah !== false) {
+            $response->setLastModified(\DateTimeImmutable::createFromFormat('U', (string) $waktuUbah));
+        }
+
+        $response->setEtag(md5(($ukuran === false ? 0 : $ukuran).'|'.($waktuUbah === false ? 0 : $waktuUbah).'|'.$full));
+
+        if ($request !== null && $response->isNotModified($request)) {
+            return $response;
+        }
+
+        return $response;
     }
 }

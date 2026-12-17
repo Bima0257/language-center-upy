@@ -6,6 +6,7 @@ export const GLOBAL_LOADING_TIMEOUT = 120000;
 
 const activeOperations = new Map();
 const activeCount = ref(0);
+const activeMessage = ref(null);
 const isVisible = ref(false);
 let showTimer = null;
 let hideTimer = null;
@@ -23,6 +24,18 @@ function clearHideTimer() {
 
     window.clearTimeout(hideTimer);
     hideTimer = null;
+}
+
+function syncActiveMessage() {
+    let message = null;
+
+    for (const operation of activeOperations.values()) {
+        if (operation.message) {
+            message = operation.message;
+        }
+    }
+
+    activeMessage.value = message;
 }
 
 function hideLoading() {
@@ -62,15 +75,16 @@ function scheduleShow() {
     }, GLOBAL_LOADING_SHOW_DELAY);
 }
 
-export function beginGlobalLoading() {
+export function beginGlobalLoading(options = {}) {
+    const { message = null, timeout = GLOBAL_LOADING_TIMEOUT } = options ?? {};
     const token = Symbol('global-loading');
-    const timeoutId = window.setTimeout(
-        () => endGlobalLoading(token),
-        GLOBAL_LOADING_TIMEOUT,
-    );
+    const timeoutId = typeof timeout === 'number' && timeout > 0
+        ? window.setTimeout(() => endGlobalLoading(token), timeout)
+        : null;
 
-    activeOperations.set(token, timeoutId);
+    activeOperations.set(token, { timeoutId, message });
     activeCount.value += 1;
+    syncActiveMessage();
     clearHideTimer();
     scheduleShow();
 
@@ -78,13 +92,17 @@ export function beginGlobalLoading() {
 }
 
 export function endGlobalLoading(token) {
-    const timeoutId = activeOperations.get(token);
+    const operation = activeOperations.get(token);
 
-    if (timeoutId === undefined) return;
+    if (operation === undefined) return;
 
-    window.clearTimeout(timeoutId);
+    if (operation.timeoutId !== null) {
+        window.clearTimeout(operation.timeoutId);
+    }
+
     activeOperations.delete(token);
     activeCount.value = Math.max(0, activeCount.value - 1);
+    syncActiveMessage();
 
     if (activeCount.value === 0) {
         clearShowTimer();
@@ -92,8 +110,8 @@ export function endGlobalLoading(token) {
     }
 }
 
-export function withGlobalLoading(task) {
-    const token = beginGlobalLoading();
+export function withGlobalLoading(task, options = {}) {
+    const token = beginGlobalLoading(options);
 
     try {
         return Promise.resolve(typeof task === 'function' ? task() : task)
@@ -109,6 +127,7 @@ export function useGlobalLoading() {
         activeCount,
         isLoading: computed(() => activeCount.value > 0),
         isVisible,
+        message: activeMessage,
         beginGlobalLoading,
         endGlobalLoading,
         withGlobalLoading,

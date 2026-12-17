@@ -45,6 +45,8 @@ const violationTypeLabels = {
     heartbeat_lost: 'Koneksi Hilang',
     window_blur: 'Pindah Aplikasi',
     print_attempt: 'Mencetak Halaman',
+    refresh: 'Refresh Halaman',
+    browser_shortcut: 'Shortcut Browser',
 };
 
 function violationTypeLabel(type) {

@@ -1713,7 +1713,7 @@ class PendaftaranUjianTest extends TestCase
             }
         }
 
-        $this->post("/ujian/sesi/{$sesi->id}/serahkan")->assertRedirect(route('dasbor'));
+        $this->post("/ujian/sesi/{$sesi->id}/serahkan")->assertRedirect(route('ujian.hasil', $sesi->id));
 
         $sesi->refresh();
 

@@ -117,7 +117,7 @@ const totalComplete = computed(
                     class="flex w-full items-center gap-2"
                     :title="`${sectionName}: ${sectionAnswered} of ${sectionTotalQuestions} questions answered (${sectionProgressPercent}%).`"
                 >
-                    <span class="w-16 shrink-0 text-left text-[10px] font-medium text-text-muted sm:text-right sm:text-xs">
+                    <span class="w-24 shrink-0 whitespace-nowrap text-left text-[10px] font-medium text-text-muted sm:w-28 sm:text-right sm:text-xs">
                         This Section
                     </span>
                     <div
@@ -149,7 +149,7 @@ const totalComplete = computed(
                     class="flex w-full items-center gap-2"
                     :title="`Examination total: ${totalAnswered} of ${totalQuestions} questions answered (${totalProgressPercent}%).`"
                 >
-                    <span class="w-16 shrink-0 text-left text-[10px] font-medium text-text-muted sm:text-right sm:text-xs">
+                    <span class="w-24 shrink-0 whitespace-nowrap text-left text-[10px] font-medium text-text-muted sm:w-28 sm:text-right sm:text-xs">
                         Examination Total
                     </span>
                     <div

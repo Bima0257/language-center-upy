@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { IconInfoCircle, IconMail } from '@tabler/icons-vue';
 import OnboardingLayout from '@/Layouts/OnboardingLayout.vue';
+import { listenForEmailVerified } from '@/Composables/useEmailVerificationSync';
 
 const props = defineProps({
     status: { type: String },
@@ -13,6 +14,7 @@ const form = useForm({});
 let verificationStatusInterval = null;
 let checkingVerificationStatus = false;
 let hasRedirected = false;
+let stopEmailVerificationSync = null;
 
 const emailPengguna = computed(() => page.props.auth?.user?.email || 'alamat email Anda');
 
@@ -29,6 +31,14 @@ function stopVerificationStatusPolling() {
 
     window.clearInterval(verificationStatusInterval);
     verificationStatusInterval = null;
+}
+
+function arahkanKeVerifikasiIdentitas() {
+    if (hasRedirected) return;
+
+    hasRedirected = true;
+    stopVerificationStatusPolling();
+    router.visit(route('onboarding.verify-identity'));
 }
 
 async function checkVerificationStatus() {
@@ -51,9 +61,7 @@ async function checkVerificationStatus() {
 
         if (!result.verified) return;
 
-        hasRedirected = true;
-        stopVerificationStatusPolling();
-        router.visit(route('dasbor'));
+        arahkanKeVerifikasiIdentitas();
     } catch {
         // Status akan dicoba lagi pada interval berikutnya.
     } finally {
@@ -69,12 +77,14 @@ function checkWhenVisible() {
 
 onMounted(() => {
     verificationStatusInterval = window.setInterval(checkVerificationStatus, 5000);
+    stopEmailVerificationSync = listenForEmailVerified(arahkanKeVerifikasiIdentitas);
     window.addEventListener('focus', checkVerificationStatus);
     document.addEventListener('visibilitychange', checkWhenVisible);
 });
 
 onBeforeUnmount(() => {
     stopVerificationStatusPolling();
+    stopEmailVerificationSync?.();
     window.removeEventListener('focus', checkVerificationStatus);
     document.removeEventListener('visibilitychange', checkWhenVisible);
 });
@@ -125,7 +135,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <p class="mt-4 text-center text-[13px] leading-relaxed text-text-muted">
-                    Halaman ini otomatis beralih setelah email terverifikasi.
+                    Halaman ini otomatis beralih ke tahap verifikasi identitas setelah email terverifikasi.
                 </p>
 
                 <form class="mt-6" @submit.prevent="submit">

@@ -19,6 +19,7 @@ export function useKeamananUjian({
         : 3;
     const strikeCount = ref(Math.max(0, Number(jumlahPelanggaranAwal) || 0));
     let heartbeatTimer = null;
+    let blurTimer = null;
     let abaikanPelanggaranFullscreen = false;
 
     function activate() {
@@ -26,11 +27,33 @@ export function useKeamananUjian({
         enterFullscreen();
         addListeners();
         startHeartbeat();
+
+        if (adalahReloadHalaman()) {
+            catatPelanggaran('refresh', 'Memuat ulang halaman saat ujian.');
+        }
     }
 
     function deactivate() {
         removeListeners();
         stopHeartbeat();
+
+        if (blurTimer) {
+            clearTimeout(blurTimer);
+            blurTimer = null;
+        }
+    }
+
+    function adalahReloadHalaman() {
+        if (typeof performance === 'undefined') return false;
+
+        const entries = typeof performance.getEntriesByType === 'function'
+            ? performance.getEntriesByType('navigation')
+            : [];
+        const tipeNavigasi = entries?.[0]?.type;
+
+        if (tipeNavigasi === 'reload') return true;
+
+        return performance.navigation?.type === 1;
     }
 
     function enterFullscreen() {
@@ -77,7 +100,14 @@ export function useKeamananUjian({
         }
 
         exitFullscreen();
-        window.location.href = '/dasbor';
+        window.location.href = data.status_sesi === 'submitted'
+            ? route('ujian.hasil', sesiUjianId)
+            : '/dasbor';
+    }
+
+    function catatPelanggaran(jenis, metadata = {}) {
+        violations.value.push({ type: jenis, time: Date.now() });
+        logViolation(jenis, typeof metadata === 'string' ? { keterangan: metadata } : metadata);
     }
 
     function logViolation(type, metadata = {}) {
@@ -106,8 +136,7 @@ export function useKeamananUjian({
 
     function handleVisibilityChange() {
         if (document.hidden) {
-            violations.value.push({ type: 'tab_switch', time: Date.now() });
-            logViolation('tab_switch');
+            catatPelanggaran('tab_switch');
         }
     }
 
@@ -118,29 +147,137 @@ export function useKeamananUjian({
             return;
         }
 
-        violations.value.push({ type: 'fullscreen_exit', time: Date.now() });
-        logViolation('fullscreen_exit');
+        catatPelanggaran('fullscreen_exit');
         enterFullscreen();
     }
 
+    function targetInput(event) {
+        const target = event?.target;
+
+        return target instanceof HTMLElement
+            && (
+                target.isContentEditable
+                || target.closest('input, textarea, select, [contenteditable="true"]')
+            );
+    }
+
+    function klasifikasiShortcut(event) {
+        const key = String(event.key || '').toLowerCase();
+        const mod = event.ctrlKey || event.metaKey;
+        const alt = event.altKey;
+        const shift = event.shiftKey;
+        const diInput = targetInput(event);
+
+        if (key === 'f5' || (mod && key === 'r')) {
+            return 'refresh';
+        }
+
+        if (key === 'f12') {
+            return 'devtools';
+        }
+
+        if (mod && shift && ['i', 'j', 'c', 'k', 'm', 'p'].includes(key)) {
+            return 'devtools';
+        }
+
+        if (mod && alt && ['i', 'j', 'c', 'u'].includes(key)) {
+            return 'devtools';
+        }
+
+        if (mod && !shift && !alt && key === 'u') {
+            return 'devtools';
+        }
+
+        if (mod && key === 'p') {
+            return 'print_attempt';
+        }
+
+        if (['f1', 'f3', 'f6', 'f7', 'f11'].includes(key)) {
+            return 'browser_shortcut';
+        }
+
+        if (mod && ['t', 'n', 'w', 'l', 'f', 'h', 'j', 'd', 'k', 'e', 's', 'o'].includes(key)) {
+            return 'browser_shortcut';
+        }
+
+        if (mod && /^[1-9]$/.test(key)) {
+            return 'browser_shortcut';
+        }
+
+        if (mod && key === 'tab') {
+            return 'browser_shortcut';
+        }
+
+        if (mod && shift && ['delete', 'backspace'].includes(key)) {
+            return 'browser_shortcut';
+        }
+
+        if (mod && (key === '[' || key === ']')) {
+            return 'browser_shortcut';
+        }
+
+        if (mod && ['arrowleft', 'arrowright'].includes(key) && !diInput) {
+            return 'browser_shortcut';
+        }
+
+        if (alt && !mod && ['arrowleft', 'arrowright', 'd'].includes(key)) {
+            return 'browser_shortcut';
+        }
+
+        if (key === 'backspace' && !diInput) {
+            return 'browser_shortcut';
+        }
+
+        if (mod && key === 'a') {
+            return 'browser_shortcut';
+        }
+
+        return null;
+    }
+
     function handleKeydown(e) {
-        if (e.key === 'F12' ||
-            (e.ctrlKey && e.shiftKey && ['I', 'C', 'J'].includes(e.key.toUpperCase())) ||
-            (e.ctrlKey && e.key.toUpperCase() === 'U')) {
+        if (e.repeat) return;
+
+        const jenis = klasifikasiShortcut(e);
+
+        if (jenis) {
             e.preventDefault();
-            violations.value.push({ type: 'devtools', time: Date.now() });
-            logViolation('devtools');
+            e.stopPropagation();
+            catatPelanggaran(jenis, {
+                shortcut: [e.ctrlKey ? 'Ctrl' : null, e.metaKey ? 'Meta' : null, e.altKey ? 'Alt' : null, e.shiftKey ? 'Shift' : null, e.key]
+                    .filter(Boolean)
+                    .join('+'),
+            });
+            return;
         }
     }
 
     function preventContextMenu(e) {
         e.preventDefault();
+        catatPelanggaran('right_click');
     }
 
     function cegahClipboard(event) {
         event.preventDefault();
-        violations.value.push({ type: 'copy_paste', time: Date.now() });
-        logViolation('copy_paste', { aksi: event.type });
+        catatPelanggaran('copy_paste', { aksi: event.type });
+    }
+
+    function handleBeforePrint() {
+        catatPelanggaran('print_attempt');
+    }
+
+    function handleWindowBlur() {
+        if (blurTimer) clearTimeout(blurTimer);
+
+        blurTimer = window.setTimeout(() => {
+            blurTimer = null;
+
+            if (document.hidden || document.visibilityState !== 'visible') {
+                return;
+            }
+
+            catatPelanggaran('window_blur');
+        }, 200);
     }
 
     function startHeartbeat() {
@@ -159,20 +296,24 @@ export function useKeamananUjian({
         document.addEventListener('visibilitychange', handleVisibilityChange);
         document.addEventListener('fullscreenchange', handleFullscreenChange);
         document.addEventListener('contextmenu', preventContextMenu);
-        document.addEventListener('keydown', handleKeydown);
+        document.addEventListener('keydown', handleKeydown, true);
         document.addEventListener('copy', cegahClipboard);
         document.addEventListener('cut', cegahClipboard);
         document.addEventListener('paste', cegahClipboard);
+        window.addEventListener('blur', handleWindowBlur);
+        window.addEventListener('beforeprint', handleBeforePrint);
     }
 
     function removeListeners() {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         document.removeEventListener('fullscreenchange', handleFullscreenChange);
         document.removeEventListener('contextmenu', preventContextMenu);
-        document.removeEventListener('keydown', handleKeydown);
+        document.removeEventListener('keydown', handleKeydown, true);
         document.removeEventListener('copy', cegahClipboard);
         document.removeEventListener('cut', cegahClipboard);
         document.removeEventListener('paste', cegahClipboard);
+        window.removeEventListener('blur', handleWindowBlur);
+        window.removeEventListener('beforeprint', handleBeforePrint);
     }
 
     onUnmounted(() => deactivate());

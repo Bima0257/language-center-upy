@@ -24,6 +24,8 @@ interface PenggunaRepositoryInterface
 
     public function findOrFail(string $id): Pengguna;
 
+    public function temukan(string $id): ?Pengguna;
+
     public function muatProfilLengkap(Pengguna $pengguna): Pengguna;
 
     public function temukanUntukUpdate(string $id): Pengguna;

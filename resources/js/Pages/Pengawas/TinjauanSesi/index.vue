@@ -37,7 +37,7 @@ async function submitReview() {
 
     if (reviewForm.status_tinjauan === 'tidak_sah') {
         const lanjut = await confirm.confirm(
-            'Keputusan Tidak Sah akan mencabut sertifikat peserta (jika ada) dan membuka kesempatan ujian ulang. Lanjutkan?',
+            'Keputusan Tidak Valid akan mencabut sertifikat peserta (jika ada) dan membuka kesempatan ujian ulang. Lanjutkan?',
         );
 
         if (!lanjut) return;

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\Pengguna;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,7 +62,19 @@ class VerifikasiEmailTest extends TestCase
 
         Event::assertDispatched(Verified::class);
         $this->assertTrue($pengguna->fresh()->hasVerifiedEmail());
-        $response->assertRedirect(route('dasbor', absolute: false).'?verified=1');
+        $response->assertRedirect(route('dasbor', absolute: false));
+    }
+
+    public function test_halaman_verifikasi_email_mengarahkan_peserta_terverifikasi_ke_verifikasi_identitas(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $pengguna = Pengguna::factory()->create();
+        $pengguna->assignRole('peserta');
+
+        $response = $this->actingAs($pengguna)->get('/verify-email');
+
+        $response->assertRedirect(route('onboarding.verify-identity'));
     }
 
     public function test_email_is_not_verified_with_invalid_hash(): void
@@ -102,7 +115,7 @@ class VerifikasiEmailTest extends TestCase
 
         Event::assertDispatched(Verified::class);
         $this->assertTrue($pengguna->fresh()->hasVerifiedEmail());
-        $response->assertRedirect(route('dasbor', absolute: false).'?verified=1');
+        $response->assertRedirect(route('dasbor', absolute: false));
     }
 
     public function test_expired_email_verification_link_redirects_to_verification_notice(): void
@@ -171,9 +184,13 @@ class VerifikasiEmailTest extends TestCase
         $this->assertNotEmpty($email->getAttachments());
     }
 
-    public function test_tautan_verifikasi_yang_dibuka_saat_belum_login_dilanjutkan_setelah_login(): void
+    public function test_tautan_verifikasi_yang_dibuka_tanpa_login_langsung_terverifikasi_dan_masuk(): void
     {
+        $this->seed(RoleSeeder::class);
+
         $pengguna = Pengguna::factory()->unverified()->create();
+        $pengguna->assignRole('peserta');
+        $versiSesiSebelum = (int) $pengguna->session_version;
 
         $verificationUrl = URL::temporarySignedRoute(
             'verification.verify',
@@ -182,21 +199,55 @@ class VerifikasiEmailTest extends TestCase
             false,
         );
 
-        $this->get($verificationUrl)->assertRedirect(route('login'));
-
-        $response = $this->post('/login', [
-            'email' => $pengguna->email,
-            'password' => 'password',
-        ]);
+        $response = $this->get($verificationUrl);
 
         $this->assertAuthenticatedAs($pengguna);
-        $response->assertRedirectContains('/verify-email/'.$pengguna->id.'/');
-        $this->assertStringContainsString('signature=', (string) $response->headers->get('Location'));
-
-        $this->get($verificationUrl)
-            ->assertRedirect(route('dasbor', absolute: false).'?verified=1');
-
         $this->assertTrue($pengguna->fresh()->hasVerifiedEmail());
+        $this->assertSame($versiSesiSebelum, (int) $pengguna->fresh()->session_version);
+        $response->assertRedirect(route('onboarding.verify-identity', ['email_verified' => 1]));
+        $this->get(route('onboarding.verify-identity'))->assertOk();
+    }
+
+    public function test_tautan_verifikasi_email_terverifikasi_tidak_mengirim_event_ulang(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        Event::fake();
+
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes((int) config('auth.verification.expire')),
+            ['id' => $pengguna->id, 'hash' => sha1($pengguna->email)],
+            false,
+        );
+
+        $response = $this->actingAs($pengguna)->get($verificationUrl);
+
+        Event::assertNotDispatched(Verified::class);
+        $response->assertRedirect(route('dasbor', absolute: false));
+    }
+
+    public function test_tautan_verifikasi_milik_akun_lain_ditolak_saat_sudah_login(): void
+    {
+        $penggunaMasuk = Pengguna::factory()->create();
+        $penggunaTarget = Pengguna::factory()->unverified()->create();
+
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes((int) config('auth.verification.expire')),
+            ['id' => $penggunaTarget->id, 'hash' => sha1($penggunaTarget->email)],
+            false,
+        );
+
+        $response = $this->actingAs($penggunaMasuk)->get($verificationUrl);
+
+        $response->assertRedirect(route('verification.notice'));
+        $response->assertSessionHas(
+            'error',
+            'Tautan verifikasi tidak valid atau sudah kedaluwarsa. Silakan kirim ulang email verifikasi.',
+        );
+        $this->assertFalse($penggunaTarget->fresh()->hasVerifiedEmail());
+        $this->assertAuthenticatedAs($penggunaMasuk);
     }
 
     public function test_kirim_ulang_email_verifikasi_mengembalikan_error_saat_gagal(): void

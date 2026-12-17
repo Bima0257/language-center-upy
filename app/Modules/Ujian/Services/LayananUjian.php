@@ -42,6 +42,7 @@ class LayananUjian
         private SectionRepositoryInterface $sectionRepo,
         private PartSoalRepositoryInterface $partSoalRepo,
         private LayananKesiapanPenilaian $kesiapanPenilaian,
+        private LayananAsetUjian $layananAset,
     ) {}
 
     /**
@@ -561,6 +562,7 @@ class LayananUjian
         $soalPerPart = $this->partRepo->soalDikelompokkanDenganPart($partUjian->pluck('id'));
         $blocks = [];
         $nomorGlobal = 1;
+        $semuaSoal = [];
 
         foreach ($partUjian as $part) {
             $kelompokSoal = [];
@@ -572,6 +574,7 @@ class LayananUjian
                     continue;
                 }
 
+                $semuaSoal[] = $soal;
                 $partSoalId = (string) ($soal->part_soal_id ?? 'none');
                 $kunciBlok = $partSoalId.'|'.($soal->materi_soal_id ?? 'none');
 
@@ -664,6 +667,7 @@ class LayananUjian
                     ->all(),
             ],
             'blocks' => $blocks,
+            'asetDemo' => $this->layananAset->dariSoal($semuaSoal, true),
         ];
     }
 

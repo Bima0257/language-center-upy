@@ -21,6 +21,12 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
+        if (file_exists($hotFile = public_path('hot'))) {
+            $hash = hash_file('xxh128', $hotFile);
+
+            return $hash !== false ? $hash : parent::version($request);
+        }
+
         return parent::version($request);
     }
 

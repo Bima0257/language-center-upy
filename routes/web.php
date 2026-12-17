@@ -13,7 +13,10 @@ use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\ProgramTesPublikController;
 use App\Http\Controllers\VerifikasiSertifikatController;
 use App\Http\Controllers\WelcomeController;
+use App\Http\Middleware\EnsureSessionIsCurrent;
+use App\Http\Middleware\EnsureUserActive;
 use App\Modules\Cms\Controllers\KontakPublikController;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->get('/media/{path}', [MediaController::class, 'serve'])
@@ -35,24 +38,34 @@ Route::middleware('auth')->get('/preview/exam-take', [PratinjauController::class
 
 Route::get('/verifikasi-sertifikat/scan', [VerifikasiSertifikatController::class, 'scan'])
     ->middleware('throttle:60,1')
+    ->withoutMiddleware([
+        AuthenticateSession::class,
+        EnsureUserActive::class,
+        EnsureSessionIsCurrent::class,
+    ])
     ->name('sertifikat.scan');
 
 Route::get('/verifikasi-sertifikat/{token}', [VerifikasiSertifikatController::class, 'show'])
     ->middleware('throttle:30,1')
+    ->withoutMiddleware([
+        AuthenticateSession::class,
+        EnsureUserActive::class,
+        EnsureSessionIsCurrent::class,
+    ])
     ->name('sertifikat.verifikasi');
 
 Route::post('/kontak', [KontakPublikController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('kontak.kirim');
 
-Route::middleware(['auth', 'verified', 'role:peserta'])->prefix('onboarding')->name('onboarding.')->group(function () {
+Route::middleware(['auth', 'google.password', 'verified', 'role:peserta'])->prefix('onboarding')->name('onboarding.')->group(function () {
     Route::get('/verify-identity', [OrientasiController::class, 'verifikasiIdentitas'])->name('verify-identity');
     Route::post('/upload-identity', [OrientasiController::class, 'unggahIdentitas'])
         ->middleware('throttle:10,1')
         ->name('upload-identity');
 });
 
-Route::middleware(['auth', 'verified', 'verified.user'])->group(function () {
+Route::middleware(['auth', 'google.password', 'verified', 'verified.user'])->group(function () {
     Route::get('/dasbor', [DasborController::class, 'index'])->name('dasbor');
 
     Route::middleware('route.permission')->prefix('admin')->name('admin.')->group(function () {

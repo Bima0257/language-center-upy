@@ -224,7 +224,7 @@ class PenilaianUjianTest extends TestCase
         $response = $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan");
 
-        $response->assertRedirect(route('dasbor'));
+        $response->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $sesi = $dataUjian['sesi']->fresh();
         $this->assertSame(StatusSesi::SUBMITTED, $sesi->status);
@@ -264,7 +264,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         return Sertifikat::where('sesi_ujian_id', $dataUjian['sesi']->id)->firstOrFail();
     }
@@ -292,7 +292,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $this->assertDatabaseMissing('sertifikat', [
             'sesi_ujian_id' => $dataUjian['sesi']->id,
@@ -306,7 +306,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $this->assertSame(
             1,
@@ -342,7 +342,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'))
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('sesi_ujian', [
@@ -379,7 +379,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $this->assertDatabaseMissing('sertifikat', [
             'sesi_ujian_id' => $dataUjian['sesi']->id,
@@ -608,11 +608,18 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $this->assertDatabaseMissing('sertifikat', [
             'sesi_ujian_id' => $dataUjian['sesi']->id,
         ]);
+
+        $this->get(route('ujian.hasil', $dataUjian['sesi']->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Ujian/Hasil/index')
+                ->where('sesi.ditandai', true)
+                ->where('sesi.status_tinjauan', null));
 
         $this->previewHasilSebagaiAdmin($dataUjian['sesi'])
             ->assertOk()
@@ -642,7 +649,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $this->previewHasilSebagaiAdmin($dataUjian['sesi'])
             ->assertOk()
@@ -661,7 +668,7 @@ class PenilaianUjianTest extends TestCase
 
         $this->actingAs($dataUjian['pengguna'])
             ->post("/ujian/sesi/{$dataUjian['sesi']->id}/serahkan")
-            ->assertRedirect(route('dasbor'));
+            ->assertRedirect(route('ujian.hasil', $dataUjian['sesi']->id));
 
         $this->previewHasilSebagaiAdmin($dataUjian['sesi'])
             ->assertOk()

@@ -9,6 +9,7 @@ use App\Exceptions\PesanPenggunaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjadwalan\FilterJadwalUjianRequest;
 use App\Http\Requests\Ujian\FilterRiwayatUjianRequest;
+use App\Models\MateriSoal;
 use App\Models\Pengguna;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
@@ -18,11 +19,14 @@ use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\DataInduk\Services\LayananSertifikat;
 use App\Modules\Keamanan\Actions\CatatPelanggaran;
 use App\Modules\PelaksanaanUjian\Actions\Keaktifan;
+use App\Modules\PelaksanaanUjian\Actions\MulaiPemutaranAudio;
 use App\Modules\PelaksanaanUjian\Actions\MulaiSesiUjian;
 use App\Modules\PelaksanaanUjian\Actions\SelesaikanPart;
 use App\Modules\PelaksanaanUjian\Actions\SerahkanUjian;
 use App\Modules\PelaksanaanUjian\Actions\SimpanJawaban;
+use App\Modules\PelaksanaanUjian\Actions\TinggalkanTryout;
 use App\Modules\PelaksanaanUjian\DTOs\HasilWaktuUjian;
+use App\Modules\PelaksanaanUjian\Repositories\Contracts\PemutaranAudioSesiRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInterface;
 use App\Modules\PelaksanaanUjian\Services\DetektorPerangkat;
 use App\Modules\PelaksanaanUjian\Services\LayananHasilUjian;
@@ -44,13 +48,16 @@ class SesiUjianController extends Controller
         private SimpanJawaban $simpanJawaban,
         private SelesaikanPart $selesaikanPart,
         private SerahkanUjian $serahkanUjian,
+        private TinggalkanTryout $tinggalkanTryout,
         private Keaktifan $keaktifan,
         private CatatPelanggaran $catatPelanggaran,
+        private MulaiPemutaranAudio $mulaiPemutaranAudio,
         private LayananPelaksanaanUjian $layananPelaksanaan,
         private LayananHasilUjian $layananHasil,
         private LayananPendaftaranUjian $layananPendaftaran,
         private LayananWaktuUjian $layananWaktu,
         private SesiUjianRepositoryInterface $sesiRepo,
+        private PemutaranAudioSesiRepositoryInterface $pemutaranAudioRepo,
         private SertifikatRepositoryInterface $sertifikatRepo,
         private LayananSertifikat $layananSertifikat,
         private DetektorPerangkat $detektorPerangkat,
@@ -174,7 +181,22 @@ class SesiUjianController extends Controller
 
         return Inertia::render('Ujian/PemeriksaanAwal/index', [
             'slotUjian' => $slotUjian,
+            'asetUjian' => $this->layananPelaksanaan->daftarAsetUjian($slotUjian->periodeUjian->ujian),
         ]);
+    }
+
+    public function asetTryout(Ujian $ujian): JsonResponse
+    {
+        /** @var Pengguna $pengguna */
+        $pengguna = auth()->user();
+
+        try {
+            $aset = $this->layananPelaksanaan->daftarAsetTryout($pengguna, $ujian->id);
+        } catch (PesanPenggunaException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json(['aset' => $aset]);
     }
 
     public function mulaiTryout(Ujian $ujian): RedirectResponse
@@ -266,7 +288,26 @@ class SesiUjianController extends Controller
             'sesiUjian' => $sesi,
             'soalBank' => $this->layananPelaksanaan->soalUntukSesi($sesi),
             'ringkasanSoal' => $this->layananPelaksanaan->ringkasanSoalUntukSesi($sesi),
+            'audioTerputar' => $this->pemutaranAudioRepo->materiIdsUntukSesi($sesi->id),
             'waktu' => $hasilWaktu->waktu->keArray(),
+        ]);
+    }
+
+    public function putarAudio(SesiUjian $sesiUjian, MateriSoal $materiSoal): JsonResponse
+    {
+        $hasil = $this->mulaiPemutaranAudio->execute($sesiUjian, $materiSoal->id);
+
+        if (! $hasil->bolehDiputar) {
+            return response()->json([
+                'message' => 'Audio hanya dapat diputar 1 kali.',
+                'boleh_diputar' => false,
+                'sudah_diputar' => true,
+            ], 409);
+        }
+
+        return response()->json([
+            'boleh_diputar' => true,
+            'sudah_diputar' => false,
         ]);
     }
 
@@ -312,7 +353,7 @@ class SesiUjianController extends Controller
         $sesiTerkini = $sesiUjian->fresh();
 
         if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
-            return to_route('dasbor')
+            return to_route('ujian.hasil', $sesiUjian->id)
                 ->with('success', 'Ujian sudah disubmit sebelumnya.');
         }
 
@@ -322,15 +363,27 @@ class SesiUjianController extends Controller
             $sesiTerkini = $sesiUjian->fresh();
 
             if ($sesiTerkini?->status === StatusSesi::SUBMITTED) {
-                return to_route('dasbor')
+                return to_route('ujian.hasil', $sesiUjian->id)
                     ->with('success', 'Ujian sudah disubmit sebelumnya.');
             }
 
             return back()->with('error', $e->getMessage());
         }
 
-        return to_route('dasbor')
+        return to_route('ujian.hasil', $sesiUjian->id)
             ->with('success', 'Ujian berhasil dikumpulkan.');
+    }
+
+    public function keluarTryout(SesiUjian $sesiUjian): RedirectResponse
+    {
+        try {
+            $this->tinggalkanTryout->execute($sesiUjian->id);
+        } catch (PesanPenggunaException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return to_route('ujian.tersedia')
+            ->with('success', 'Kamu telah keluar dari tryout.');
     }
 
     public function keaktifan(SesiUjian $sesiUjian): JsonResponse
@@ -367,7 +420,9 @@ class SesiUjianController extends Controller
         $data = $hasil->keArray();
 
         if ($hasil->diserahkan) {
-            $data['redirect'] = route('dasbor');
+            $data['redirect'] = $sesiUjian !== null
+                ? route('ujian.hasil', $sesiUjian->id)
+                : route('dasbor');
         }
 
         if ($sesiUjian !== null) {

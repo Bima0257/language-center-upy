@@ -29,6 +29,15 @@ const props = defineProps({
 });
 
 const lulus = computed(() => props.skor.lulus);
+const showPeringatanPelanggaran = ref(
+    !props.adminPreview
+    && Boolean(props.sesi?.ditandai)
+    && !props.sesi?.status_tinjauan,
+);
+
+function tutupPeringatanPelanggaran() {
+    showPeringatanPelanggaran.value = false;
+}
 
 const statusLabel = computed(() => {
     if (lulus.value === true) return 'Lulus';
@@ -410,4 +419,45 @@ function statusReviewVariant(item) {
             </section>
         </div>
     </TataLetakDasbor>
+
+    <BaseModal
+        :show="showPeringatanPelanggaran"
+        max-width="md"
+        fit-content
+        :closeable="false"
+        aria-labelledby="peringatan-pelanggaran-title"
+        @close="tutupPeringatanPelanggaran"
+    >
+        <template #header>
+            <BaseModalHeader>
+                <div class="px-8 pb-0 pt-4 text-center">
+                    <BaseIconBadge :size="64" variant="warning" class="mx-auto mb-5">
+                        <IconAlertTriangle :size="30" stroke="1.5" aria-hidden="true" />
+                    </BaseIconBadge>
+                    <h2
+                        id="peringatan-pelanggaran-title"
+                        class="mb-2 text-headline-md font-bold text-text-heading"
+                    >
+                        Menunggu Keputusan Admin
+                    </h2>
+                    <p class="mb-2 text-body-md text-text-body">
+                        Anda telah menyelesaikan ujian, tetapi terdeteksi pelanggaran saat pengerjaan.
+                    </p>
+                    <p class="mb-4 text-label-md text-error-red">
+                        Hasil ujian Anda sedang menunggu tinjauan dan keputusan admin sebelum dinyatakan sah.
+                    </p>
+                </div>
+            </BaseModalHeader>
+        </template>
+
+        <template #footer>
+            <BaseModalFooter>
+                <div class="flex justify-center px-8 py-3">
+                    <BaseButton size="sm" type="button" @click="tutupPeringatanPelanggaran">
+                        Mengerti
+                    </BaseButton>
+                </div>
+            </BaseModalFooter>
+        </template>
+    </BaseModal>
 </template>

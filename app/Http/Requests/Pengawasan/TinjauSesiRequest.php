@@ -45,7 +45,7 @@ class TinjauSesiRequest extends FormRequest
             );
 
             if ($catatan === '') {
-                $validator->errors()->add('catatan_tinjauan', 'Catatan tinjauan wajib diisi untuk keputusan tidak sah.');
+                $validator->errors()->add('catatan_tinjauan', 'Catatan tinjauan wajib diisi untuk keputusan tidak valid.');
             }
         }];
     }

@@ -10,11 +10,18 @@ import DemoSummaryState from "@/Components/Ujian/ExamTakePreview/DemoSummaryStat
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import axios from "axios";
 import { useTheme } from "@/Composables/useTheme";
+import { beginGlobalLoading, endGlobalLoading } from "@/Composables/useGlobalLoading";
+import {
+    PREPARING_EXAM_ERROR,
+    PREPARING_EXAM_MESSAGE,
+    usePreloadAsetUjian,
+} from "@/Modules/UjianModule/Composables/usePreloadAsetUjian";
 
 const props = defineProps({
     sesiUjian: { type: Object, required: true },
     overview: { type: Object, default: () => ({}) },
     blocks: { type: Array, default: () => [] },
+    asetDemo: { type: Array, default: () => [] },
     backUrl: { type: String, default: null },
     manageUrl: { type: String, default: null },
     skorUrl: { type: String, default: null },
@@ -23,6 +30,10 @@ const props = defineProps({
 });
 
 const { isDark, toggleTheme } = useTheme();
+const { preload } = usePreloadAsetUjian();
+const asetSiap = ref(false);
+const asetError = ref("");
+let tokenLoadingDemo = null;
 
 function partKeyForBlock(block) {
     const kode = block?.section?.kode ?? "";
@@ -433,27 +444,10 @@ function resetSemuaTimer() {
     totalRemaining.value = totalDurationSeconds.value;
 }
 
-watch(activeSectionIndex, () => {
-    currentQuestionIndex.value = 0;
-    sectionRemaining.value = sectionDurationSeconds.value;
-});
+function mulaiTimerDemo() {
+    if (timerInterval !== null) return;
 
-watch(
-    currentPartKey,
-    (key) => {
-        if (!key) return;
-        if (partPetunjukTerlihat.value.has(key)) return;
-        if (!adaPetunjuk.value) return;
-
-        const terlihat = new Set(partPetunjukTerlihat.value);
-        terlihat.add(key);
-        partPetunjukTerlihat.value = terlihat;
-        showPetunjuk.value = true;
-    },
-    { immediate: true },
-);
-
-onMounted(() => {
+    demoMulaiPada.value = Date.now();
     resetSemuaTimer();
     timerInterval = window.setInterval(() => {
         if (demoSelesai.value) return;
@@ -466,17 +460,93 @@ onMounted(() => {
             totalRemaining.value -= 1;
         }
     }, 1000);
+}
+
+function selesaikanLoadingDemo() {
+    if (tokenLoadingDemo === null) return;
+
+    endGlobalLoading(tokenLoadingDemo);
+    tokenLoadingDemo = null;
+}
+
+async function muatAsetDemo() {
+    if (tokenLoadingDemo !== null) return;
+
+    tokenLoadingDemo = beginGlobalLoading({
+        message: PREPARING_EXAM_MESSAGE,
+        timeout: 0,
+    });
+
+    try {
+        await preload(props.asetDemo);
+        asetSiap.value = true;
+        asetError.value = "";
+        mulaiTimerDemo();
+    } catch (error) {
+        if (error?.name === "AbortError") return;
+
+        asetSiap.value = false;
+        asetError.value = error?.message || PREPARING_EXAM_ERROR;
+    } finally {
+        selesaikanLoadingDemo();
+    }
+}
+
+watch(activeSectionIndex, () => {
+    currentQuestionIndex.value = 0;
+    sectionRemaining.value = sectionDurationSeconds.value;
+});
+
+watch(
+    [currentPartKey, asetSiap],
+    ([key, siap]) => {
+        if (!siap || !key) return;
+        if (partPetunjukTerlihat.value.has(key)) return;
+        if (!adaPetunjuk.value) return;
+
+        const terlihat = new Set(partPetunjukTerlihat.value);
+        terlihat.add(key);
+        partPetunjukTerlihat.value = terlihat;
+        showPetunjuk.value = true;
+    },
+    { immediate: true },
+);
+
+onMounted(() => {
+    muatAsetDemo();
 });
 
 onUnmounted(() => {
-    if (timerInterval) {
+    if (timerInterval !== null) {
         window.clearInterval(timerInterval);
+        timerInterval = null;
     }
+
+    selesaikanLoadingDemo();
 });
 </script>
 
 <template>
     <Head :title="props.judulHalaman" />
+    <div v-if="asetError" class="flex min-h-screen items-center justify-center bg-canvas p-4">
+        <BaseCard padding="p-6" class="w-full max-w-md text-center">
+            <h1 class="text-title-lg font-semibold text-text-heading">
+                Unable to Prepare the Demo
+            </h1>
+            <p class="mt-2 break-words text-body-md text-text-body">
+                {{ asetError }}
+            </p>
+            <div class="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                <BaseButton type="button" @click="muatAsetDemo">
+                    Try Again
+                </BaseButton>
+                <BaseButton v-if="backUrl" :href="backUrl" variant="secondary">
+                    Back to Demo List
+                </BaseButton>
+            </div>
+        </BaseCard>
+    </div>
+    <template v-else-if="asetSiap">
     <TataLetakUjian
         :sesi-ujian="sesiUjian"
         :title="examTitle"
@@ -596,5 +666,6 @@ onUnmounted(() => {
         @navigate-global="goToGlobalNumber"
         @close="showGridModal = false"
     />
+    </template>
 </template>
 

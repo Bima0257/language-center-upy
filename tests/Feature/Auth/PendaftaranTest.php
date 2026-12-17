@@ -6,6 +6,7 @@ use App\Models\Pengguna;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PendaftaranTest extends TestCase
@@ -34,6 +35,25 @@ class PendaftaranTest extends TestCase
         $this->assertTrue(Pengguna::where('email', 'test@example.com')->firstOrFail()->hasRole('peserta'));
         $response->assertRedirect(route('verification.notice', absolute: false));
         $response->assertCookie('_logged');
+    }
+
+    public function test_registrasi_manual_menampilkan_halaman_verifikasi_email(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $this->post('/register', [
+            'name' => 'Halaman Verifikasi',
+            'email' => 'halaman-verifikasi@example.com',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertRedirect(route('verification.notice', absolute: false));
+
+        $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/VerifyEmail/index')
+                ->where('auth.user.email', 'halaman-verifikasi@example.com')
+                ->where('auth.user.email_verified_at', null));
     }
 
     public function test_new_users_cannot_access_onboarding_before_verifying_email(): void

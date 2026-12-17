@@ -96,6 +96,11 @@ class PenggunaRepository implements PenggunaRepositoryInterface
         return Pengguna::with('profilPeserta')->findOrFail($id);
     }
 
+    public function temukan(string $id): ?Pengguna
+    {
+        return Pengguna::with('profilPeserta')->find($id);
+    }
+
     public function muatProfilLengkap(Pengguna $pengguna): Pengguna
     {
         return Pengguna::query()

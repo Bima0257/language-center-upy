@@ -21,9 +21,20 @@ const props = defineProps({
     showAnswerKey: { type: Boolean, default: false },
     isOffline: { type: Boolean, default: false },
     saveError: { type: Boolean, default: false },
+    audioSekaliPutar: { type: Boolean, default: false },
+    sesiUjianId: { type: String, default: null },
+    audioTerputar: { type: Array, default: () => [] },
+    audioAktifId: { type: String, default: null },
 });
 
-const emit = defineEmits(["select-answer", "retry-save"]);
+const emit = defineEmits([
+    "select-answer",
+    "retry-save",
+    "audio-started",
+    "audio-ended",
+    "audio-sudah-diputar",
+    "audio-error",
+]);
 
 const layoutMode = computed(() => resolveExamContentLayout(props.materiSoal));
 
@@ -65,6 +76,14 @@ const questionPanelProps = computed(() => ({
                     :materi-soal="materiSoal"
                     :image-src="imageSrc"
                     :audio-src="audioSrc"
+                    :audio-sekali-putar="audioSekaliPutar"
+                    :sesi-ujian-id="sesiUjianId"
+                    :audio-terputar="audioTerputar"
+                    :audio-aktif-id="audioAktifId"
+                    @audio-started="emit('audio-started', $event)"
+                    @audio-ended="emit('audio-ended', $event)"
+                    @audio-sudah-diputar="emit('audio-sudah-diputar', $event)"
+                    @audio-error="emit('audio-error', $event)"
                 />
 
                 <ExamQuestionPanel
@@ -81,7 +100,15 @@ const questionPanelProps = computed(() => ({
                         :materi-soal="materiSoal"
                         :image-src="imageSrc"
                         :audio-src="audioSrc"
+                        :audio-sekali-putar="audioSekaliPutar"
+                        :sesi-ujian-id="sesiUjianId"
+                        :audio-terputar="audioTerputar"
+                        :audio-aktif-id="audioAktifId"
                         embedded
+                        @audio-started="emit('audio-started', $event)"
+                        @audio-ended="emit('audio-ended', $event)"
+                        @audio-sudah-diputar="emit('audio-sudah-diputar', $event)"
+                        @audio-error="emit('audio-error', $event)"
                     />
                     <div class="exam-combined-divider" aria-hidden="true"></div>
                     <ExamQuestionPanel

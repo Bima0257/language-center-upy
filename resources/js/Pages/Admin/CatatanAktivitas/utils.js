@@ -37,6 +37,8 @@ const LABEL_PELANGGARAN = {
     heartbeat_lost: 'Koneksi ujian terputus',
     window_blur: 'Berpindah jendela saat ujian',
     print_attempt: 'Mencoba mencetak saat ujian',
+    refresh: 'Memuat ulang halaman saat ujian',
+    browser_shortcut: 'Menggunakan shortcut browser saat ujian',
 };
 
 const LABEL_REVIEW = {

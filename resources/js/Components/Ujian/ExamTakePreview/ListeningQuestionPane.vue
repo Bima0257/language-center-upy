@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from "vue";
 import AudioPlayer from "@/Components/Ujian/AudioPlayer.vue";
 import { useMediaLoad } from "@/Composables/useMediaLoad";
 
@@ -7,9 +8,43 @@ const props = defineProps({
     imageSrc: { type: String, default: null },
     audioSrc: { type: String, default: null },
     embedded: { type: Boolean, default: false },
+    audioSekaliPutar: { type: Boolean, default: false },
+    sesiUjianId: { type: String, default: null },
+    audioTerputar: { type: Array, default: () => [] },
+    audioAktifId: { type: String, default: null },
 });
 
+const emit = defineEmits([
+    "audio-started",
+    "audio-ended",
+    "audio-sudah-diputar",
+    "audio-error",
+]);
+
 const imageLoading = useMediaLoad(() => props.imageSrc);
+
+const materiAudioId = computed(() => props.materiSoal?.id || null);
+const sudahDiputar = computed(() => (
+    Boolean(materiAudioId.value) && props.audioTerputar.includes(materiAudioId.value)
+));
+const terkunciAudioLain = computed(() => (
+    Boolean(props.audioAktifId) && props.audioAktifId !== materiAudioId.value
+));
+const teksAudio = computed(() => {
+    if (!props.audioSekaliPutar) {
+        return "Play the audio before answering the questions.";
+    }
+
+    if (terkunciAudioLain.value) {
+        return "Finish the currently playing audio first.";
+    }
+
+    if (sudahDiputar.value && props.audioAktifId !== materiAudioId.value) {
+        return "Audio has been played and cannot be replayed.";
+    }
+
+    return "Play the audio before answering the questions.";
+});
 
 function stripHtml(html) {
     const div = document.createElement("div");
@@ -27,11 +62,25 @@ function stripHtml(html) {
     >
         <div class="min-w-0">
             <p v-if="audioSrc" class="mb-2.5 text-[13px] text-text-muted">
-                Play the audio before answering the questions.
+                {{ teksAudio }}
             </p>
 
             <div class="preview-audio-inline rounded-lg border bg-surface-white">
-                <AudioPlayer v-if="audioSrc" :src="audioSrc" bar compact />
+                <AudioPlayer
+                    v-if="audioSrc"
+                    :src="audioSrc"
+                    bar
+                    compact
+                    :sekali-putar="audioSekaliPutar"
+                    :sesi-ujian-id="sesiUjianId"
+                    :materi-soal-id="materiAudioId"
+                    :sudah-diputar="sudahDiputar"
+                    :terkunci-audio-lain="terkunciAudioLain"
+                    @audio-started="emit('audio-started', $event)"
+                    @audio-ended="emit('audio-ended', $event)"
+                    @audio-sudah-diputar="emit('audio-sudah-diputar', $event)"
+                    @audio-error="emit('audio-error', $event)"
+                />
                 <div v-else class="px-4 py-3 text-center">
                     <p class="text-[15px] text-text-muted">
                         No audio is available for this question.

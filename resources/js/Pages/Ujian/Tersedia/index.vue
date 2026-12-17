@@ -1,25 +1,67 @@
 <script setup>
 import { Head, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { onUnmounted, ref } from 'vue';
+import axios from 'axios';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { IconClipboardCheck, IconClock, IconPlayerPlay } from '@tabler/icons-vue';
+import { useGlobalLoading } from '@/Composables/useGlobalLoading';
+import { useToast } from '@/Composables/useToast';
+import {
+    PREPARING_EXAM_ERROR,
+    PREPARING_EXAM_MESSAGE,
+    usePreloadAsetUjian,
+} from '@/Modules/UjianModule/Composables/usePreloadAsetUjian';
 
 defineProps({
     ujian: { type: Array, default: () => [] },
 });
 
+const toast = useToast();
+const { beginGlobalLoading, endGlobalLoading } = useGlobalLoading();
+const { preload } = usePreloadAsetUjian();
 const memproses = ref(null);
+let tokenLoadingMulai = null;
 
-function mulaiTryout(dataUjian) {
+function selesaikanLoadingMulai() {
+    if (tokenLoadingMulai === null) return;
+
+    endGlobalLoading(tokenLoadingMulai);
+    tokenLoadingMulai = null;
+    memproses.value = null;
+}
+
+async function mulaiTryout(dataUjian) {
     if (memproses.value !== null) return;
 
     memproses.value = dataUjian.id;
+    tokenLoadingMulai = beginGlobalLoading({
+        message: PREPARING_EXAM_MESSAGE,
+        timeout: 0,
+    });
+
+    try {
+        const { data } = await axios.get(route('ujian.tryout.aset', dataUjian.id), {
+            headers: { Accept: 'application/json' },
+        });
+
+        await preload(data?.aset);
+    } catch (error) {
+        selesaikanLoadingMulai();
+
+        if (error?.name === 'AbortError') return;
+
+        toast.error(error?.response?.data?.message || error?.message || PREPARING_EXAM_ERROR);
+
+        return;
+    }
+
     router.post(route('ujian.tryout.mulai', dataUjian.id), {}, {
-        onFinish: () => {
-            memproses.value = null;
-        },
+        onFinish: () => selesaikanLoadingMulai(),
+        onError: () => selesaikanLoadingMulai(),
     });
 }
+
+onUnmounted(() => selesaikanLoadingMulai());
 </script>
 
 <template>
@@ -59,7 +101,7 @@ function mulaiTryout(dataUjian) {
                 >
                     <IconPlayerPlay v-if="memproses !== dataUjian.id" :size="18" />
                     <IconClipboardCheck v-else :size="18" />
-                    {{ memproses === dataUjian.id ? 'Memulai...' : 'Mulai Tryout' }}
+                    {{ memproses === dataUjian.id ? 'Menyiapkan...' : 'Mulai Tryout' }}
                 </BaseButton>
             </BaseCard>
         </div>
