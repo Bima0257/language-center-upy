@@ -13,20 +13,20 @@ const sisaToleransi = computed(() => Math.max(0, props.batasPelanggaran - props.
 
 const judul = computed(() => (
     terlampaui.value
-        ? `Batas pelanggaran terlampaui (${props.strikeCount}/${props.batasPelanggaran}).`
-        : `Pelanggaran ${props.strikeCount}/${props.batasPelanggaran} — sisa toleransi ${sisaToleransi.value}.`
+        ? `Violation limit exceeded (${props.strikeCount}/${props.batasPelanggaran}).`
+        : `Violations ${props.strikeCount}/${props.batasPelanggaran} — remaining tolerance ${sisaToleransi.value}.`
 ));
 
 const keterangan = computed(() => {
     if (terlampaui.value) {
         return props.sesiResmi
-            ? 'Sesi ditandai dan menunggu keputusan pengawas.'
-            : 'Batas maksimum terlampaui. Pelanggaran tetap dicatat.';
+            ? 'The session has been flagged and is awaiting the proctor\'s decision.'
+            : 'The maximum limit has been exceeded. The violation will still be recorded.';
     }
 
     return props.sesiResmi
-        ? 'Melebihi batas akan menandai sesi untuk tinjauan pengawas.'
-        : 'Pelanggaran akan tetap dicatat.';
+        ? 'Exceeding the limit will flag the session for proctor review.'
+        : 'The violation will still be recorded.';
 });
 </script>
 

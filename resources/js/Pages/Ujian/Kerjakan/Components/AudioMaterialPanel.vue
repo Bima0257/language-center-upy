@@ -38,7 +38,7 @@ defineProps({
                     </h1>
                 </div>
                 <p class="text-label-md text-text-muted mb-4">
-                    Putar audio sebelum menjawab soal
+                    Play the audio before answering the questions.
                 </p>
                 <div
                     v-if="imageSrc"
@@ -67,7 +67,7 @@ defineProps({
             <AudioPlayer v-if="audioSrc" :src="audioSrc" bar />
             <div v-else class="px-6 py-4 text-center">
                 <p class="text-text-muted text-body-md">
-                    Belum ada audio untuk soal ini.
+                    No audio is available for this question.
                 </p>
             </div>
         </div>

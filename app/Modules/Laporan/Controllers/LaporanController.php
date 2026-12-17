@@ -14,9 +14,12 @@ use App\Models\SesiUjian;
 use App\Models\Ujian;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
 use App\Modules\Laporan\Repositories\Contracts\LaporanRepositoryInterface;
+use App\Modules\Laporan\Services\LayananLaporanSesiCetak;
+use App\Modules\Laporan\Services\LayananRekapHasilCetak;
 use App\Modules\PelaksanaanUjian\Services\LayananHasilUjian;
 use App\Modules\Penjadwalan\Repositories\Contracts\PenjadwalanRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\UjianRepositoryInterface;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,36 +35,120 @@ class LaporanController extends Controller
         private UjianRepositoryInterface $ujianRepo,
         private PenjadwalanRepositoryInterface $penjadwalanRepo,
         private LayananHasilUjian $layananHasil,
+        private LayananRekapHasilCetak $layananRekapCetak,
+        private LayananLaporanSesiCetak $layananSesiCetak,
     ) {}
 
     public function integritas(FilterLaporanSesiRequest $request): Response
     {
-        $filter = $this->filterData($request->validated());
-        $perPage = (int) ($request->validated()['per_page'] ?? 10);
+        $tervalidasi = $request->validated();
+        $filter = $this->filterData($tervalidasi);
+        $perPage = (int) ($tervalidasi['per_page'] ?? 10);
+        $programTesId = $tervalidasi['program_tes_id'] ?? null;
+        $programTesTerpilih = is_string($programTesId)
+            ? $this->programTesRepo->find($programTesId)
+            : null;
 
-        return Inertia::render('Admin/Laporan/LaporanSesi/index', [
-            'sesiUjian' => $this->laporanRepo->paginateIntegritas($filter, $perPage),
+        $ringkasan = $this->laporanRepo->ringkasanSesiPerProgramTes([
+            ...$filter,
+            'program_tes_id' => null,
+        ]);
+
+        $ringkasanProgramTes = $this->programTesRepo->semuaBerurutan()
+            ->map(fn (ProgramTes $programTes): array => [
+                'id' => $programTes->id,
+                'kode' => $programTes->kode,
+                'nama' => $programTes->nama,
+                'jumlahPeserta' => (int) ($ringkasan[$programTes->id]['jumlah_peserta'] ?? 0),
+                'jumlahSesi' => (int) ($ringkasan[$programTes->id]['jumlah_sesi'] ?? 0),
+            ])
+            ->values()
+            ->all();
+
+        $props = [
+            'sesiUjian' => [
+                'data' => [],
+                'links' => [],
+                'total' => 0,
+                'per_page' => $perPage,
+            ],
             'filters' => $filter,
             'programTes' => $this->opsiProgramTes(),
             'ujian' => $this->opsiUjian(),
             'periodeUjian' => $this->opsiPeriodeUjian(),
             'statuses' => $this->opsiStatus(),
+            'ringkasanProgramTes' => $ringkasanProgramTes,
+            'programTesTerpilih' => $programTesTerpilih,
+            'programTesTerpilihId' => $programTesTerpilih?->id,
+        ];
+
+        if ($programTesTerpilih === null) {
+            return Inertia::render('Admin/Laporan/LaporanSesi/index', $props);
+        }
+
+        $filter['program_tes_id'] = $programTesTerpilih->id;
+
+        return Inertia::render('Admin/Laporan/LaporanSesi/index', [
+            ...$props,
+            'sesiUjian' => $this->laporanRepo->paginateIntegritas($filter, $perPage),
+            'filters' => $filter,
         ]);
     }
 
     public function hasil(FilterLaporanSesiRequest $request): Response
     {
-        $filter = $this->filterData($request->validated());
+        $tervalidasi = $request->validated();
+        $filter = $this->filterData($tervalidasi);
         $filter['pelaksanaan'] ??= PelaksanaanUjian::ONLINE->value;
-        $perPage = (int) ($request->validated()['per_page'] ?? 10);
+        $perPage = (int) ($tervalidasi['per_page'] ?? 10);
+        $programTesId = $tervalidasi['program_tes_id'] ?? null;
+        $programTesTerpilih = is_string($programTesId)
+            ? $this->programTesRepo->find($programTesId)
+            : null;
 
-        return Inertia::render('Admin/Laporan/RekapHasil/index', [
-            'sesiUjian' => $this->laporanRepo->paginateHasil($filter, $perPage),
+        $ringkasan = $this->laporanRepo->ringkasanHasilPerProgramTes([
+            ...$filter,
+            'program_tes_id' => null,
+        ]);
+
+        $ringkasanProgramTes = $this->programTesRepo->semuaBerurutan()
+            ->map(fn (ProgramTes $programTes): array => [
+                'id' => $programTes->id,
+                'kode' => $programTes->kode,
+                'nama' => $programTes->nama,
+                'jumlahPeserta' => (int) ($ringkasan[$programTes->id]['jumlah_peserta'] ?? 0),
+                'jumlahHasil' => (int) ($ringkasan[$programTes->id]['jumlah_hasil'] ?? 0),
+            ])
+            ->values()
+            ->all();
+
+        $props = [
+            'sesiUjian' => [
+                'data' => [],
+                'links' => [],
+                'total' => 0,
+                'per_page' => $perPage,
+            ],
             'filters' => $filter,
             'programTes' => $this->opsiProgramTes(),
             'ujian' => $this->opsiUjian(),
             'periodeUjian' => $this->opsiPeriodeUjian(),
-            'statuses' => $this->opsiStatus(),
+            'statuses' => $this->opsiStatusHasil(),
+            'ringkasanProgramTes' => $ringkasanProgramTes,
+            'programTesTerpilih' => $programTesTerpilih,
+            'programTesTerpilihId' => $programTesTerpilih?->id,
+        ];
+
+        if ($programTesTerpilih === null) {
+            return Inertia::render('Admin/Laporan/RekapHasil/index', $props);
+        }
+
+        $filter['program_tes_id'] = $programTesTerpilih->id;
+
+        return Inertia::render('Admin/Laporan/RekapHasil/index', [
+            ...$props,
+            'sesiUjian' => $this->laporanRepo->paginateHasil($filter, $perPage),
+            'filters' => $filter,
         ]);
     }
 
@@ -110,6 +197,21 @@ class LaporanController extends Controller
         );
     }
 
+    public function dataCetakHasil(FilterLaporanSesiRequest $request): JsonResponse
+    {
+        $filter = $this->filterData($request->validated());
+        $filter['pelaksanaan'] ??= PelaksanaanUjian::ONLINE->value;
+
+        return response()->json($this->layananRekapCetak->data($filter));
+    }
+
+    public function dataCetakSesi(FilterLaporanSesiRequest $request): JsonResponse
+    {
+        return response()->json($this->layananSesiCetak->data(
+            $this->filterData($request->validated()),
+        ));
+    }
+
     /**
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
@@ -118,10 +220,11 @@ class LaporanController extends Controller
     {
         return [
             'q' => $validated['q'] ?? null,
-            'program_tes_id' => $validated['f_program_tes_id'] ?? null,
+            'program_tes_id' => $validated['f_program_tes_id'] ?? $validated['program_tes_id'] ?? null,
             'ujian_id' => $validated['f_ujian_id'] ?? null,
             'periode_ujian_id' => $validated['f_periode_ujian_id'] ?? null,
             'status' => $validated['f_status'] ?? null,
+            'kelulusan' => $validated['f_kelulusan'] ?? null,
             'pelaksanaan' => $validated['pelaksanaan'] ?? $validated['f_pelaksanaan'] ?? null,
             'tanggal_mulai' => $validated['f_tanggal_mulai'] ?? null,
             'tanggal_selesai' => $validated['f_tanggal_selesai'] ?? null,
@@ -182,6 +285,17 @@ class LaporanController extends Controller
             ['value' => 'terminated', 'label' => 'Dihentikan'],
             ['value' => 'in_progress', 'label' => 'Berlangsung'],
             ['value' => 'pending', 'label' => 'Menunggu'],
+        ];
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function opsiStatusHasil(): array
+    {
+        return [
+            ['value' => 'submitted', 'label' => 'Selesai'],
+            ['value' => 'terminated', 'label' => 'Dihentikan'],
         ];
     }
 }

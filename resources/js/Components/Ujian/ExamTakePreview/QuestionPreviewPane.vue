@@ -47,17 +47,17 @@ const optionKeys = ["A", "B", "C", "D"];
                     :aria-pressed="showKey"
                     :title="
                         showKey
-                            ? 'Sembunyikan kunci jawaban'
-                            : 'Lihat kunci jawaban'
+                            ? 'Hide answer key'
+                            : 'Show answer key'
                     "
                     @click="showKey = !showKey"
                 >
                     <IconKey :size="13" />
                     <span class="hidden sm:inline">
-                        {{ showKey ? "Sembunyikan" : "Lihat Kunci" }}
+                        {{ showKey ? "Hide" : "Show Answer Key" }}
                     </span>
                     <span class="sm:hidden">
-                        {{ showKey ? "Tutup" : "Kunci" }}
+                        {{ showKey ? "Hide" : "Answer Key" }}
                     </span>
                 </button>
             </div>
@@ -67,7 +67,7 @@ const optionKeys = ["A", "B", "C", "D"];
                 class="mb-3 flex items-center gap-2 rounded-lg border border-success/30 bg-success-container px-2.5 py-1.5 text-xs font-semibold text-on-success-container"
                 aria-live="polite"
             >
-                <span>Kunci Jawaban:</span>
+                <span>Answer Key:</span>
                 <span
                     class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-bold text-on-success"
                 >
@@ -87,7 +87,7 @@ const optionKeys = ["A", "B", "C", "D"];
                     v-for="key in optionKeys"
                     :key="key"
                     type="button"
-                    :aria-label="`Pilih jawaban ${key}`"
+                    :aria-label="`Select answer ${key}`"
                     :aria-pressed="answers[currentQuestion.id] === key"
                     @click="selectAnswer(key)"
                     class="option-card group flex min-h-[48px] w-full cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150 motion-reduce:transition-none"
@@ -123,7 +123,7 @@ const optionKeys = ["A", "B", "C", "D"];
                         v-else-if="isAudio"
                         class="min-w-0 flex-1 text-[15px] leading-[1.55] text-text-muted"
                     >
-                        Pilihan jawaban di dalam audio
+                        Answer choices are provided in the audio.
                     </span>
                 </button>
             </div>

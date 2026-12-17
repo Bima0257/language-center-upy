@@ -103,7 +103,7 @@ const partTabs = computed(() => {
             value: partValue(question),
             label: question.part_soal
                 ? shortPartName(currentSectionName.value, question.part_soal.nama)
-                : "Soal Standalone",
+                : "Standalone Question",
         }));
 });
 
@@ -147,7 +147,7 @@ const examTitle = computed(
     () =>
         props.sesiUjian.ujian?.judul ||
         props.sesiUjian.slot_ujian?.periode_ujian?.ujian?.judul ||
-        "Ujian",
+        "Examination",
 );
 
 const semuaTerjawab = computed(
@@ -209,11 +209,11 @@ const mapGroups = computed(() => {
     const sectionName =
         currentQuestions.value[0]?.section?.nama ||
         partSoalLabel.value ||
-        "Part Ujian";
+        "Examination Part";
     return [
         {
             section: { nama: sectionName },
-            partSoal: { nama: partSoalLabel.value || "Soal" },
+            partSoal: { nama: partSoalLabel.value || "Question" },
             nomorMulai: 1,
             jumlahSoal: currentQuestions.value.length,
             soal: currentQuestions.value.map((q, i) => ({
@@ -596,7 +596,7 @@ async function selesaikanKarenaWaktuSection() {
     } catch (error) {
         toast.error(
             error?.message
-            || "Jawaban belum tersimpan. Periksa koneksi lalu coba lagi.",
+            || "Answers have not been saved. Check your connection and try again.",
         );
     } finally {
         sedangProsesWaktu.value = false;
@@ -627,7 +627,7 @@ async function selesaikanSectionManual() {
             error?.response?.data?.errors?.section?.[0] ||
             error?.response?.data?.message ||
             error?.message ||
-            "Gagal menyelesaikan section.";
+            "Failed to finish the section.";
         toast.error(pesan);
     } finally {
         sedangProsesWaktu.value = false;
@@ -644,7 +644,7 @@ async function submitExam() {
         sedangSubmit.value = false;
         toast.error(
             error?.message
-            || "Jawaban belum tersimpan. Periksa koneksi lalu coba lagi.",
+            || "Answers have not been saved. Check your connection and try again.",
         );
 
         return;
@@ -703,7 +703,7 @@ onUnmounted(() => {
 });
 </script>
 <template>
-    <Head title="Ujian" />
+    <Head title="Examination" />
     <TataLetakUjian
         :sesi-ujian="sesiUjian"
         :title="examTitle"
@@ -817,7 +817,7 @@ onUnmounted(() => {
             @click="enterFullscreen"
         >
             <IconMaximize :size="16" />
-            Kembali ke Layar Penuh
+            Return to Fullscreen
         </button>
     </div>
 

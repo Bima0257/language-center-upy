@@ -41,7 +41,7 @@ const emit = defineEmits([
 const isDemo = computed(() => props.mode === 'demo');
 
 const finishLabel = computed(() => (
-    props.isLastSection ? 'Selesaikan' : 'Selesaikan Section'
+    props.isLastSection ? 'Finish' : 'Finish Section'
 ));
 
 const finishDisabled = computed(() => (
@@ -49,11 +49,11 @@ const finishDisabled = computed(() => (
 ));
 
 const finishTitle = computed(() => {
-    if (!props.allAnswered) return 'Semua soal pada section ini harus terjawab';
+    if (!props.allAnswered) return 'All questions in this section must be answered.';
 
-    if (props.isLastSection) return 'Selesaikan ujian';
+    if (props.isLastSection) return 'Finish Examination';
 
-    return 'Selesaikan section ini';
+    return 'Finish this section.';
 });
 
 const prevDisabled = computed(() => (
@@ -65,7 +65,7 @@ const showNext = computed(() => (
 ));
 
 const nextLabel = computed(() => (
-    isDemo.value && props.isLastStep ? 'Selesai' : 'Next'
+    isDemo.value && props.isLastStep ? 'Finish' : 'Next'
 ));
 
 const navigationItems = computed(() => {
@@ -219,9 +219,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
             <div class="order-1 flex min-w-0 items-center justify-center gap-1 sm:order-none sm:col-start-2 sm:gap-1">
                 <button
                     type="button"
-                    aria-label="Soal sebelumnya"
+                    aria-label="Previous Question"
                     aria-keyshortcuts="ArrowLeft"
-                    title="Soal sebelumnya (←)"
+                    title="Previous Question (←)"
                     @click="previous"
                     :disabled="prevDisabled"
                     class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto sm:min-w-[88px] sm:px-1.5 sm:text-xs"
@@ -240,7 +240,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
                         <button
                             v-if="item.type === 'number'"
                             type="button"
-                            :aria-label="`Buka soal ${item.label}`"
+                            :aria-label="`Go to Question ${item.label}`"
                             :aria-current="isCurrent(item) ? 'step' : undefined"
                             @click="pilihNomor(item)"
                             class="exam-number-button flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-all duration-150 motion-reduce:transition-none sm:h-9 sm:w-9"
@@ -267,9 +267,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
                 <button
                     v-if="showNext"
                     type="button"
-                    :aria-label="nextLabel === 'Selesai' ? 'Selesaikan preview ujian' : 'Soal berikutnya'"
+                    :aria-label="nextLabel === 'Finish' ? 'Finish examination preview' : 'Next Question'"
                     aria-keyshortcuts="ArrowRight"
-                    :title="nextLabel === 'Selesai' ? 'Selesaikan preview ujian' : 'Soal berikutnya (→)'"
+                    :title="nextLabel === 'Finish' ? 'Finish examination preview' : 'Next Question (→)'"
                     @click="next"
                     class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[80px] sm:px-1.5 sm:text-xs"
                 >
@@ -281,18 +281,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
             <div class="order-2 flex shrink-0 items-center justify-end gap-1 sm:order-none sm:col-start-3 sm:row-start-1 sm:justify-self-end sm:gap-2">
                 <button
                     type="button"
-                    aria-label="Buka Peta Soal"
-                    title="Peta Soal"
+                    aria-label="Open Question Map"
+                    title="Question Map"
                     @click="emit('show-grid')"
                     class="exam-map-button flex h-10 w-10 shrink-0 items-center gap-2 rounded-full border border-primary bg-primary text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 md:w-auto md:min-w-[108px] md:px-3 font-semibold"
                 >
                     <IconMap :size="16" />
-                    <span class="hidden md:inline">Peta Soal</span>
+                    <span class="hidden md:inline">Question Map</span>
                 </button>
                 <button
                     v-if="!isDemo"
                     type="button"
-                    :aria-label="isLastSection ? 'Selesaikan ujian' : 'Selesaikan section'"
+                    :aria-label="isLastSection ? 'Finish Examination' : 'Finish Section'"
                     :title="finishTitle"
                     :disabled="finishDisabled"
                     @click="isLastSection ? emit('submit') : emit('finish-section')"

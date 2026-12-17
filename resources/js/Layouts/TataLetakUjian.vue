@@ -30,7 +30,7 @@ defineProps({
     primaryHeader: { type: Boolean, default: false },
     darkHeader: { type: Boolean, default: false },
     backUrl: { type: String, default: null },
-    backTitle: { type: String, default: 'Kembali' },
+    backTitle: { type: String, default: 'Back' },
     badge: { type: String, default: '' },
     showFullscreen: { type: Boolean, default: false },
     isFullscreen: { type: Boolean, default: false },
@@ -116,7 +116,7 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
                             <span
                                 class="w-2 h-2 rounded-full bg-success inline-block animate-pulse"
                             ></span>
-                            <span class="hidden sm:inline">{{ sesiUjian.pengguna?.name || 'Peserta' }}</span>
+                            <span class="hidden sm:inline">{{ sesiUjian.pengguna?.name || 'Participant' }}</span>
                         </div>
                         <button
                             v-if="showThemeToggle"
@@ -125,8 +125,8 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
                             :class="softHeader || surfaceHeader
                                 ? 'text-text-muted hover:bg-surface-container-high hover:text-text-heading'
                                 : 'text-on-primary-container/80 hover:bg-on-primary-container/10'"
-                            :aria-label="themeMode === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'"
-                            :title="themeMode === 'dark' ? 'Mode terang' : 'Mode gelap'"
+                            :aria-label="themeMode === 'dark' ? 'Use light mode' : 'Use dark mode'"
+                            :title="themeMode === 'dark' ? 'Light Mode' : 'Dark Mode'"
                             @click="$emit('toggle-theme')"
                         >
                             <IconSun v-if="themeMode === 'dark'" :size="19" />
@@ -136,8 +136,8 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
                             v-if="showFullscreen"
                             type="button"
                             class="inline-flex h-9 w-9 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-container-high hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 font-semibold"
-                            :aria-label="isFullscreen ? 'Keluar dari layar penuh' : 'Tampilkan layar penuh'"
-                            :title="isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'"
+                            :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
+                            :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'"
                             @click="$emit('toggle-fullscreen')"
                         >
                             <IconMinimize v-if="isFullscreen" :size="18" />

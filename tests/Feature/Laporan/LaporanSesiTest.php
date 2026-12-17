@@ -77,7 +77,18 @@ class LaporanSesiTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $page = $this->get('/admin/laporan/sesi')
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+
+        $groupingPage = $this->get('/admin/laporan/sesi')
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame('Admin/Laporan/LaporanSesi/index', $groupingPage['component']);
+        $this->assertArrayHasKey('ringkasanProgramTes', $groupingPage['props']);
+        $this->assertNull($groupingPage['props']['programTesTerpilihId']);
+        $this->assertSame([], $groupingPage['props']['sesiUjian']['data']);
+
+        $page = $this->get('/admin/laporan/sesi?program_tes_id='.$programTes->id)
             ->assertOk()
             ->inertiaPage();
 
@@ -88,6 +99,34 @@ class LaporanSesiTest extends TestCase
         $this->assertArrayHasKey('ujian', $page['props']);
         $this->assertArrayHasKey('periodeUjian', $page['props']);
         $this->assertArrayHasKey('statuses', $page['props']);
+        $this->assertSame($programTes->id, $page['props']['programTesTerpilihId']);
+        $this->assertSame('EPT', $page['props']['programTesTerpilih']['nama']);
+    }
+
+    public function test_laporan_sesi_grouping_menghitung_semua_status(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $this->buatSesi(StatusSesi::SUBMITTED, '2030-04-01 09:00:00');
+        $this->buatSesi(StatusSesi::TERMINATED, '2030-04-01 09:05:00');
+        $this->buatSesi(StatusSesi::IN_PROGRESS, '2030-04-01 09:10:00');
+        $this->buatSesi(StatusSesi::PENDING, '2030-04-01 09:15:00');
+
+        $page = $this->get('/admin/laporan/sesi?f_tanggal_mulai=2030-04-01&f_tanggal_selesai=2030-04-01')
+            ->assertOk()
+            ->inertiaPage();
+        $ringkasan = collect($page['props']['ringkasanProgramTes'])->firstWhere('id', $programTes->id);
+
+        $this->assertNotNull($ringkasan);
+        $this->assertSame(4, $ringkasan['jumlahSesi']);
+        $this->assertSame(1, $ringkasan['jumlahPeserta']);
+
+        $detail = $this->get('/admin/laporan/sesi?program_tes_id='.$programTes->id.'&f_tanggal_mulai=2030-04-01&f_tanggal_selesai=2030-04-01')
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(4, $detail['props']['sesiUjian']['total']);
     }
 
     public function test_role_dengan_permission_daftar_saja_tidak_dapat_mengekspor_laporan_sesi(): void
@@ -111,7 +150,9 @@ class LaporanSesiTest extends TestCase
         $this->masukSebagai('admin');
         $sesi = $this->buatSesi(StatusSesi::SUBMITTED, '2030-01-10 10:00:00');
 
-        $page = $this->get('/admin/laporan/sesi?f_pelaksanaan=online')
+        $programTesId = $sesi->ujian->program_tes_id;
+
+        $page = $this->get('/admin/laporan/sesi?program_tes_id='.$programTesId.'&f_pelaksanaan=online')
             ->assertOk()
             ->inertiaPage();
 
@@ -119,7 +160,7 @@ class LaporanSesiTest extends TestCase
             fn (array $row): bool => $row['id'] === $sesi->id,
         ));
 
-        $this->get('/admin/laporan/sesi?f_pelaksanaan=offline')
+        $this->get('/admin/laporan/sesi?program_tes_id='.$programTesId.'&f_pelaksanaan=offline')
             ->assertOk()
             ->assertInertia(fn ($page) => $page->has('sesiUjian.data', 0));
     }
@@ -156,7 +197,7 @@ class LaporanSesiTest extends TestCase
             'skor_total_maksimum' => 100,
         ]);
 
-        $page = $this->get('/admin/laporan/sesi?f_periode_ujian_id='.$periode->id)
+        $page = $this->get('/admin/laporan/sesi?program_tes_id='.$ujian->program_tes_id.'&f_periode_ujian_id='.$periode->id)
             ->assertOk()
             ->inertiaPage();
 
@@ -177,7 +218,7 @@ class LaporanSesiTest extends TestCase
             'nomor_telepon' => '08123456789',
         ]);
 
-        $page = $this->get('/admin/laporan/sesi')->assertOk()->inertiaPage();
+        $page = $this->get('/admin/laporan/sesi?program_tes_id='.$sesi->ujian->program_tes_id)->assertOk()->inertiaPage();
         $row = collect($page['props']['sesiUjian']['data'])->firstWhere('id', $sesi->id);
 
         $this->assertNotNull($row);
@@ -194,7 +235,9 @@ class LaporanSesiTest extends TestCase
         $this->buatSesi(StatusSesi::SUBMITTED, '2030-01-05 10:00:00');
         $this->buatSesi(StatusSesi::TERMINATED, '2030-01-06 10:00:00');
 
-        $page = $this->get('/admin/laporan/sesi?f_tanggal_mulai=2030-01-01&f_tanggal_selesai=2030-01-31&f_status=submitted')
+        $programTesId = ProgramTes::where('nama', 'EPT')->firstOrFail()->id;
+
+        $page = $this->get('/admin/laporan/sesi?program_tes_id='.$programTesId.'&f_tanggal_mulai=2030-01-01&f_tanggal_selesai=2030-01-31&f_status=submitted')
             ->assertOk()
             ->inertiaPage();
 
@@ -242,6 +285,58 @@ class LaporanSesiTest extends TestCase
             ->assertOk();
 
         Excel::assertDownloaded('laporan-sesi-20261202-100000.xlsx');
+    }
+
+    public function test_admin_dapat_mengambil_data_cetak_laporan_sesi(): void
+    {
+        $this->masukSebagai('admin');
+
+        $programTes = ProgramTes::where('nama', 'EPT')->firstOrFail();
+        $sesiSelesai = $this->buatSesi(StatusSesi::SUBMITTED, '2034-01-10 09:00:00');
+        $sesiBerlangsung = $this->buatSesi(StatusSesi::IN_PROGRESS, '2034-01-10 09:05:00');
+        $sesiSelesai->update(['jumlah_pelanggaran' => 3]);
+        $sesiBerlangsung->update(['jumlah_pelanggaran' => 1]);
+
+        $response = $this->getJson('/admin/laporan/sesi/cetak?program_tes_id='.$programTes->id.'&f_tanggal_mulai=2034-01-10&f_tanggal_selesai=2034-01-10')
+            ->assertOk()
+            ->assertJsonPath('kosong', false)
+            ->assertJsonPath('meta.jumlah_peserta', 1)
+            ->assertJsonPath('metadata.program_tes', 'EPT')
+            ->assertJsonPath('metadata.jumlah_sesi', 2)
+            ->assertJsonPath('ringkasan.jumlah_sesi', 2)
+            ->assertJsonPath('ringkasan.jumlah_peserta', 1)
+            ->assertJsonPath('ringkasan.total_pelanggaran', 4)
+            ->assertJsonPath('ringkasan.rata_rata_pelanggaran', 2);
+
+        $data = $response->json();
+
+        $this->assertCount(2, $data['rows']);
+        $this->assertSame(
+            ['in_progress', 'submitted'],
+            collect($data['rows'])->pluck('status')->sort()->values()->all(),
+        );
+        $this->assertArrayHasKey('institusi', $data);
+        $this->assertArrayHasKey('status_label', $data['rows'][0]);
+    }
+
+    public function test_data_cetak_laporan_sesi_kosong_tidak_menghasilkan_statistik_fiktif(): void
+    {
+        $this->masukSebagai('admin');
+
+        $this->getJson('/admin/laporan/sesi/cetak?f_tanggal_mulai=2099-01-01&f_tanggal_selesai=2099-01-01')
+            ->assertOk()
+            ->assertJsonPath('kosong', true)
+            ->assertJsonPath('meta.jumlah_peserta', 0)
+            ->assertJsonPath('rows', [])
+            ->assertJsonPath('ringkasan.jumlah_sesi', 0)
+            ->assertJsonPath('ringkasan.rata_rata_pelanggaran', null);
+    }
+
+    public function test_peserta_tidak_dapat_mengakses_data_cetak_laporan_sesi(): void
+    {
+        $this->masukSebagai('peserta');
+
+        $this->getJson('/admin/laporan/sesi/cetak')->assertForbidden();
     }
 
     public function test_peserta_tidak_dapat_mengekspor_laporan_sesi(): void

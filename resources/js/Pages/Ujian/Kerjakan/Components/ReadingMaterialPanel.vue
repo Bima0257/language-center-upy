@@ -16,7 +16,7 @@ defineProps({
             <div class="mb-8">
                 <span
                     class="bg-pastel-blue text-text-heading px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest mb-4 inline-block"
-                    >{{ partSoalLabel || 'Materi' }}</span
+                    >{{ partSoalLabel || 'Material' }}</span
                 >
                 <RichTextViewer
                     v-if="materiSoal"
@@ -30,7 +30,7 @@ defineProps({
                     v-else
                     class="font-serif text-2xl leading-tight text-text-heading font-bold mb-6"
                 >
-                    Soal Standalone
+                    Standalone Question
                 </h1>
             </div>
             <div

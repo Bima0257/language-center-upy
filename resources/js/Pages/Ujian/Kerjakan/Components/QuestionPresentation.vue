@@ -36,12 +36,12 @@ function selectAnswer(key) {
                 </div>
                 <span
                     class="text-text-muted font-label-md text-label-md uppercase tracking-wider"
-                    >SOAL {{ currentQuestionIndex + 1 }} DARI
+                    >QUESTION {{ currentQuestionIndex + 1 }} OF
                     {{ jumlahSoal }}</span
                 >
                 <div class="ml-auto flex items-center gap-2 shrink-0">
                     <span class="text-label-md text-text-muted"
-                        >Terjawab {{ answeredCount }}/{{ jumlahSoal }}</span
+                        >Answered {{ answeredCount }}/{{ jumlahSoal }}</span
                     >
                     <span
                         v-if="strikeCount > 0"
@@ -52,17 +52,17 @@ function selectAnswer(key) {
                                 : 'text-warning'
                         "
                     >
-                        ⚠ {{ strikeCount }}/3 pelanggaran
+                        ⚠ {{ strikeCount }}/3 violations
                     </span>
                     <span
                         v-if="isSaving"
                         class="shrink-0 text-label-md text-text-muted"
-                        >Menyimpan...</span
+                        >Saving...</span
                     >
                     <span
                         v-else-if="lastSaved"
                         class="shrink-0 text-label-md text-success"
-                        >✓ Tersimpan {{ lastSaved }}</span
+                        >✓ Saved {{ lastSaved }}</span
                     >
                 </div>
             </div>
@@ -134,7 +134,7 @@ function selectAnswer(key) {
                             {{ key }}
                         </div>
                         <span class="text-label-md text-text-muted"
-                            >Pilihan jawaban di dalam audio</span
+                            >Answer choices are provided in the audio.</span
                         >
                     </button>
                 </template>

@@ -37,6 +37,21 @@
           "startup": 45000
         },
         "protocol": "legacy"
+      },
+      "google-docs": {
+        "type": "local",
+        "command": [
+          "/home/leon/.config/google-docs-mcp/.venv/bin/python",
+          "/home/leon/.config/google-docs-mcp/server.py"
+        ],
+        "environment": {
+          "TOKEN_PATH": "/home/leon/.config/google-sheets/token-docs.json"
+        },
+        "timeout": {
+          "startup": 45000
+        },
+        "disabled": false,
+        "protocol": "legacy"
       }
     }
   }

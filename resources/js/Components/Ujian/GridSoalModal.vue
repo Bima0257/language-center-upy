@@ -112,15 +112,15 @@ const sectionGroups = computed(() => {
                             <IconMap :size="20" />
                         </BaseIconBadge>
                         <div>
-                            <h3 id="soal-grid-modal-title" class="text-title-lg font-semibold text-text-heading">Peta Soal</h3>
+                            <h3 id="soal-grid-modal-title" class="text-title-lg font-semibold text-text-heading">Question Map</h3>
                             <p class="text-label-md text-text-muted">
-                                {{ answeredCount }} dari {{ jumlahSoal }} soal terjawab
+                                {{ answeredCount }} of {{ jumlahSoal }} questions answered
                             </p>
                         </div>
                     </div>
                     <button
                         type="button"
-                        aria-label="Tutup peta soal"
+                        aria-label="Close question map"
                         @click="emit('close')"
                         class="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:text-text-heading hover:bg-surface-container-low transition-colors font-semibold"
                     >
@@ -143,11 +143,11 @@ const sectionGroups = computed(() => {
                                 {{ section.nama }}
                             </h4>
                             <p class="text-xs text-text-muted">
-                                Soal {{ section.nomorMulai }}–{{ section.nomorSelesai }}
+                                Questions {{ section.nomorMulai }}–{{ section.nomorSelesai }}
                             </p>
                         </div>
                         <span class="shrink-0 rounded-full bg-surface-container-high px-2.5 py-1 text-[11px] font-semibold text-text-muted">
-                            {{ section.answered }}/{{ section.jumlahSoal }} terjawab
+                            {{ section.answered }}/{{ section.jumlahSoal }} answered
                         </span>
                     </div>
 
@@ -161,7 +161,7 @@ const sectionGroups = computed(() => {
                                 {{ partLabel(group) }}
                             </span>
                             <span class="shrink-0 text-xs text-text-muted font-medium">
-                                Soal {{ group.nomorMulai }}–{{ group.nomorMulai + group.jumlahSoal - 1 }}
+                                Questions {{ group.nomorMulai }}–{{ group.nomorMulai + group.jumlahSoal - 1 }}
                             </span>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
@@ -169,7 +169,7 @@ const sectionGroups = computed(() => {
                                 v-for="soal in group.soal"
                                 :key="soal.id"
                                 type="button"
-                                :aria-label="`Buka soal ${soal.nomor_global}`"
+                                :aria-label="`Go to Question ${soal.nomor_global}`"
                                 @click="emit('navigateGlobal', soal.nomor_global)"
                                 class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-150 cursor-pointer"
                                 :class="[
@@ -194,15 +194,15 @@ const sectionGroups = computed(() => {
                     <div class="flex items-center gap-4 text-label-md">
                         <span class="flex items-center gap-1.5 text-text-muted">
                             <span class="w-3 h-3 rounded-full bg-secondary inline-block"></span>
-                            Saat ini
+                            Current
                         </span>
                         <span class="flex items-center gap-1.5 text-text-muted">
                             <span class="w-3 h-3 rounded-full bg-success inline-block"></span>
-                            Dijawab
+                            Answered
                         </span>
                         <span class="flex items-center gap-1.5 text-text-muted">
                             <span class="w-3 h-3 rounded-full bg-surface-container-highest border border-outline-variant inline-block"></span>
-                            Belum
+                            Unanswered
                         </span>
                     </div>
                     <button
@@ -210,7 +210,7 @@ const sectionGroups = computed(() => {
                         @click="emit('close')"
                         class="px-5 py-2 rounded-full text-label-md font-semibold border border-outline-variant bg-surface-white text-text-heading hover:bg-surface-container-low transition-all"
                     >
-                        Tutup
+                        Close
                     </button>
                 </div>
             </BaseModalFooter>

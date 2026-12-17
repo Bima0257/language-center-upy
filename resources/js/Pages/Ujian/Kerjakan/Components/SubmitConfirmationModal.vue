@@ -31,16 +31,16 @@ const emit = defineEmits(['close', 'submit']);
                         id="submit-confirm-title"
                         class="text-headline-md font-bold text-text-heading mb-2"
                     >
-                        Yakin ingin menyelesaikan ujian?
+                        Are you sure you want to finish the examination?
                     </h2>
                     <p class="text-text-body text-body-md mb-1">
-                        Soal terjawab: <strong>{{ answeredCount }}</strong> dari {{ jumlahSoal }}
+                        Answered questions: <strong>{{ answeredCount }}</strong> of {{ jumlahSoal }}
                     </p>
                     <p v-if="belumTerjawab > 0" class="text-warning text-label-md mb-1">
-                        Masih ada {{ belumTerjawab }} soal belum dijawab.
+                        {{ belumTerjawab }} questions are still unanswered.
                     </p>
                     <p class="text-text-muted text-label-md mb-6">
-                        Jawaban tidak bisa diubah setelah ujian diselesaikan.
+                        Answers cannot be changed after the examination is finished.
                     </p>
                 </div>
             </BaseModalHeader>
@@ -54,14 +54,14 @@ const emit = defineEmits(['close', 'submit']);
                         @click="emit('close')"
                         class="flex-1 px-5 py-3 rounded-full text-label-md font-semibold border border-outline-variant bg-surface-white text-text-heading hover:bg-surface-container-low transition-all"
                     >
-                        Kembali
+                        Back
                     </button>
                     <button
                         type="button"
                         @click="emit('submit')"
                         class="flex-1 px-5 py-3 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all shadow-md active:scale-95 duration-150"
                     >
-                        Selesaikan
+                        Finish
                     </button>
                 </div>
             </BaseModalFooter>

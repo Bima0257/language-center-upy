@@ -27,14 +27,14 @@ function stripHtml(html) {
     >
         <div class="min-w-0">
             <p v-if="audioSrc" class="mb-2.5 text-[13px] text-text-muted">
-                Putar audio sebelum menjawab soal.
+                Play the audio before answering the questions.
             </p>
 
             <div class="preview-audio-inline rounded-lg border bg-surface-white">
                 <AudioPlayer v-if="audioSrc" :src="audioSrc" bar compact />
                 <div v-else class="px-4 py-3 text-center">
                     <p class="text-[15px] text-text-muted">
-                        Belum ada audio untuk soal ini.
+                        No audio is available for this question.
                     </p>
                 </div>
             </div>
@@ -50,7 +50,7 @@ function stripHtml(html) {
                 >
                     <img
                         :src="imageSrc"
-                        :alt="stripHtml(materiSoal?.judul) || 'Gambar materi audio'"
+                        :alt="stripHtml(materiSoal?.judul) || 'Audio material image'"
                         class="exam-material-image-el block h-auto w-auto max-w-full rounded-md object-contain"
                         @load="imageLoading.onLoad()"
                         @error="imageLoading.onError()"

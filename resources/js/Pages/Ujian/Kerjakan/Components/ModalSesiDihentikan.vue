@@ -24,20 +24,20 @@ const props = defineProps({
                         </BaseIconBadge>
                         <div class="min-w-0 flex-1">
                             <h3 id="sesi-dihentikan-title" class="mb-1 text-title-lg font-semibold text-text-heading">
-                                Sesi Ujian Dihentikan
+                                Examination Session Terminated
                             </h3>
                             <p class="text-text-body text-body-md">
-                                Sesi ujian Anda dihentikan oleh pengawas.
+                                Your examination session has been terminated by the proctor.
                             </p>
                             <p
                                 v-if="props.alasan"
                                 class="mt-2 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3 py-2 text-label-md text-text-body"
                             >
-                                <span class="font-semibold text-text-heading">Alasan:</span>
+                                <span class="font-semibold text-text-heading">Reason:</span>
                                 {{ props.alasan }}
                             </p>
                             <p class="mt-2 text-label-md text-text-muted">
-                                Jawaban yang sudah tersimpan tetap tersimpan. Anda tidak dapat melanjutkan ujian ini.
+                                Answers that have already been saved will remain stored. You cannot continue this examination.
                             </p>
                         </div>
                     </div>
@@ -49,7 +49,7 @@ const props = defineProps({
             <BaseModalFooter>
                 <div class="flex justify-end px-8 py-3">
                     <BaseButton :href="route('dasbor')" size="sm">
-                        Kembali ke Dasbor
+                        Back to Dashboard
                     </BaseButton>
                 </div>
             </BaseModalFooter>

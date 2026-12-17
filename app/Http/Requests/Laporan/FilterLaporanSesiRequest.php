@@ -20,10 +20,12 @@ class FilterLaporanSesiRequest extends FormRequest
     {
         return [
             'q' => ['nullable', 'string', 'max:100'],
+            'program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'f_program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'f_ujian_id' => ['nullable', 'uuid', 'exists:ujian,id'],
             'f_periode_ujian_id' => ['nullable', 'uuid', 'exists:periode_ujian,id'],
             'f_status' => ['nullable', Rule::enum(StatusSesi::class)],
+            'f_kelulusan' => ['nullable', Rule::in(['lulus', 'tidak_lulus'])],
             'pelaksanaan' => ['nullable', Rule::in(['online', 'offline'])],
             'f_pelaksanaan' => ['nullable', Rule::in(['online', 'offline'])],
             'f_tanggal_mulai' => ['nullable', 'date'],

@@ -29,10 +29,10 @@ defineEmits(['close']);
                     </BaseIconBadge>
                     <div class="min-w-0">
                         <h2 id="petunjuk-pengerjaan-title" class="text-title-lg font-semibold text-text-heading">
-                            Petunjuk Pengerjaan
+                            Examination Instructions
                         </h2>
                         <p class="truncate text-label-md text-text-muted">
-                            Detail section dan part ujian
+                            Section and part details
                         </p>
                     </div>
                 </div>
@@ -54,7 +54,7 @@ defineEmits(['close']);
                 </div>
                 <div v-if="sectionDescription" class="mb-3">
                     <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                        Deskripsi
+                        Description
                     </p>
                     <RichTextViewer
                         :content="sectionDescription"
@@ -63,7 +63,7 @@ defineEmits(['close']);
                 </div>
                 <div v-if="sectionInstruction">
                     <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                        Petunjuk Pengerjaan
+                        Instructions
                     </p>
                     <RichTextViewer
                         :content="sectionInstruction"
@@ -71,7 +71,7 @@ defineEmits(['close']);
                     />
                 </div>
                 <p v-if="!sectionDescription && !sectionInstruction" class="text-body-md text-text-muted">
-                    Belum ada deskripsi atau petunjuk section.
+                    No description or instructions are available for this section.
                 </p>
             </div>
 
@@ -88,7 +88,7 @@ defineEmits(['close']);
                     </div>
                 </div>
                 <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                    Petunjuk Pengerjaan
+                    Instructions
                 </p>
                 <RichTextViewer
                     v-if="partInstruction"
@@ -96,7 +96,7 @@ defineEmits(['close']);
                     class="text-body-md leading-relaxed [&_p]:mb-2.5 [&_ul]:mb-2.5 [&_ol]:mb-2.5 [&_h1]:mb-2.5 [&_h2]:mb-2 [&_h3]:mb-2 [&>:last-child]:mb-0"
                 />
                 <p v-else class="text-body-md text-text-muted">
-                    Belum ada petunjuk pengerjaan part.
+                    No instructions are available for this part.
                 </p>
             </div>
         </div>
@@ -105,7 +105,7 @@ defineEmits(['close']);
             <BaseModalFooter>
                 <div class="flex justify-end px-6 py-3">
                     <BaseButton size="sm" @click="$emit('close')">
-                        Mengerti
+                        Close
                     </BaseButton>
                 </div>
             </BaseModalFooter>

@@ -34,6 +34,19 @@ class LayananSertifikat
     }
 
     /**
+     * @return array{nama: string, alamat: string, kepala_nama: string, kepala_nidn: string}
+     */
+    public function identitasInstitusi(): array
+    {
+        return [
+            'nama' => self::INSTITUTION_NAME,
+            'alamat' => self::INSTITUTION_ADDRESS,
+            'kepala_nama' => self::KEPALA_NAMA,
+            'kepala_nidn' => self::KEPALA_NIDN,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function ringkasan(Sertifikat $sertifikat): array

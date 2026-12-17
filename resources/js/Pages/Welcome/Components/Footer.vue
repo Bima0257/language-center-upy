@@ -110,7 +110,7 @@ function resolveHref(href) {
 </script>
 
 <template>
-    <footer class="w-full border-t border-outline-variant/50 bg-surface-container">
+    <footer class="w-full border-t border-outline-variant/50 bg-surface-white">
         <div class="w-full px-4 pb-8 pt-8 md:px-12 md:pb-6 md:pt-10 xl:px-20">
             <div
                 class="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 md:gap-x-6 md:gap-y-6 lg:gap-x-10"
@@ -150,7 +150,7 @@ function resolveHref(href) {
                             <li v-for="link in kolom" :key="link.label" class="min-w-0">
                                 <a
                                     :href="resolveHref(link.href)"
-                                    class="inline-flex min-h-11 items-center whitespace-nowrap text-[14px] text-text-muted transition-colors duration-150 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container motion-reduce:transition-none md:min-h-0 md:py-1"
+                                    class="inline-flex min-h-11 items-center whitespace-nowrap text-[14px] text-text-muted transition-colors duration-150 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white motion-reduce:transition-none md:min-h-0 md:py-1"
                                 >
                                     {{ link.label }}
                                 </a>
@@ -185,7 +185,7 @@ function resolveHref(href) {
                                     :href="item.href"
                                     :target="item.external ? '_blank' : undefined"
                                     :rel="item.external ? 'noopener noreferrer' : undefined"
-                                    class="inline-flex min-h-11 max-w-full items-center break-all transition-colors duration-150 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container motion-reduce:transition-none md:min-h-0"
+                                    class="inline-flex min-h-11 max-w-full items-center break-all transition-colors duration-150 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white motion-reduce:transition-none md:min-h-0"
                                 >
                                     {{ item.value }}
                                 </a>
@@ -208,10 +208,10 @@ function resolveHref(href) {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 :aria-label="item.label"
-                                class="group flex h-11 w-11 items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container md:h-9 md:w-9"
+                                class="group flex h-11 w-11 items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white md:h-9 md:w-9"
                             >
                                 <span
-                                    class="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container-low text-text-body transition-colors duration-150 group-hover:bg-surface-white group-hover:text-primary group-focus-visible:bg-surface-white group-focus-visible:text-primary motion-reduce:transition-none md:h-9 md:w-9"
+                                    class="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-text-body transition-colors duration-150 group-hover:bg-surface-container-low group-hover:text-primary group-focus-visible:bg-surface-container-low group-focus-visible:text-primary motion-reduce:transition-none md:h-9 md:w-9"
                                 >
                                     <component :is="item.icon" :size="17" aria-hidden="true" />
                                 </span>
@@ -231,7 +231,7 @@ function resolveHref(href) {
                         <li v-for="link in supportLinks" :key="link.label">
                             <a
                                 :href="resolveHref(link.href)"
-                                class="inline-flex min-h-11 items-center text-[12px] font-medium text-text-muted transition-colors duration-150 hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container motion-reduce:transition-none sm:min-h-0"
+                                class="inline-flex min-h-11 items-center text-[12px] font-medium text-text-muted transition-colors duration-150 hover:text-text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-white motion-reduce:transition-none sm:min-h-0"
                             >
                                 {{ link.label }}
                             </a>

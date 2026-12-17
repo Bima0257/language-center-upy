@@ -48,11 +48,11 @@ const sectionTimeClass = computed(() => waktuClass(props.sectionIsWarning, props
 const totalTimeClass = computed(() => waktuClass(props.totalIsWarning, props.totalIsDanger));
 
 const sectionLabel = computed(
-    () => `Sisa waktu section ${formatWaktu(props.sectionRemainingSeconds)} dari ${formatWaktu(props.sectionDurationSeconds)}`,
+    () => `Section time remaining: ${formatWaktu(props.sectionRemainingSeconds)} of ${formatWaktu(props.sectionDurationSeconds)}`,
 );
 
 const totalLabel = computed(
-    () => `Sisa waktu total ${formatWaktu(props.totalRemainingSeconds)} dari ${formatWaktu(props.totalDurationSeconds)}`,
+    () => `Total time remaining: ${formatWaktu(props.totalRemainingSeconds)} of ${formatWaktu(props.totalDurationSeconds)}`,
 );
 </script>
 
@@ -60,7 +60,7 @@ const totalLabel = computed(
     <div
         class="flex shrink-0 items-center gap-2 whitespace-nowrap"
         role="group"
-        aria-label="Ringkasan waktu ujian"
+        aria-label="Examination time summary"
     >
         <div
             class="flex items-center gap-1.5"

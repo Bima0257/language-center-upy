@@ -41,7 +41,7 @@ const totalComplete = computed(
 <template>
     <nav
         class="exam-section-nav shrink-0 px-3 pt-3 sm:px-4 sm:pt-4 lg:px-5 lg:pt-4"
-        aria-label="Navigasi section dan part ujian"
+        aria-label="Examination section and part navigation"
     >
         <div
             class="exam-section-card mx-auto grid w-full min-w-0 max-w-[1480px] grid-cols-1 items-center gap-2 rounded-2xl border bg-surface-white px-3 py-2.5 shadow-soft sm:px-4 lg:grid-cols-[auto_1px_minmax(0,1fr)_auto] lg:gap-3"
@@ -97,28 +97,28 @@ const totalComplete = computed(
                     v-if="showPetunjuk"
                     type="button"
                     class="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-outline-variant/70 bg-surface-white px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
-                    title="Lihat petunjuk section dan part"
+                    title="View section and part instructions"
                     @click="emit('show-petunjuk')"
                 >
                     <IconInfoCircle :size="13" />
-                    Petunjuk Part
+                    Part Instructions
                 </button>
             </div>
 
             <div
                 class="flex shrink-0 flex-col items-stretch justify-center gap-1.5 text-xs text-text-muted lg:col-start-4 lg:items-end"
-                aria-label="Progres jawaban ujian"
+                aria-label="Examination answer progress"
             >
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-text-muted lg:text-right">
-                    Progres jawaban
+                    Answer Progress
                 </p>
 
                 <div
                     class="flex w-full items-center gap-2"
-                    :title="`${sectionName}: ${sectionAnswered} dari ${sectionTotalQuestions} soal sudah dijawab (${sectionProgressPercent}%).`"
+                    :title="`${sectionName}: ${sectionAnswered} of ${sectionTotalQuestions} questions answered (${sectionProgressPercent}%).`"
                 >
                     <span class="w-16 shrink-0 text-left text-[10px] font-medium text-text-muted sm:text-right sm:text-xs">
-                        Section ini
+                        This Section
                     </span>
                     <div
                         class="exam-progress-track h-1.5 min-w-0 flex-1 overflow-hidden rounded-full sm:w-28 sm:flex-none"
@@ -126,7 +126,7 @@ const totalComplete = computed(
                         :aria-valuenow="sectionProgressPercent"
                         aria-valuemin="0"
                         aria-valuemax="100"
-                        :aria-label="`${sectionName}: ${sectionAnswered} dari ${sectionTotalQuestions} soal terjawab (${sectionProgressPercent}%)`"
+                        :aria-label="`${sectionName}: ${sectionAnswered} of ${sectionTotalQuestions} questions answered (${sectionProgressPercent}%)`"
                     >
                         <div
                             class="exam-progress-value h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
@@ -138,7 +138,7 @@ const totalComplete = computed(
                         class="min-w-[70px] shrink-0 text-right text-[11px] font-semibold tabular-nums sm:text-xs"
                         :class="sectionComplete ? 'text-success' : 'text-text-heading'"
                     >
-                        {{ sectionAnswered }}/{{ sectionTotalQuestions }} soal
+                        {{ sectionAnswered }}/{{ sectionTotalQuestions }} questions
                     </span>
                     <span class="hidden min-w-[36px] text-right text-[10px] tabular-nums text-text-muted sm:inline">
                         {{ sectionProgressPercent }}%
@@ -147,10 +147,10 @@ const totalComplete = computed(
 
                 <div
                     class="flex w-full items-center gap-2"
-                    :title="`Total ujian: ${totalAnswered} dari ${totalQuestions} soal sudah dijawab (${totalProgressPercent}%).`"
+                    :title="`Examination total: ${totalAnswered} of ${totalQuestions} questions answered (${totalProgressPercent}%).`"
                 >
                     <span class="w-16 shrink-0 text-left text-[10px] font-medium text-text-muted sm:text-right sm:text-xs">
-                        Total ujian
+                        Examination Total
                     </span>
                     <div
                         class="exam-progress-track h-1.5 min-w-0 flex-1 overflow-hidden rounded-full sm:w-28 sm:flex-none"
@@ -158,7 +158,7 @@ const totalComplete = computed(
                         :aria-valuenow="totalProgressPercent"
                         aria-valuemin="0"
                         aria-valuemax="100"
-                        :aria-label="`${totalAnswered} dari ${totalQuestions} soal terjawab (${totalProgressPercent}%)`"
+                        :aria-label="`${totalAnswered} of ${totalQuestions} questions answered (${totalProgressPercent}%)`"
                     >
                         <div
                             class="exam-progress-value h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
@@ -170,7 +170,7 @@ const totalComplete = computed(
                         class="min-w-[70px] shrink-0 text-right text-[11px] font-semibold tabular-nums sm:text-xs"
                         :class="totalComplete ? 'text-success' : 'text-text-heading'"
                     >
-                        {{ totalAnswered }}/{{ totalQuestions }} soal
+                        {{ totalAnswered }}/{{ totalQuestions }} questions
                     </span>
                     <span class="hidden min-w-[36px] text-right text-[10px] tabular-nums text-text-muted sm:inline">
                         {{ totalProgressPercent }}%

@@ -45,7 +45,7 @@ function stripHtml(html) {
                 >
                     <img
                         :src="imageSrc"
-                        :alt="stripHtml(materiSoal?.judul) || 'Gambar materi soal'"
+                        :alt="stripHtml(materiSoal?.judul) || 'Question material image'"
                         class="exam-material-image-el block h-auto w-auto max-w-full rounded-md object-contain"
                         @load="imageLoading.onLoad()"
                         @error="imageLoading.onError()"

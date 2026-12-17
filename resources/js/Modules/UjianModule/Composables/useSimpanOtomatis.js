@@ -67,7 +67,7 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
         });
 
         if (response?.data?.status !== 'saved') {
-            const error = new Error('Jawaban belum tersimpan.');
+            const error = new Error('Answer has not been saved.');
             error.response = response;
 
             throw error;
@@ -122,7 +122,7 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
                     const status = hasil.reason?.response?.status;
 
                     if (status === 401 || status === 419) {
-                        errorPermanen = 'Sesi login Anda sudah berakhir. Muat ulang halaman lalu masuk kembali.';
+                        errorPermanen = 'Your login session has expired. Reload the page and sign in again.';
                         gagalSementara = true;
 
                         return;
@@ -135,8 +135,8 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
                         }
 
                         errorPermanen = status === 409
-                            ? 'Sesi ujian sudah tidak aktif.'
-                            : 'Sebagian jawaban tidak dapat disimpan karena waktu/section sudah berakhir.';
+                            ? 'The examination session is no longer active.'
+                            : 'Some answers could not be saved because the time limit for the section has expired.';
 
                         return;
                     }
@@ -145,17 +145,17 @@ export function useSimpanOtomatis({ sesiUjianId, debounceMs = 500 } = {}) {
                 });
 
                 if (gagalSementara) {
-                    throw new Error('Jawaban belum tersimpan. Periksa koneksi Anda.');
+                    throw new Error('Answers have not been saved. Please check your connection.');
                 }
             }
 
             saveError.value = errorPermanen;
             retryDelay = RETRY_BASE_MS;
-            lastSaved.value = new Date().toLocaleTimeString('id-ID');
+            lastSaved.value = new Date().toLocaleTimeString('en-GB');
         } catch (error) {
             saveError.value = errorPermanen
                 || error?.message
-                || 'Jawaban belum tersimpan.';
+                || 'Answers have not been saved.';
             jadwalkanRetry();
 
             throw error;

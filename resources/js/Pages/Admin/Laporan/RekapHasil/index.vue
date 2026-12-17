@@ -1,12 +1,17 @@
 <script setup>
-import { computed, h } from 'vue'
+import { computed, h, onUnmounted, ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
-import { IconDownload, IconEye, IconFileDescription } from '@tabler/icons-vue'
+import axios from 'axios'
+import { IconDownload, IconEye, IconFileDescription, IconPrinter } from '@tabler/icons-vue'
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue'
 import AppDataTable from '@/Components/Ui/AppDataTable.vue'
 import AppTabs from '@/Components/Ui/AppTabs.vue'
 import BaseBadge from '@/Components/Base/BaseBadge.vue'
 import BaseButton from '@/Components/Base/BaseButton.vue'
+import PratinjauPdfRekapHasilModal from '@/Pages/Admin/Laporan/RekapHasil/Components/PratinjauPdfRekapHasilModal.vue'
+import ProgramTesSummaryTable from '@/Pages/Admin/Laporan/RekapHasil/Components/ProgramTesSummaryTable.vue'
+import { useToast } from '@/Composables/useToast'
+import { buatPratinjauRekapHasilPdf, unduhDokumenRekapHasilPdf } from '@/Modules/LaporanModule/pdfRekapHasil'
 import {
     jenisPesertaIdentitasLabel,
     jenisPesertaLabel,
@@ -20,13 +25,24 @@ const props = defineProps({
     ujian: { type: Array, default: () => [] },
     periodeUjian: { type: Array, default: () => [] },
     statuses: { type: Array, default: () => [] },
+    ringkasanProgramTes: { type: Array, default: () => [] },
+    programTesTerpilih: { type: Object, default: null },
+    programTesTerpilihId: { type: [String, null], default: null },
 })
 
 const page = usePage()
+const toast = useToast()
 const userPermissions = computed(() => page.props.auth?.permissions || [])
 const canExport = computed(() => userPermissions.value.includes('admin.laporan.hasil.ekspor'))
+const canPrintPdf = computed(() => userPermissions.value.includes('admin.laporan.hasil.cetak'))
 const canPreview = computed(() => userPermissions.value.includes('admin.laporan.hasil.preview'))
 const canDetail = computed(() => userPermissions.value.includes('pengawas.sesi.detail'))
+const sedangCetak = ref(false)
+const showPreviewPdf = ref(false)
+const previewPdfUrl = ref(null)
+const previewPdfNamaFile = ref('')
+let dokumenPdfAktif = null
+const programTesFilter = computed(() => props.programTesTerpilihId || '')
 
 const pelaksanaanAktif = computed(() => (
     props.filters?.pelaksanaan === 'offline' ? 'offline' : 'online'
@@ -35,6 +51,34 @@ const tabsPelaksanaan = [
     { value: 'online', label: 'Online' },
     { value: 'offline', label: 'Offline' },
 ]
+
+function daftarUrlDenganQuery(tambahan = {}) {
+    const query = new URLSearchParams(window.location.search)
+    query.delete('program_tes_id')
+    query.delete('page')
+    query.set('pelaksanaan', pelaksanaanAktif.value)
+
+    Object.entries(tambahan).forEach(([key, value]) => {
+        if (value === null || value === undefined || value === '') {
+            query.delete(key)
+        } else {
+            query.set(key, String(value))
+        }
+    })
+
+    return `${route('admin.laporan.hasil')}?${query.toString()}`
+}
+
+function programTesUrl(programTesId) {
+    return daftarUrlDenganQuery({
+        program_tes_id: programTesId,
+        page: 1,
+    })
+}
+
+const backUrl = computed(() => (
+    programTesFilter.value ? daftarUrlDenganQuery() : null
+))
 
 function gantiPelaksanaan(pelaksanaan) {
     if (pelaksanaan === pelaksanaanAktif.value) return
@@ -52,11 +96,6 @@ function gantiPelaksanaan(pelaksanaan) {
 
 const tableFilters = [
     {
-        key: 'program_tes_id',
-        label: 'Program Tes',
-        options: props.programTes,
-    },
-    {
         key: 'ujian_id',
         label: 'Ujian',
         options: props.ujian,
@@ -72,6 +111,14 @@ const tableFilters = [
         options: props.statuses,
     },
     {
+        key: 'kelulusan',
+        label: 'Kelulusan',
+        options: [
+            { value: 'lulus', label: 'Lulus' },
+            { value: 'tidak_lulus', label: 'Tidak Lulus' },
+        ],
+    },
+    {
         key: 'tanggal_mulai',
         label: 'Dari Tanggal',
         type: 'date',
@@ -84,12 +131,12 @@ const tableFilters = [
 ]
 
 const initialFilters = {
-    program_tes_id: props.filters.program_tes_id || undefined,
     ujian_id: props.filters.ujian_id || undefined,
     periode_ujian_id: props.filters.periode_ujian_id || undefined,
     status: props.filters.status || undefined,
     tanggal_mulai: props.filters.tanggal_mulai || undefined,
     tanggal_selesai: props.filters.tanggal_selesai || undefined,
+    kelulusan: props.filters.kelulusan || undefined,
 }
 
 function eksporExcel() {
@@ -99,6 +146,64 @@ function eksporExcel() {
 
     window.location.assign(`${route('admin.laporan.hasil.ekspor')}?${query.toString()}`)
 }
+
+async function cetakPdf() {
+    if (!canPrintPdf.value || sedangCetak.value) return
+
+    sedangCetak.value = true
+
+    try {
+        const query = new URLSearchParams(window.location.search)
+        query.delete('page')
+        query.delete('per_page')
+
+        const { data } = await axios.get(route('admin.laporan.hasil.cetak'), {
+            params: Object.fromEntries(query.entries()),
+        })
+
+        const { doc, url, namaFile } = await buatPratinjauRekapHasilPdf(data)
+
+        if (previewPdfUrl.value) {
+            URL.revokeObjectURL(previewPdfUrl.value)
+        }
+
+        dokumenPdfAktif = doc
+        previewPdfUrl.value = url
+        previewPdfNamaFile.value = namaFile
+        showPreviewPdf.value = true
+    } catch (error) {
+        toast.error(
+            error?.response?.data?.message
+            || 'Gagal membuat PDF rekap hasil. Silakan coba lagi.',
+        )
+    } finally {
+        sedangCetak.value = false
+    }
+}
+
+function tutupPreviewPdf() {
+    showPreviewPdf.value = false
+
+    if (previewPdfUrl.value) {
+        URL.revokeObjectURL(previewPdfUrl.value)
+    }
+
+    previewPdfUrl.value = null
+    previewPdfNamaFile.value = ''
+    dokumenPdfAktif = null
+}
+
+function unduhPdfPreview() {
+    if (!dokumenPdfAktif) return
+
+    unduhDokumenRekapHasilPdf(dokumenPdfAktif, previewPdfNamaFile.value)
+}
+
+onUnmounted(() => {
+    if (previewPdfUrl.value) {
+        URL.revokeObjectURL(previewPdfUrl.value)
+    }
+})
 
 function previewUrl(sesi) {
     const query = typeof window === 'undefined' ? '' : window.location.search
@@ -272,8 +377,14 @@ const columns = computed(() => [
 </script>
 
 <template>
-    <Head title="Rekap Hasil Ujian" />
-    <TataLetakDasbor title="Rekap Hasil Ujian" subtitle="Rekap hasil ujian peserta dari sesi yang tersimpan">
+    <Head :title="programTesTerpilih ? `Rekap Hasil Ujian - ${programTesTerpilih.nama}` : 'Rekap Hasil Ujian'" />
+    <TataLetakDasbor
+        :title="programTesTerpilih ? `Rekap Hasil Ujian - ${programTesTerpilih.nama}` : 'Rekap Hasil Ujian'"
+        :subtitle="programTesTerpilih
+            ? 'Rekap hasil ujian peserta dari sesi yang tersimpan'
+            : 'Pilih program tes untuk melihat rekap hasil ujian'"
+        :back-href="backUrl"
+    >
         <div>
             <AppTabs
                 class="relative z-10 pl-3"
@@ -282,7 +393,16 @@ const columns = computed(() => [
                 @update:model-value="gantiPelaksanaan"
             />
 
+            <ProgramTesSummaryTable
+                v-if="!programTesFilter"
+                class="-mt-px"
+                table-key="admin-laporan-rekap-hasil-program-tes"
+                :ringkasan-program-tes="ringkasanProgramTes"
+                :detail-url="programTesUrl"
+            />
+
             <AppDataTable
+                v-else
                 :key="pelaksanaanAktif"
                 class="-mt-px"
                 :table-key="`admin-laporan-rekap-hasil-${pelaksanaanAktif}`"
@@ -301,12 +421,31 @@ const columns = computed(() => [
                 :page-size-options="[10, 25, 50, 100]"
             >
                 <template #actions>
+                    <BaseButton
+                        v-if="canPrintPdf"
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        :disabled="sedangCetak"
+                        @click="cetakPdf"
+                    >
+                        <IconPrinter :size="16" />
+                        {{ sedangCetak ? 'Menyiapkan pratinjau...' : 'Cetak PDF' }}
+                    </BaseButton>
                     <BaseButton v-if="canExport" type="button" variant="secondary" size="sm" @click="eksporExcel">
                         <IconDownload :size="16" />
                         Ekspor Excel
                     </BaseButton>
                 </template>
             </AppDataTable>
+
+            <PratinjauPdfRekapHasilModal
+                :show="showPreviewPdf"
+                :url="previewPdfUrl"
+                :nama-file="previewPdfNamaFile"
+                @close="tutupPreviewPdf"
+                @download="unduhPdfPreview"
+            />
         </div>
     </TataLetakDasbor>
 </template>

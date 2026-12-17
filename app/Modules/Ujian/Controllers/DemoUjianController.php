@@ -29,14 +29,14 @@ class DemoUjianController extends Controller
     {
         if (! $this->layananUjian->memilikiSoal($ujian)) {
             return to_route('admin.demo-ujian.daftar')
-                ->with('error', 'Ujian ini belum memiliki soal untuk didemokan.');
+                ->with('error', 'This examination has no questions available for demonstration.');
         }
 
         try {
             $hitungPenilaianDemo->execute($ujian, []);
         } catch (PesanPenggunaException $exception) {
             return to_route('admin.demo-ujian.daftar')
-                ->with('error', 'Demo belum dapat dimulai: '.$exception->getMessage());
+                ->with('error', 'The demo cannot be started: '.$exception->getMessage());
         }
 
         return Inertia::render('Admin/DemoUjian/Mulai', $this->layananUjian->dataPratinjau($ujian) + [
@@ -44,7 +44,7 @@ class DemoUjianController extends Controller
             'backUrl' => route('admin.demo-ujian.daftar'),
             'manageUrl' => route('admin.ujian.detail', $ujian),
             'skorUrl' => route('admin.demo-ujian.skor', $ujian),
-            'judulHalaman' => 'Demo Ujian',
+            'judulHalaman' => 'Exam Demo',
         ]);
     }
 

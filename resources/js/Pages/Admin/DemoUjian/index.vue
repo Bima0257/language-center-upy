@@ -25,7 +25,7 @@ function totalSoal(item) {
 }
 
 function modeLabel(mode) {
-    return mode === "tryout" ? "Try Out" : "Ujian Resmi";
+    return mode === "tryout" ? "Tryout" : "Official Examination";
 }
 
 function modeVariant(mode) {
@@ -35,13 +35,13 @@ function modeVariant(mode) {
 const columns = [
     {
         accessorKey: "judul",
-        header: "Judul Ujian",
+        header: "Examination Title",
         meta: { cellClass: "font-medium text-text-heading" },
         cell: (info) => info.getValue() || "-",
     },
     {
         id: "program_tes",
-        header: "Program Tes",
+        header: "Test Program",
         accessorFn: (row) => row.program_tes?.nama || "-",
     },
     {
@@ -56,8 +56,8 @@ const columns = [
     },
     {
         accessorKey: "durasi_menit",
-        header: "Durasi",
-        cell: (info) => `${info.getValue() ?? 0} menit`,
+        header: "Duration",
+        cell: (info) => `${info.getValue() ?? 0} minutes`,
     },
     {
         accessorKey: "part_ujian_count",
@@ -66,7 +66,7 @@ const columns = [
     },
     {
         accessorKey: "total_soal",
-        header: "Total Soal",
+        header: "Total Questions",
         cell: (info) => totalSoal(info.row.original),
     },
     {
@@ -76,12 +76,12 @@ const columns = [
             h(
                 BaseBadge,
                 { variant: info.getValue() ? "success" : "neutral" },
-                () => (info.getValue() ? "Aktif" : "Nonaktif"),
+                () => (info.getValue() ? "Active" : "Inactive"),
             ),
     },
     {
         id: "actions",
-        header: "Aksi",
+        header: "Actions",
         meta: { align: "center" },
         cell: (info) => {
             const row = info.row.original;
@@ -105,9 +105,9 @@ const columns = [
                     bisaDemo
                         ? h("span", { class: "inline-flex items-center gap-1.5" }, [
                             h(IconPlayerPlay, { size: 16 }),
-                            h("span", null, "Mulai Demo"),
+                            h("span", null, "Start Demo"),
                         ])
-                        : "Belum ada soal",
+                        : "No questions available",
             );
         },
     },
@@ -115,10 +115,10 @@ const columns = [
 </script>
 
 <template>
-    <Head title="Demo Ujian" />
+    <Head title="Exam Demo" />
     <TataLetakDasbor
-        title="Demo Ujian"
-        subtitle="Coba alur pengerjaan ujian dan lihat skor tanpa menyimpan jawaban"
+        title="Exam Demo"
+        subtitle="Explore the examination workflow and view your score without saving answers."
     >
         <BaseCard padding="p-5" class="mb-6">
             <div class="flex items-start gap-3">
@@ -127,14 +127,15 @@ const columns = [
                 </BaseIconBadge>
                 <div class="min-w-0">
                     <p class="text-title-lg font-semibold text-text-heading">
-                        Mode Demo
+                        Demo Mode
                     </p>
                     <p class="mt-1 text-body-md text-text-muted">
-                        Demo memakai soal dari ujian yang dipilih. Jawaban dan
-                        ringkasan hanya tersimpan sementara di memori browser
-                        selama halaman terbuka dan tidak disimpan ke database.
-                        Skor dihitung saat demo selesai tanpa membuat sesi atau
-                        menyimpan jawaban.
+                        The demo uses questions from the selected examination.
+                        Answers and the summary are stored only temporarily in
+                        browser memory while this page is open and are not saved
+                        to the database. The score is calculated when the demo
+                        is completed without creating a session or storing
+                        answers.
                     </p>
                 </div>
             </div>
@@ -144,10 +145,10 @@ const columns = [
             table-key="admin-demo-ujian"
             :data="props.ujian"
             :columns="columns"
-            title="Daftar Ujian Demo"
+            title="Demo Examination List"
             searchable
-            search-placeholder="Cari ujian atau program tes..."
-            empty-message="Belum ada ujian untuk didemokan."
+            search-placeholder="Search examinations or test programs..."
+            empty-message="No examinations are available for demonstration."
         />
     </TataLetakDasbor>
 </template>

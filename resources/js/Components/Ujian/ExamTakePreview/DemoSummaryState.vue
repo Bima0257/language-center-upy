@@ -11,7 +11,7 @@ import CertificateScore from "@/Components/Ujian/CertificateScore.vue";
 
 const props = defineProps({
     overview: { type: Object, default: () => ({}) },
-    participantName: { type: String, default: "Pratinjau" },
+    participantName: { type: String, default: "Preview" },
     answeredCount: { type: Number, default: 0 },
     totalAllQuestions: { type: Number, default: 0 },
     durasiMenit: { type: Number, default: 0 },
@@ -63,7 +63,7 @@ const sertifikatDemo = computed(() => {
     return {
         certificateNo: `DEMO/EPT/${tahunDemo}`,
         issueDate: formatTanggal(tanggalDemo),
-        testTakerName: props.participantName || "Pratinjau",
+        testTakerName: props.participantName || "Preview",
         studentId: "DEMO",
         listeningScore: listening,
         readingScore: reading,
@@ -72,8 +72,8 @@ const sertifikatDemo = computed(() => {
         cefrTitle: props.hasilPenilaian.label_tingkat || "Not available",
         cefrDescription: props.hasilPenilaian.deskripsi_tingkat || "-",
         testDate: formatTanggal(tanggalDemo),
-        studyProgram: "Informatika",
-        faculty: "Fakultas Sains Teknologi",
+        studyProgram: "Informatics",
+        faculty: "Faculty of Science and Technology",
         testMode: "Online",
         administrationDate: formatTanggal(tanggalDemo),
         headName: "Rudha Widagsa, Ph.D.",
@@ -127,18 +127,18 @@ function formatSkor(value) {
                 <span
                     class="block text-xs font-semibold uppercase tracking-widest opacity-70"
                 >
-                    Demo Selesai
+                    Demo Completed
                 </span>
                 <h1 class="truncate text-title-lg font-bold leading-tight">
-                    {{ overview.judulUjian || "Demo Ujian" }}
+                    {{ overview.judulUjian || "Exam Demo" }}
                 </h1>
             </div>
         </div>
 
         <div class="px-4 py-3.5">
             <p class="mb-3 text-xs leading-snug text-text-body">
-                Skor dihitung menggunakan aturan penilaian aktif. Jawaban demo
-                tidak disimpan ke database.
+                The score is calculated using the active scoring rules. Demo
+                answers are not saved to the database.
             </p>
 
             <div
@@ -146,7 +146,7 @@ function formatSkor(value) {
             >
                 <div class="min-w-0 px-2">
                     <p class="mb-0.5 text-xs text-text-muted">
-                        Jawaban Terisi
+                        Answered Questions
                     </p>
                     <p class="text-sm font-bold text-text-heading">
                         {{ answeredCount }} / {{ totalAllQuestions }}
@@ -154,10 +154,10 @@ function formatSkor(value) {
                 </div>
                 <div class="min-w-0 px-2">
                     <p class="mb-0.5 text-xs text-text-muted">
-                        Durasi Demo
+                        Demo Duration
                     </p>
                     <p class="text-sm font-bold text-text-heading">
-                        {{ durasiMenit }} menit
+                        {{ durasiMenit }} minutes
                     </p>
                 </div>
             </div>
@@ -179,10 +179,10 @@ function formatSkor(value) {
                     <span
                         class="ml-auto shrink-0 text-right text-xs tabular-nums text-text-muted"
                     >
-                        {{ row.terjawab }}/{{ row.total }} dijawab<span
+                        {{ row.terjawab }}/{{ row.total }} answered<span
                             v-if="row.benar !== null"
                         >
-                            · {{ row.benar }} benar</span
+                            · {{ row.benar }} correct</span
                         >
                     </span>
                     <span
@@ -198,7 +198,7 @@ function formatSkor(value) {
                 v-if="sedangMenilai"
                 class="mb-3 rounded-xl border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs text-text-muted"
             >
-                Menghitung skor demo...
+                Calculating demo score...
             </div>
 
             <div
@@ -212,7 +212,7 @@ function formatSkor(value) {
                     @click="emit('retry-score')"
                 >
                     <IconRefresh :size="13" />
-                    Coba Hitung Ulang
+                    Retry Scoring
                 </button>
             </div>
 
@@ -221,7 +221,7 @@ function formatSkor(value) {
                 class="mb-3 rounded-xl border border-outline-variant/50 bg-surface-container-low px-3 py-2.5"
             >
                 <div class="flex items-center gap-2">
-                    <span class="text-xs text-text-muted">Total Skor</span>
+                    <span class="text-xs text-text-muted">Total Score</span>
                     <span
                         class="ml-auto text-lg font-bold tabular-nums text-text-heading"
                     >
@@ -246,7 +246,7 @@ function formatSkor(value) {
                                 : 'bg-error-container text-on-error-container'
                         "
                     >
-                        {{ hasilPenilaian.lulus ? "Lulus" : "Tidak Lulus" }}
+                        {{ hasilPenilaian.lulus ? "Passed" : "Not Passed" }}
                     </span>
                 </div>
             </div>
@@ -261,7 +261,7 @@ function formatSkor(value) {
                     @click="cetakSertifikat"
                 >
                     <IconPrinter :size="14" />
-                    Cetak Sertifikat
+                    Print Certificate
                 </button>
                 <button
                     type="button"
@@ -269,7 +269,7 @@ function formatSkor(value) {
                     @click="emit('restart')"
                 >
                     <IconRefresh :size="14" />
-                    Ulangi Demo
+                    Restart Demo
                 </button>
                 <Link
                     v-if="backUrl"
@@ -277,7 +277,7 @@ function formatSkor(value) {
                     class="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-white px-3.5 py-2 text-xs font-semibold text-text-heading transition-all duration-150 hover:bg-surface-container-low active:scale-[0.98]"
                 >
                     <IconArrowLeft :size="14" />
-                    Kembali ke Daftar Demo
+                    Back to Demo List
                 </Link>
             </div>
         </div>

@@ -19,7 +19,7 @@ const props = defineProps({
     manageUrl: { type: String, default: null },
     skorUrl: { type: String, default: null },
     demo: { type: Boolean, default: true },
-    judulHalaman: { type: String, default: "Demo Ujian" },
+    judulHalaman: { type: String, default: "Exam Demo" },
 });
 
 const { isDark, toggleTheme } = useTheme();
@@ -75,7 +75,7 @@ const sections = computed(() => {
             part = {
                 key: partKey,
                 id: block.partSoal?.id ?? null,
-                nama: block.partSoal?.nama || "Part Soal",
+                nama: block.partSoal?.nama || "Part",
                 petunjuk: block.partSoal?.petunjuk || "",
                 questions: [],
             };
@@ -177,7 +177,7 @@ const currentSectionName = computed(
 );
 
 const examTitle = computed(
-    () => props.overview?.judulUjian || "Demo Ujian",
+    () => props.overview?.judulUjian || "Exam Demo",
 );
 
 const isMaterialAudio = computed(
@@ -306,7 +306,7 @@ const mapGroups = computed(() => {
     return [
         {
             section: { nama: sectionName },
-            partSoal: { nama: currentPartName.value || "Soal" },
+            partSoal: { nama: currentPartName.value || "Question" },
             nomorMulai: 1,
             jumlahSoal: currentQuestions.value.length,
             soal: currentQuestions.value.map((question, index) => ({
@@ -383,7 +383,7 @@ function selesaikanDemo() {
 
 async function hitungSkorDemo() {
     if (!props.skorUrl) {
-        errorPenilaian.value = "Endpoint penilaian demo tidak tersedia.";
+        errorPenilaian.value = "The demo scoring endpoint is unavailable.";
         return;
     }
 
@@ -406,7 +406,7 @@ async function hitungSkorDemo() {
     } catch (error) {
         errorPenilaian.value =
             error.response?.data?.message
-            || "Gagal menghitung skor demo. Silakan coba lagi.";
+            || "Failed to calculate the demo score. Please try again.";
     } finally {
         sedangMenilai.value = false;
     }
@@ -494,7 +494,7 @@ onUnmounted(() => {
         :total-is-warning="totalIsWarning"
         :total-is-danger="totalIsDanger"
         :back-url="props.backUrl"
-        :badge="props.demo ? 'Mode Demo' : ''"
+        :badge="props.demo ? 'Demo Mode' : ''"
         compact-header
         soft-header
         show-theme-toggle
@@ -507,7 +507,7 @@ onUnmounted(() => {
         >
             <DemoSummaryState
                 :overview="overview"
-                :participant-name="sesiUjian.pengguna?.name || 'Pratinjau'"
+                :participant-name="sesiUjian.pengguna?.name || 'Preview'"
                 :answered-count="answeredTotal"
                 :total-all-questions="totalQuestions"
                 :durasi-menit="durasiDemoMenit"

@@ -22,30 +22,30 @@ defineEmits(['retry-save']);
                 {{ currentNumber }}
             </span>
             <span class="truncate text-[13px] text-text-muted">
-                dari {{ totalQuestions }} soal
+                of {{ totalQuestions }} questions
             </span>
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2">
             <span class="whitespace-nowrap text-[13px] text-text-muted">
-                Terjawab
+                Answered
                 <strong class="font-semibold text-text-heading">{{ answered }}/{{ total }}</strong>
             </span>
 
             <span v-if="isOffline"
                 class="rounded-full bg-warning-container px-2.5 py-1 text-[11px] font-semibold text-on-warning-container"
-                title="Jawaban disimpan sementara di perangkat ini"
+                title="Answers are temporarily stored on this device"
             >
-                Offline — jawaban disimpan lokal
+                Offline — answers are stored locally
             </span>
             <button
                 v-else-if="saveError"
                 type="button"
                 class="rounded-full bg-error-container px-2.5 py-1 text-[11px] font-semibold text-on-error-container transition-colors hover:bg-error-container/80"
-                title="Coba simpan jawaban lagi"
+                title="Try saving your answers again"
                 @click="$emit('retry-save')"
             >
-                Gagal menyimpan — coba lagi
+                Saving failed — try again
             </button>
         </div>
     </div>
