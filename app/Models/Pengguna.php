@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Enums\JenisPeserta;
 use App\Enums\StatusPendaftaranUjian;
+use App\Modules\Pengguna\Services\LayananVerifikasiEmail;
 use App\Notifications\AturUlangSandi;
-use App\Notifications\VerifikasiEmail;
 use Database\Factories\PenggunaFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -66,7 +66,7 @@ class Pengguna extends Authenticatable implements MustVerifyEmail
 
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new VerifikasiEmail);
+        app(LayananVerifikasiEmail::class)->kirimKodeBaru($this);
     }
 
     public function sendPasswordResetNotification($token): void

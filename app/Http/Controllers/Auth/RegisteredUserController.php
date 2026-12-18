@@ -81,7 +81,7 @@ class RegisteredUserController extends Controller
         return $emailVerifikasiGagal
             ? $redirect->with(
                 'error',
-                'Akun berhasil dibuat, tetapi email verifikasi gagal dikirim. Silakan gunakan tombol kirim ulang email verifikasi.',
+                'Akun berhasil dibuat, tetapi kode verifikasi gagal dikirim. Silakan gunakan tombol kirim ulang kode verifikasi.',
             )
             : $redirect;
     }

@@ -26,32 +26,13 @@
 
 @endforeach
 
-{{-- Action Button --}}
-@isset($actionText)
-@if (isset($message) && filled($message->getSymfonyMessage()->getHtmlBody()))
-{{ $actionText }}: {{ $actionUrl }}
-@else
-<table class="action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
-<tr>
-<td align="center">
-<table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-<tr>
-<td align="center">
-<table border="0" cellpadding="0" cellspacing="0" role="presentation">
-<tr>
-<td>
-<a href="{{ $actionUrl }}" class="button button-primary" target="_self" rel="noopener">{!! $actionText !!}</a>
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</table>
-@endif
-@endisset
+{{-- Kode OTP --}}
+<div style="margin: 24px 0; text-align: center;">
+    <div style="display: inline-block; padding: 16px 28px; border: 1px solid #d1d5db; border-radius: 12px; background-color: #f9fafb;">
+        <span style="display: block; margin-bottom: 6px; font-size: 13px; color: #6b7280;">Kode Verifikasi Email</span>
+        <span style="display: block; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #111827;">{{ $kode }}</span>
+    </div>
+</div>
 
 {{-- Outro Lines --}}
 @foreach ($outroLines as $line)
@@ -66,14 +47,4 @@
 Salam,<br>
 {{ config('app.name') }}
 @endif
-
-{{-- Subcopy --}}
-@isset($actionText)
-<x-slot:subcopy>
-<x-mail::subcopy>
-Jika tombol "{{ $actionText }}" tidak dapat diklik, salin dan tempel URL berikut ke browser Anda:
-<span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
-</x-mail::subcopy>
-</x-slot:subcopy>
-@endisset
 </x-mail::layout>

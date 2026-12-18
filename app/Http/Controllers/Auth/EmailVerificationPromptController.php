@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pengguna;
+use App\Modules\Pengguna\Services\LayananVerifikasiEmail;
 use App\Services\LayananTujuanSetelahAutentikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ class EmailVerificationPromptController extends Controller
 {
     public function __construct(
         private LayananTujuanSetelahAutentikasi $tujuanSetelahAutentikasi,
+        private LayananVerifikasiEmail $layananVerifikasiEmail,
     ) {}
 
     /**
@@ -25,7 +27,13 @@ class EmailVerificationPromptController extends Controller
         $pengguna = $request->user();
 
         if (! $pengguna->hasVerifiedEmail()) {
-            return Inertia::render('Auth/VerifyEmail/index', ['status' => session('status')]);
+            $dataHalaman = $this->layananVerifikasiEmail->dataHalaman($pengguna);
+
+            return Inertia::render('Auth/VerifyEmail/index', [
+                'status' => session('status'),
+                'sisaDetik' => $dataHalaman['sisaDetik'],
+                'bisaKirimUlang' => $dataHalaman['bisaKirimUlang'],
+            ]);
         }
 
         if (! $pengguna->profilTerverifikasi()) {

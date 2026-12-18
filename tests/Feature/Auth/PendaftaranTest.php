@@ -108,7 +108,7 @@ class PendaftaranTest extends TestCase
             ->assertRedirect(route('verification.notice', absolute: false))
             ->assertSessionHas(
                 'error',
-                'Akun berhasil dibuat, tetapi email verifikasi gagal dikirim. Silakan gunakan tombol kirim ulang email verifikasi.',
+                'Akun berhasil dibuat, tetapi kode verifikasi gagal dikirim. Silakan gunakan tombol kirim ulang kode verifikasi.',
             );
     }
 }

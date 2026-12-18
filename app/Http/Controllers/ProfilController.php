@@ -120,7 +120,7 @@ class ProfilController extends Controller
 
                 return Redirect::route('profile.edit')->with(
                     'error',
-                    'Profil diperbarui, tetapi email verifikasi gagal dikirim. Silakan kirim ulang email verifikasi dari halaman profil.',
+                    'Profil diperbarui, tetapi kode verifikasi gagal dikirim. Silakan buka halaman verifikasi email untuk mengirim ulang kode.',
                 );
             }
         }

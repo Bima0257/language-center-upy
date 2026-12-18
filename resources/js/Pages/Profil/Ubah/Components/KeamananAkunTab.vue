@@ -79,21 +79,11 @@ const emailTerverifikasi = computed(() => {
 
                         <template v-if="!emailTerverifikasi">
                             <Link
-                                :href="route('verification.send')"
-                                method="post"
-                                as="button"
+                                :href="route('verification.notice')"
                                 class="mt-2 inline-flex min-h-11 items-center font-semibold text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
                             >
-                                Kirim Ulang Email Verifikasi
+                                Buka Halaman Verifikasi Email
                             </Link>
-
-                            <p
-                                v-if="status === 'verification-link-sent'"
-                                class="mt-2 break-words font-medium text-success"
-                                role="status"
-                            >
-                                Tautan verifikasi baru telah dikirim ke email Anda.
-                            </p>
                         </template>
                     </div>
                 </div>

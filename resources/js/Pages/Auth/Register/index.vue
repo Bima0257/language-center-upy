@@ -67,6 +67,7 @@ const submit = () => {
         form['cf-turnstile-response'] = token;
     }
     form.post(route('register'), {
+        replace: true,
         onFinish: () => {
             form.reset('password', 'password_confirmation');
             turnstile.value?.reset();

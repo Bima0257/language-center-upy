@@ -2,52 +2,39 @@
 
 namespace App\Notifications;
 
-use Illuminate\Auth\Notifications\VerifyEmail as VerifyEmailNotification;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\URL;
+use Illuminate\Notifications\Notification;
 
-class VerifikasiEmail extends VerifyEmailNotification
+class VerifikasiEmail extends Notification
 {
+    public function __construct(
+        public readonly string $kode,
+        public readonly int $berlakuDetik = 60,
+    ) {}
+
     /**
-     * Build the verification URL with a host-independent signature.
-     *
-     * @param  mixed  $notifiable
+     * @return array<int, string>
      */
-    protected function verificationUrl($notifiable): string
+    public function via(object $notifiable): array
     {
-        $relativeUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes((int) config('auth.verification.expire', 1440)),
-            [
-                'id' => $notifiable->getKey(),
-                'hash' => sha1($notifiable->getEmailForVerification()),
-            ],
-            false,
-        );
-
-        $baseUrl = (string) config('app.url');
-
-        if (! app()->runningInConsole() && app()->bound('request')) {
-            $baseUrl = request()->getSchemeAndHttpHost();
-        }
-
-        return rtrim($baseUrl, '/').$relativeUrl;
+        return ['mail'];
     }
 
-    /**
-     * Build the branded verification email.
-     *
-     * @param  string  $url
-     */
-    protected function buildMailMessage($url): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
+        $menitBerlaku = max(1, (int) ceil($this->berlakuDetik / 60));
+
         return (new MailMessage)
-            ->subject('Verifikasi Email - '.config('app.name'))
+            ->subject('Kode Verifikasi Email - '.config('app.name'))
             ->greeting('Halo!')
-            ->line('Silakan klik tombol di bawah untuk memverifikasi alamat email Anda.')
-            ->action('Verifikasi Email', $url)
-            ->line('Jika Anda tidak membuat akun, tidak ada tindakan lebih lanjut yang diperlukan.')
+            ->line('Gunakan kode verifikasi berikut untuk memverifikasi alamat email Anda.')
+            ->line('Kode ini berlaku selama '.$menitBerlaku.' menit.')
+            ->line('Jangan bagikan kode ini kepada siapa pun.')
+            ->line('Jika Anda tidak merasa membuat akun, abaikan email ini.')
             ->salutation('Salam, '.config('app.name'))
-            ->markdown('emails.verifikasi-email');
+            ->markdown('emails.verifikasi-email', [
+                'kode' => $this->kode,
+                'menitBerlaku' => $menitBerlaku,
+            ]);
     }
 }

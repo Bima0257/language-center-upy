@@ -733,7 +733,7 @@ class ProfilTest extends TestCase
             ->assertRedirect('/profil')
             ->assertSessionHas(
                 'error',
-                'Profil diperbarui, tetapi email verifikasi gagal dikirim. Silakan kirim ulang email verifikasi dari halaman profil.',
+                'Profil diperbarui, tetapi kode verifikasi gagal dikirim. Silakan buka halaman verifikasi email untuk mengirim ulang kode.',
             );
 
         $this->assertSame('email-gagal-kirim@example.com', $pengguna->fresh()->email);

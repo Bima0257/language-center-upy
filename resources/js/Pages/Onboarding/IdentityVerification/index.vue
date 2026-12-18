@@ -1,8 +1,7 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import OnboardingLayout from '@/Layouts/OnboardingLayout.vue';
-import { broadcastEmailVerified } from '@/Composables/useEmailVerificationSync';
 import DropDown from '@/Components/Shared/DropDown.vue';
 import FileUpload from '@/Components/Shared/FileUpload.vue';
 import {
@@ -99,16 +98,6 @@ function submit() {
         forceFormData: true,
     });
 }
-
-onMounted(() => {
-    const url = new URL(window.location.href);
-
-    if (!url.searchParams.has('email_verified')) return;
-
-    broadcastEmailVerified();
-    url.searchParams.delete('email_verified');
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-});
 </script>
 
 <template>

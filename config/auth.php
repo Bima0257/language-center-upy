@@ -103,7 +103,8 @@ return [
     ],
 
     'verification' => [
-        'expire' => (int) env('AUTH_VERIFICATION_EXPIRE', 1440),
+        'otp_expire_seconds' => (int) env('AUTH_VERIFICATION_OTP_EXPIRE', 60),
+        'otp_max_attempts' => (int) env('AUTH_VERIFICATION_OTP_MAX_ATTEMPTS', 5),
     ],
 
     /*
