@@ -111,10 +111,10 @@ interface SesiUjianRepositoryInterface
     /**
      * @return array{total: int, peserta: int, lulus: int, tidak_lulus: int, persentase: int|null}
      */
-    public function ringkasanKelulusanResmi(int $bulan = 6): array;
+    public function ringkasanKelulusanResmi(int $bulan = 12): array;
 
     /**
-     * @return array<int, array{id: string, judul: string, tanggal_mulai: string|null, total: int, lulus: int}>
+     * @return array<int, array{bulan: string, total: int, lulus: int}>
      */
-    public function hitungKelulusanPerPeriode(int $bulan = 6): array;
+    public function hitungKelulusanPerBulan(int $bulan = 12): array;
 }

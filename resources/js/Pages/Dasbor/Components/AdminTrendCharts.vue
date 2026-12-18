@@ -45,7 +45,7 @@ const adaTren = computed(() => (props.trenKelulusan.persentase || []).some((valu
             v-if="adaTren"
             :labels="trenKelulusan.labels"
             :data="trenKelulusan.persentase"
-            title="Tingkat Kelulusan per Periode Ujian"
+            title="Tingkat Kelulusan per Bulan (12 Bulan Terakhir)"
             color-token="--color-success"
         />
         <div v-else class="flex h-56 items-center justify-center px-4 text-center text-label-md text-text-muted sm:h-64 sm:px-6">

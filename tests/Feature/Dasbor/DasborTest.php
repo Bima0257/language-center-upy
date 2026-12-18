@@ -79,7 +79,7 @@ class DasborTest extends TestCase
 
         $this->assertCount(count($tren['labels']), $tren['lulus']);
         $this->assertCount(count($tren['labels']), $tren['persentase']);
-        $this->assertLessThanOrEqual(6, count($tren['labels']));
+        $this->assertCount(12, $tren['labels']);
     }
 
     public function test_superadmin_dasbor_memuat_statistik_sistem(): void
@@ -137,87 +137,81 @@ class DasborTest extends TestCase
         );
     }
 
-    public function test_admin_dasbor_menampilkan_tren_kelulusan_per_periode_ujian(): void
+    public function test_admin_dasbor_menampilkan_tren_kelulusan_per_bulan(): void
     {
         $this->masukSebagai('admin');
         $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
         $dosen = Pengguna::where('email', 'dosen@ept.test')->firstOrFail();
         $ujian = Ujian::firstOrFail();
+        $awalBulanIni = now()->startOfMonth();
+        $bulanLimaLalu = $awalBulanIni->copy()->subMonths(5);
+        $bulanEnamLalu = $awalBulanIni->copy()->subMonths(6);
 
-        $periodeA = PeriodeUjian::create([
+        $periode = PeriodeUjian::create([
             'ujian_id' => $ujian->id,
-            'judul' => 'Periode Tren A',
-            'tanggal_mulai' => now()->addYears(2)->toDateString(),
-            'tanggal_selesai' => now()->addYears(2)->addDay()->toDateString(),
+            'judul' => 'Periode Tren Bulanan',
+            'tanggal_mulai' => $bulanEnamLalu->toDateString(),
+            'tanggal_selesai' => $bulanLimaLalu->copy()->addDay()->toDateString(),
             'aktif' => true,
         ]);
-        $slotA = SlotUjian::create([
-            'periode_ujian_id' => $periodeA->id,
-            'tanggal' => $periodeA->tanggal_mulai->toDateString(),
+        $slotBulanLimaLalu = SlotUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'tanggal' => $bulanLimaLalu->toDateString(),
             'waktu_mulai' => '08:00:00',
             'waktu_selesai' => '10:00:00',
             'toleransi_keterlambatan_menit' => 15,
             'kapasitas_peserta' => 30,
             'aktif' => true,
         ]);
-        SesiUjian::create([
-            'slot_ujian_id' => $slotA->id,
-            'pengguna_id' => $peserta->id,
-            'status' => StatusSesi::SUBMITTED,
-            'dimulai_pada' => now()->subMinutes(30),
-            'diserahkan_pada' => now(),
-            'lulus' => true,
-        ]);
-
-        $periodeB = PeriodeUjian::create([
-            'ujian_id' => $ujian->id,
-            'judul' => 'Periode Tren B',
-            'tanggal_mulai' => now()->addYears(2)->addMonth()->toDateString(),
-            'tanggal_selesai' => now()->addYears(2)->addMonth()->addDay()->toDateString(),
-            'aktif' => true,
-        ]);
-        $slotB = SlotUjian::create([
-            'periode_ujian_id' => $periodeB->id,
-            'tanggal' => $periodeB->tanggal_mulai->toDateString(),
+        $slotBulanEnamLalu = SlotUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'tanggal' => $bulanEnamLalu->toDateString(),
             'waktu_mulai' => '08:00:00',
             'waktu_selesai' => '10:00:00',
             'toleransi_keterlambatan_menit' => 15,
             'kapasitas_peserta' => 30,
             'aktif' => true,
         ]);
+
         SesiUjian::create([
-            'slot_ujian_id' => $slotB->id,
+            'slot_ujian_id' => $slotBulanLimaLalu->id,
             'pengguna_id' => $peserta->id,
             'status' => StatusSesi::SUBMITTED,
-            'dimulai_pada' => now()->subMinutes(30),
-            'diserahkan_pada' => now(),
+            'dimulai_pada' => $bulanLimaLalu->copy()->addHours(7),
+            'diserahkan_pada' => $bulanLimaLalu->copy()->addHours(10),
             'lulus' => true,
         ]);
         SesiUjian::create([
-            'slot_ujian_id' => $slotB->id,
+            'slot_ujian_id' => $slotBulanLimaLalu->id,
             'pengguna_id' => $dosen->id,
             'status' => StatusSesi::SUBMITTED,
-            'dimulai_pada' => now()->subMinutes(30),
-            'diserahkan_pada' => now(),
+            'dimulai_pada' => $bulanLimaLalu->copy()->addHours(7),
+            'diserahkan_pada' => $bulanLimaLalu->copy()->addHours(11),
             'lulus' => false,
+        ]);
+        SesiUjian::create([
+            'slot_ujian_id' => $slotBulanEnamLalu->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusSesi::SUBMITTED,
+            'dimulai_pada' => $bulanEnamLalu->copy()->addHours(7),
+            'diserahkan_pada' => $bulanEnamLalu->copy()->addHours(10),
+            'lulus' => true,
         ]);
 
         $page = $this->get('/dasbor')->assertOk()->inertiaPage();
         $tren = $page['props']['trenKelulusan'];
-        $labels = $tren['labels'];
 
-        $indexA = array_search($periodeA->judul, $labels, true);
-        $indexB = array_search($periodeB->judul, $labels, true);
-
-        $this->assertNotFalse($indexA);
-        $this->assertNotFalse($indexB);
-        $this->assertSame(1, $tren['lulus'][$indexA]);
-        $this->assertSame(100, $tren['persentase'][$indexA]);
-        $this->assertSame(1, $tren['lulus'][$indexB]);
-        $this->assertSame(50, $tren['persentase'][$indexB]);
+        $this->assertCount(12, $tren['labels']);
+        $this->assertNotContains('Periode Tren Bulanan', $tren['labels']);
+        $this->assertSame(1, $tren['lulus'][6]);
+        $this->assertSame(50, $tren['persentase'][6]);
+        $this->assertSame(1, $tren['lulus'][5]);
+        $this->assertSame(100, $tren['persentase'][5]);
+        $this->assertSame(0, $tren['lulus'][0]);
+        $this->assertNull($tren['persentase'][0]);
     }
 
-    public function test_ringkasan_dan_tren_kelulusan_memakai_rentang_enam_bulan_yang_sama(): void
+    public function test_ringkasan_dan_tren_kelulusan_memakai_rentang_dua_belas_bulan_yang_sama(): void
     {
         $this->masukSebagai('admin');
         $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
@@ -256,14 +250,14 @@ class DasborTest extends TestCase
 
         $periodeLama = PeriodeUjian::create([
             'ujian_id' => $ujian->id,
-            'judul' => 'Periode Lama Di Luar Enam Bulan',
-            'tanggal_mulai' => now()->subMonths(8)->toDateString(),
-            'tanggal_selesai' => now()->subMonths(8)->addDay()->toDateString(),
+            'judul' => 'Periode Lama Di Luar Dua Belas Bulan',
+            'tanggal_mulai' => now()->subMonths(14)->toDateString(),
+            'tanggal_selesai' => now()->subMonths(14)->addDay()->toDateString(),
             'aktif' => true,
         ]);
         $slotLama = SlotUjian::create([
             'periode_ujian_id' => $periodeLama->id,
-            'tanggal' => now()->subMonths(8)->toDateString(),
+            'tanggal' => now()->subMonths(14)->toDateString(),
             'waktu_mulai' => '08:00:00',
             'waktu_selesai' => '10:00:00',
             'toleransi_keterlambatan_menit' => 15,
@@ -274,8 +268,8 @@ class DasborTest extends TestCase
             'slot_ujian_id' => $slotLama->id,
             'pengguna_id' => $peserta->id,
             'status' => StatusSesi::SUBMITTED,
-            'dimulai_pada' => now()->subMonths(8),
-            'diserahkan_pada' => now()->subMonths(8),
+            'dimulai_pada' => now()->subMonths(14),
+            'diserahkan_pada' => now()->subMonths(14),
             'lulus' => true,
         ]);
 
@@ -283,11 +277,11 @@ class DasborTest extends TestCase
         $ringkasan = $page['props']['ringkasanKelulusan'];
         $tren = $page['props']['trenKelulusan'];
 
-        $this->assertCount($jumlahLabelAwal + 7, $tren['labels']);
+        $this->assertCount(12, $tren['labels']);
+        $this->assertSame($jumlahLabelAwal, count($tren['labels']));
         $this->assertSame($ringkasanAwal['total'] + 7, $ringkasan['total']);
         $this->assertSame($ringkasanAwal['lulus'] + 7, $ringkasan['lulus']);
         $this->assertSame($ringkasan['lulus'], array_sum($tren['lulus']));
-        $this->assertNotContains($periodeLama->judul, $tren['labels']);
     }
 
     public function test_admin_dasbor_menghitung_pendaftaran_pending(): void

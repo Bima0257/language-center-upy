@@ -578,7 +578,7 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         return $hasil;
     }
 
-    public function ringkasanKelulusanResmi(int $bulan = 6): array
+    public function ringkasanKelulusanResmi(int $bulan = 12): array
     {
         $query = $this->queryKelulusanResmi($bulan);
         $total = (clone $query)->count();
@@ -594,40 +594,33 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
         ];
     }
 
-    public function hitungKelulusanPerPeriode(int $bulan = 6): array
+    public function hitungKelulusanPerBulan(int $bulan = 12): array
     {
+        $ekspresiTanggal = 'COALESCE(sesi_ujian.diserahkan_pada, sesi_ujian.dihentikan_pada, sesi_ujian.created_at)';
+        $driver = config('database.connections.'.config('database.default').'.driver');
+        $ekspresiBulan = in_array($driver, ['mysql', 'mariadb'], true)
+            ? "DATE_FORMAT({$ekspresiTanggal}, '%Y-%m')"
+            : "strftime('%Y-%m', {$ekspresiTanggal})";
+
         return $this->queryKelulusanResmi($bulan)
-            ->join('slot_ujian', 'slot_ujian.id', '=', 'sesi_ujian.slot_ujian_id')
-            ->join('periode_ujian', 'periode_ujian.id', '=', 'slot_ujian.periode_ujian_id')
-            ->select([
-                'periode_ujian.id as periode_id',
-                'periode_ujian.judul as periode_judul',
-                'periode_ujian.tanggal_mulai as periode_tanggal_mulai',
-            ])
+            ->selectRaw("{$ekspresiBulan} as bulan")
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN sesi_ujian.lulus = 1 THEN 1 ELSE 0 END) as jumlah_lulus')
-            ->groupBy('periode_ujian.id', 'periode_ujian.judul', 'periode_ujian.tanggal_mulai')
-            ->orderBy('periode_ujian.tanggal_mulai')
-            ->orderBy('periode_ujian.id')
+            ->groupByRaw($ekspresiBulan)
+            ->orderByRaw($ekspresiBulan)
             ->get()
-            ->map(function ($baris): array {
-                $tanggalMulai = data_get($baris, 'periode_tanggal_mulai');
-
-                return [
-                    'id' => (string) data_get($baris, 'periode_id'),
-                    'judul' => (string) data_get($baris, 'periode_judul'),
-                    'tanggal_mulai' => $tanggalMulai !== null ? (string) $tanggalMulai : null,
-                    'total' => (int) data_get($baris, 'total'),
-                    'lulus' => (int) data_get($baris, 'jumlah_lulus'),
-                ];
-            })
+            ->map(fn ($baris): array => [
+                'bulan' => (string) data_get($baris, 'bulan'),
+                'total' => (int) data_get($baris, 'total'),
+                'lulus' => (int) data_get($baris, 'jumlah_lulus'),
+            ])
             ->all();
     }
 
     /**
      * @return Builder<SesiUjian>
      */
-    private function queryKelulusanResmi(int $bulan = 6): Builder
+    private function queryKelulusanResmi(int $bulan = 12): Builder
     {
         $mulai = now()->startOfMonth()->subMonths(max(1, $bulan) - 1);
 

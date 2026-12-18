@@ -775,13 +775,14 @@ class PendaftaranUjianTest extends TestCase
         $this->masukSebagai('admin');
         $slot = $this->buatSlot(ModeUjian::OFFICIAL->value, now()->addDay()->setTime(8, 0));
         $periodePendaftaran = $slot->periodeUjian->periodePendaftaran;
+        $tanggal = now()->toDateString();
 
         $this->put('/admin/pendaftaran-ujian/'.$periodePendaftaran->id, [
             'nama' => 'Periode Tidak Valid',
-            'tanggal_dibuka' => now()->addHour()->format('Y-m-d'),
-            'jam_dibuka' => now()->addHour()->format('H:i'),
-            'tanggal_ditutup' => now()->subHour()->format('Y-m-d'),
-            'jam_ditutup' => now()->subHour()->format('H:i'),
+            'tanggal_dibuka' => $tanggal,
+            'jam_dibuka' => '10:00',
+            'tanggal_ditutup' => $tanggal,
+            'jam_ditutup' => '09:00',
             'aktif' => true,
         ])->assertSessionHasErrors('jam_ditutup');
 

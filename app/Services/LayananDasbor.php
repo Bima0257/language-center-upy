@@ -94,9 +94,10 @@ class LayananDasbor
             }
 
             if ($can('admin.laporan.hasil')) {
-                $data['ringkasanKelulusan'] = $this->sesiRepo->ringkasanKelulusanResmi();
+                $data['ringkasanKelulusan'] = $this->sesiRepo->ringkasanKelulusanResmi(12);
                 $data['trenKelulusan'] = $this->formatTrenKelulusan(
-                    $this->sesiRepo->hitungKelulusanPerPeriode(),
+                    $this->sesiRepo->hitungKelulusanPerBulan(12),
+                    12,
                 );
             }
 
@@ -176,28 +177,39 @@ class LayananDasbor
     }
 
     /**
-     * @param  array<int, array{id: string, judul: string, tanggal_mulai: string|null, total: int, lulus: int}>  $perPeriode
+     * @param  array<int, array{bulan: string, total: int, lulus: int}>  $perBulan
      * @return array{labels: array<int, string>, lulus: array<int, int>, persentase: array<int, int|null>}
      */
-    private function formatTrenKelulusan(array $perPeriode): array
+    private function formatTrenKelulusan(array $perBulan, int $bulan = 12): array
     {
+        $namaBulan = [
+            1 => 'Jan',
+            2 => 'Feb',
+            3 => 'Mar',
+            4 => 'Apr',
+            5 => 'Mei',
+            6 => 'Jun',
+            7 => 'Jul',
+            8 => 'Agu',
+            9 => 'Sep',
+            10 => 'Okt',
+            11 => 'Nov',
+            12 => 'Des',
+        ];
+
+        $dataPerBulan = collect($perBulan)->keyBy('bulan');
+        $awal = now()->startOfMonth()->subMonths(max(1, $bulan) - 1);
         $labels = [];
         $lulus = [];
         $persentase = [];
 
-        foreach ($perPeriode as $data) {
-            $total = (int) $data['total'];
-            $jumlahLulus = (int) $data['lulus'];
+        for ($i = 0; $i < $bulan; $i++) {
+            $tanggal = $awal->copy()->addMonths($i);
+            $data = $dataPerBulan->get($tanggal->format('Y-m'));
+            $total = (int) ($data['total'] ?? 0);
+            $jumlahLulus = (int) ($data['lulus'] ?? 0);
 
-            $label = filled($data['judul'])
-                ? (string) $data['judul']
-                : (string) ($data['tanggal_mulai'] ?? '-');
-
-            if (in_array($label, $labels, true)) {
-                $label .= ' · '.($data['tanggal_mulai'] ?? count($labels) + 1);
-            }
-
-            $labels[] = $label;
+            $labels[] = $namaBulan[(int) $tanggal->format('n')];
             $lulus[] = $jumlahLulus;
             $persentase[] = $total > 0 ? (int) round(($jumlahLulus / $total) * 100) : null;
         }
