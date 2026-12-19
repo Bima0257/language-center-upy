@@ -19,7 +19,6 @@ const props = defineProps({
     breadcrumbs: { type: Array, default: null },
     backHref: { type: String, default: null },
     backLabel: { type: String, default: "Kembali" },
-    preferHistory: { type: Boolean, default: true },
     compact: { type: Boolean, default: false },
     hideGuide: { type: Boolean, default: false },
 });
@@ -138,7 +137,6 @@ const kelasKonten = computed(() => {
                         :subtitle="subtitle"
                         :back-href="backHref"
                         :back-label="backLabel"
-                        :prefer-history="preferHistory"
                     >
                         <template #actions>
                             <UserGuide
@@ -155,7 +153,6 @@ const kelasKonten = computed(() => {
                         v-else-if="backHref"
                         :href="backHref"
                         :label="backLabel"
-                        :prefer-history="preferHistory"
                         class="mb-6"
                     />
                     <slot />

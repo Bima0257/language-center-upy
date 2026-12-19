@@ -43,6 +43,13 @@ class PendaftaranUjianTest extends TestCase
         Storage::fake('public');
     }
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
     private function masukSebagai(string $peran): Pengguna
     {
         $pengguna = Pengguna::where('email', $peran.'@ept.test')->firstOrFail();
@@ -130,6 +137,56 @@ class PendaftaranUjianTest extends TestCase
             'kapasitas_peserta' => $kapasitas,
             'aktif' => true,
         ]);
+    }
+
+    /**
+     * @return array{0: PeriodeUjian, 1: SlotUjian}
+     */
+    private function buatPeriodeUjianUji(
+        string $judul,
+        string $tanggalMulai,
+        string $tanggalSelesai,
+        string $tanggalSlot,
+        string $tanggalDibuka,
+        string $tanggalDitutup,
+        string $waktuMulai = '08:00:00',
+        string $waktuSelesai = '10:00:00',
+    ): array {
+        $programTes = ProgramTes::firstOrFail();
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian '.$judul.' '.uniqid(),
+            'mode' => ModeUjian::OFFICIAL->value,
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+        $periode = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => $judul,
+            'tanggal_mulai' => $tanggalMulai,
+            'tanggal_selesai' => $tanggalSelesai,
+            'aktif' => true,
+        ]);
+        PeriodePendaftaranUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'nama' => 'Pendaftaran '.$judul,
+            'tanggal_dibuka' => $tanggalDibuka,
+            'jam_dibuka' => '00:00:00',
+            'tanggal_ditutup' => $tanggalDitutup,
+            'jam_ditutup' => '23:59:59',
+            'aktif' => true,
+        ]);
+        $slot = SlotUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'tanggal' => $tanggalSlot,
+            'waktu_mulai' => $waktuMulai,
+            'waktu_selesai' => $waktuSelesai,
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+
+        return [$periode, $slot];
     }
 
     private function buatPendaftaran(
@@ -886,6 +943,52 @@ class PendaftaranUjianTest extends TestCase
         $this->assertArrayHasKey('fakultas', $page['props']);
         $this->assertArrayHasKey('programStudi', $page['props']);
         $this->assertArrayHasKey('filters', $page['props']);
+    }
+
+    public function test_halaman_pendaftaran_mengurutkan_ujian_pendaftaran_dibuka_dan_jadwal_terdekat(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-19 10:00:00'));
+        $this->masukSebagai('peserta');
+
+        [$periodeDekat] = $this->buatPeriodeUjianUji(
+            'Pendaftaran Dekat',
+            '2026-12-20',
+            '2026-12-31',
+            '2026-12-22',
+            '2026-12-18',
+            '2026-12-30',
+        );
+
+        [$periodeJauh] = $this->buatPeriodeUjianUji(
+            'Pendaftaran Jauh',
+            '2026-12-20',
+            '2027-01-10',
+            '2027-01-02',
+            '2026-12-18',
+            '2026-12-30',
+        );
+
+        [$periodeTutup] = $this->buatPeriodeUjianUji(
+            'Pendaftaran Tutup',
+            '2026-12-10',
+            '2027-01-10',
+            '2027-01-05',
+            '2026-12-01',
+            '2026-12-10',
+        );
+
+        $page = $this->get('/ujian/pendaftaran')->assertOk()->inertiaPage();
+        $ids = collect($page['props']['periodeUjian'])->pluck('id')->values()->all();
+
+        $posisiDekat = array_search($periodeDekat->id, $ids, true);
+        $posisiJauh = array_search($periodeJauh->id, $ids, true);
+        $posisiTutup = array_search($periodeTutup->id, $ids, true);
+
+        $this->assertIsInt($posisiDekat);
+        $this->assertIsInt($posisiJauh);
+        $this->assertIsInt($posisiTutup);
+        $this->assertLessThan($posisiJauh, $posisiDekat);
+        $this->assertLessThan($posisiTutup, $posisiJauh);
     }
 
     public function test_halaman_pendaftaran_membatasi_riwayat_dengan_paginasi(): void

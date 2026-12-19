@@ -4,6 +4,7 @@ namespace App\Modules\PelaksanaanUjian\Services;
 
 use App\Exceptions\PesanPenggunaException;
 use App\Models\Jawaban;
+use App\Models\PartUjian;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Models\Soal;
@@ -44,6 +45,8 @@ class LayananPelaksanaanUjian
             return new Collection;
         }
 
+        $ujian = $sesi->ujian ?? $sesi->slotUjian?->periodeUjian?->ujian;
+        $nomorAwal = $this->nomorAwalUntukPart($partAktif, $ujian);
         $urutanSoal = array_flip($idSoal);
         $materi = $this->kebijakanMateri->materiUntuk($partAktif->section_id);
 
@@ -51,11 +54,12 @@ class LayananPelaksanaanUjian
             ->temukanDenganIdDenganMateriSoal($idSoal)
             ->sortBy(fn (Soal $dataSoal): int => $urutanSoal[$dataSoal->id] ?? PHP_INT_MAX)
             ->values()
-            ->each(function (Soal $dataSoal) use ($materi, $urutanSoal): void {
+            ->each(function (Soal $dataSoal) use ($materi, $urutanSoal, $nomorAwal): void {
                 $posisi = $urutanSoal[$dataSoal->id] ?? null;
 
                 if ($posisi !== null) {
                     $dataSoal->urutan = $posisi + 1;
+                    $dataSoal->setAttribute('nomor_global', $nomorAwal + $posisi);
                 }
 
                 if ($materi !== null) {
@@ -114,26 +118,53 @@ class LayananPelaksanaanUjian
             return [];
         }
 
-        $idSoal = $this->partRepo->idSoalDalamPart($partAktif->id);
-
-        if ($idSoal !== []) {
-            return $idSoal;
-        }
-
         $ujian = $sesi->ujian ?? $sesi->slotUjian?->periodeUjian?->ujian;
 
         if ($ujian === null) {
             return [];
         }
 
+        return $this->idSoalUntukPart($partAktif, $ujian);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function idSoalUntukPart(PartUjian $part, Ujian $ujian): array
+    {
+        $idSoal = $this->partRepo->idSoalDalamPart($part->id);
+
+        if ($idSoal !== []) {
+            return $idSoal;
+        }
+
         return $this->soalRepo
             ->soalDenganSectionUntukProgramTes(
-                $partAktif->section_id,
+                $part->section_id,
                 $ujian->program_tes_id,
-                $partAktif->bank_soal_id,
+                $part->bank_soal_id,
             )
             ->pluck('id')
             ->all();
+    }
+
+    private function nomorAwalUntukPart(PartUjian $partAktif, ?Ujian $ujian): int
+    {
+        if ($ujian === null) {
+            return 1;
+        }
+
+        $nomorAwal = 1;
+
+        foreach ($this->partRepo->semuaUntukUjian($ujian) as $part) {
+            if ($part->id === $partAktif->id) {
+                break;
+            }
+
+            $nomorAwal += count($this->idSoalUntukPart($part, $ujian));
+        }
+
+        return $nomorAwal;
     }
 
     /**

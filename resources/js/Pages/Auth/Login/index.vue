@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { IconLock, IconMail } from '@tabler/icons-vue';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AuthInputField from '@/Pages/Auth/Components/AuthInputField.vue';
 import AuthPageIntro from '@/Pages/Auth/Components/AuthPageIntro.vue';
 import AuthShell from '@/Pages/Auth/Components/AuthShell.vue';
@@ -29,6 +29,50 @@ const showPassword = ref(false);
 const googleLoading = ref(false);
 const turnstile = ref(null);
 const turnstileVerified = ref(!siteKey);
+const cooldownDetik = ref(0);
+let cooldownInterval = null;
+let batasCooldown = 0;
+
+const formatCooldown = computed(() => {
+    const menit = String(Math.floor(cooldownDetik.value / 60)).padStart(2, '0');
+    const detik = String(cooldownDetik.value % 60).padStart(2, '0');
+
+    return `${menit}:${detik}`;
+});
+
+const labelTombolMasuk = computed(() => {
+    if (form.processing) return 'Memproses...';
+    if (cooldownDetik.value > 0) return `Tunggu ${formatCooldown.value}`;
+
+    return 'Masuk';
+});
+
+function hentikanCooldown() {
+    if (cooldownInterval === null) return;
+
+    window.clearInterval(cooldownInterval);
+    cooldownInterval = null;
+}
+
+function perbaruiCooldown() {
+    cooldownDetik.value = Math.max(0, Math.ceil((batasCooldown - Date.now()) / 1000));
+
+    if (cooldownDetik.value === 0) {
+        hentikanCooldown();
+        form.clearErrors();
+    }
+}
+
+function mulaiCooldown(detik) {
+    hentikanCooldown();
+
+    cooldownDetik.value = Math.max(0, Math.ceil(Number(detik) || 0));
+
+    if (cooldownDetik.value === 0) return;
+
+    batasCooldown = Date.now() + cooldownDetik.value * 1000;
+    cooldownInterval = window.setInterval(perbaruiCooldown, 250);
+}
 
 function resetGoogleLoading() {
     googleLoading.value = false;
@@ -43,6 +87,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    hentikanCooldown();
     window.removeEventListener('pageshow', resetGoogleLoading);
 });
 
@@ -61,7 +106,7 @@ function onTurnstileError() {
 }
 
 const submit = () => {
-    if (!turnstileVerified.value) return;
+    if (cooldownDetik.value > 0 || !turnstileVerified.value) return;
     if (siteKey) {
         const token = turnstile.value?.getResponse();
         if (!token) {
@@ -71,6 +116,13 @@ const submit = () => {
         form['cf-turnstile-response'] = token;
     }
     form.post(route('login'), {
+        onError: (errors) => {
+            const detik = Number.parseInt(errors?.auth_cooldown ?? '', 10);
+
+            if (Number.isFinite(detik) && detik > 0) {
+                mulaiCooldown(detik);
+            }
+        },
         onFinish: () => {
             form.reset('password');
             turnstile.value?.reset();
@@ -103,11 +155,16 @@ const handleGoogleClick = () => {
 
         <form class="auth-form flex flex-col gap-3" @submit.prevent="submit">
             <div
-                v-if="form.errors.auth"
+                v-if="form.errors.auth || cooldownDetik > 0"
                 class="rounded-xl border border-error-red/30 bg-error-container px-4 py-3 text-label-md text-on-error-container"
                 role="alert"
             >
-                {{ form.errors.auth }}
+                <template v-if="cooldownDetik > 0">
+                    Terlalu banyak percobaan. Coba lagi dalam <strong>{{ formatCooldown }}</strong>.
+                </template>
+                <template v-else>
+                    {{ form.errors.auth }}
+                </template>
             </div>
 
             <AuthInputField
@@ -167,9 +224,9 @@ const handleGoogleClick = () => {
                 type="submit"
                 size="xl"
                 class="h-12 w-full"
-                :disabled="form.processing || !turnstileVerified"
+                :disabled="form.processing || !turnstileVerified || cooldownDetik > 0"
             >
-                {{ form.processing ? 'Memproses...' : 'Masuk' }}
+                {{ labelTombolMasuk }}
             </BaseButton>
         </form>
 

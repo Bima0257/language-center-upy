@@ -284,7 +284,6 @@ watch(partTabs, (tabs) => {
     <TataLetakDasbor
         :title="ujian.judul"
         :back-href="canViewDaftar ? daftarUrl : null"
-        :prefer-history="false"
         back-label="Daftar Ujian"
     >
         <template v-if="!isOffline && canPreview" #header-actions>

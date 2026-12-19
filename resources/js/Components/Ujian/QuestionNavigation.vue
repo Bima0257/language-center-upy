@@ -18,6 +18,7 @@ const props = defineProps({
     allAnswered: { type: Boolean, default: false },
     isFinishing: { type: Boolean, default: false },
     currentNumber: { type: Number, default: 0 },
+    sectionNumberStart: { type: Number, default: 1 },
     answeredNumbers: { type: Array, default: () => [] },
     firstNumber: { type: Number, default: 0 },
     lastNumber: { type: Number, default: 0 },
@@ -73,7 +74,7 @@ const navigationItems = computed(() => {
         return props.visibleNumbers.map((value) => ({
             type: 'number',
             value,
-            label: value + 1,
+            label: props.sectionNumberStart + value,
         }));
     }
 

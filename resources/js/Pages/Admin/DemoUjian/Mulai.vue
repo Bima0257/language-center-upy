@@ -121,7 +121,22 @@ const contentAreaRef = ref(null);
 const activeSection = computed(() => sections.value[activeSectionIndex.value] || null);
 const currentQuestions = computed(() => activeSection.value?.questions || []);
 const jumlahSoal = computed(() => currentQuestions.value.length);
+
+const sectionStartNumber = computed(() => {
+    const pertama = Number(currentQuestions.value[0]?.nomor_global);
+
+    return Number.isFinite(pertama) && pertama > 0 ? pertama : 1;
+});
+
 const currentQuestion = computed(() => currentQuestions.value[currentQuestionIndex.value] || null);
+
+const currentQuestionNumber = computed(() => {
+    const nomor = Number(currentQuestion.value?.nomor_global);
+
+    return Number.isFinite(nomor) && nomor > 0
+        ? nomor
+        : sectionStartNumber.value + currentQuestionIndex.value;
+});
 
 watch(
     () => currentQuestion.value?.id,
@@ -316,6 +331,10 @@ const mapGroups = computed(() => {
 
     currentQuestions.value.forEach((question, index) => {
         const key = question._part_key || "none";
+        const nomorGlobal = Number(question.nomor_global);
+        const nomor = Number.isFinite(nomorGlobal) && nomorGlobal > 0
+            ? nomorGlobal
+            : sectionStartNumber.value + index;
 
         if (!groups.has(key)) {
             groups.set(key, {
@@ -324,7 +343,7 @@ const mapGroups = computed(() => {
                     id: question.part_soal?.id || null,
                     nama: question.part_soal?.nama || "Standalone Question",
                 },
-                nomorMulai: index + 1,
+                nomorMulai: nomor,
                 jumlahSoal: 0,
                 soal: [],
             });
@@ -334,7 +353,7 @@ const mapGroups = computed(() => {
 
         group.soal.push({
             id: question.id,
-            nomor_global: index + 1,
+            nomor_global: nomor,
         });
         group.jumlahSoal = group.soal.length;
     });
@@ -369,7 +388,15 @@ function goToQuestion(index) {
 }
 
 function goToGlobalNumber(number) {
-    goToQuestion(Number(number) - 1);
+    const target = Number(number);
+    const index = currentQuestions.value.findIndex(
+        (question) => Number(question.nomor_global) === target,
+    );
+
+    if (index >= 0) {
+        goToQuestion(index);
+    }
+
     showGridModal.value = false;
 }
 
@@ -629,10 +656,10 @@ onUnmounted(() => {
                     :audio-src="audioSrc"
                     :image-src="imageSrc"
                     :current-question="currentQuestion"
-                    :current-number="currentQuestionIndex + 1"
-                    :total-questions="jumlahSoal"
-                    :answered="answeredInSection"
-                    :total="jumlahSoal"
+                    :current-number="currentQuestionNumber"
+                    :total-questions="totalQuestions"
+                    :answered="answeredTotal"
+                    :total="totalQuestions"
                     :answers="answers"
                     :is-audio="isMaterialAudio"
                     :show-question-text="true"
@@ -649,6 +676,7 @@ onUnmounted(() => {
                 :current-questions="currentQuestions"
                 :answers="answers"
                 :visible-numbers="visibleNumbers"
+                :section-number-start="sectionStartNumber"
                 :strip-anim="stripAnim"
                 :is-last-section="isLastSection"
                 :all-answered="semuaTerjawab"
@@ -676,7 +704,7 @@ onUnmounted(() => {
         :show="showGridModal"
         :groups="mapGroups"
         :answers="answers"
-        :current-global-number="currentQuestionIndex + 1"
+        :current-global-number="currentQuestionNumber"
         @navigate-global="goToGlobalNumber"
         @close="showGridModal = false"
     />

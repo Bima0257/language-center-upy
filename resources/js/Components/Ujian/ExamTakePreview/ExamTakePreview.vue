@@ -296,20 +296,6 @@ const globalNumber = computed(() =>
     isQuestions.value ? (currentBlock.value.nomorMulai + subIndex.value) : 0,
 );
 
-const activeSectionStartNumber = computed(() => {
-    const firstBlock = props.blocks.find(
-        (block) => block.section?.kode === activeSectionCode.value,
-    );
-
-    return firstBlock?.nomorMulai ?? 1;
-});
-
-const currentSectionQuestionNumber = computed(() =>
-    isQuestions.value
-        ? globalNumber.value - activeSectionStartNumber.value + 1
-        : 0,
-);
-
 const totalAllQuestions = computed(() =>
     [...sectionStatsByCode.value.values()].reduce(
         (sum, section) => sum + section.total,
@@ -647,12 +633,6 @@ function selectPart(value) {
 function goBackFromPreview() {
     if (props.backUrl) {
         window.location.href = props.backUrl;
-        return;
-    }
-
-    if (window.history.length > 1) {
-        window.history.back();
-        return;
     }
 }
 
@@ -872,10 +852,10 @@ const previewTotalDurationSeconds = computed(() => {
                     :audio-src="audioSrc"
                     :image-src="imageSrc"
                     :current-question="currentQuestion"
-                    :current-number="currentSectionQuestionNumber"
-                    :total-questions="activeSectionTotal"
+                    :current-number="globalNumber"
+                    :total-questions="totalAllQuestions"
                     :answered="answeredCount"
-                    :total="activeSectionTotal"
+                    :total="totalAllQuestions"
                     :answers="answers"
                     :is-audio="isMaterialAudio"
                     :show-question-text="true"

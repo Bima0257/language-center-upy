@@ -220,6 +220,26 @@ class AutentikasiTest extends TestCase
             ->assertRedirect(route('login', absolute: false));
     }
 
+    public function test_login_dibatasi_setelah_lima_percobaan_gagal_dengan_sisa_cooldown(): void
+    {
+        $pengguna = Pengguna::factory()->create();
+
+        foreach (range(1, 5) as $ignored) {
+            $this->post('/login', [
+                'email' => $pengguna->email,
+                'password' => 'wrong-password',
+            ])->assertSessionHasErrors('auth');
+        }
+
+        $response = $this->post('/login', [
+            'email' => $pengguna->email,
+            'password' => 'wrong-password',
+        ]);
+
+        $response->assertSessionHasErrors(['auth', 'auth_cooldown']);
+        $this->assertGuest();
+    }
+
     public function test_login_route_dibatasi_setelah_sepuluh_percobaan(): void
     {
         foreach (range(1, 10) as $ignored) {

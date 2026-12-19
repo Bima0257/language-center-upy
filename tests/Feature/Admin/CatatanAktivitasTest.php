@@ -187,26 +187,29 @@ class CatatanAktivitasTest extends TestCase
         $this->assertNull($page['props']['penggunaTerpilih']);
     }
 
-    public function test_superadmin_dapat_melihat_log_dan_profil_superadmin(): void
+    public function test_superadmin_tidak_melihat_log_dan_profil_superadmin(): void
     {
         $superadmin = $this->masukSebagai('superadmin');
+        $admin = Pengguna::where('email', 'admin@ept.test')->firstOrFail();
 
         activity()->causedBy($superadmin)->event('superadmin_action')->log('Log superadmin');
+        activity()->causedBy($admin)->event('admin_action')->log('Log admin');
 
-        $halamanDaftar = $this->get('/admin/catatan-aktivitas')
+        $halamanDaftar = $this->get('/admin/catatan-aktivitas?per_page=25')
             ->assertOk()
             ->inertiaPage();
 
         $ids = collect($halamanDaftar['props']['pengguna']['data'])->pluck('id');
-        $this->assertTrue($ids->contains($superadmin->id));
+        $this->assertTrue($ids->contains($admin->id));
+        $this->assertFalse($ids->contains($superadmin->id));
 
         $halamanDetail = $this->get('/admin/catatan-aktivitas?causer_id='.$superadmin->id)
             ->assertOk()
             ->inertiaPage();
 
-        $this->assertSame($superadmin->id, $halamanDetail['props']['penggunaTerpilih']['id']);
-        $this->assertSame($superadmin->email, $halamanDetail['props']['penggunaTerpilih']['email']);
-        $this->assertSame(1, $halamanDetail['props']['logs']['total']);
+        $this->assertSame('logs', $halamanDetail['props']['mode']);
+        $this->assertNull($halamanDetail['props']['penggunaTerpilih']);
+        $this->assertSame(0, $halamanDetail['props']['logs']['total']);
     }
 
     public function test_filter_dengan_prefix_f_dan_payload_detail_log(): void

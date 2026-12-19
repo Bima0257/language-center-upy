@@ -88,6 +88,13 @@ class WaktuSectionTest extends TestCase
             [$data['soal1']->id],
             collect($page['props']['soalBank'])->pluck('id')->all(),
         );
+        $this->assertSame(
+            [1],
+            collect($page['props']['soalBank'])
+                ->pluck('nomor_global')
+                ->map(fn (mixed $nomor): int => (int) $nomor)
+                ->all(),
+        );
         $this->assertArrayHasKey(
             'petunjuk_pengerjaan',
             $page['props']['soalBank'][0]['section'],
@@ -112,8 +119,72 @@ class WaktuSectionTest extends TestCase
             [$data['soal2']->id],
             collect($page['props']['soalBank'])->pluck('id')->all(),
         );
+        $this->assertSame(
+            [2],
+            collect($page['props']['soalBank'])
+                ->pluck('nomor_global')
+                ->map(fn (mixed $nomor): int => (int) $nomor)
+                ->all(),
+        );
         $this->assertSame(2, $page['props']['ringkasanSoal']['total']);
         $this->assertSame(1, $page['props']['ringkasanSoal']['terjawab']);
+    }
+
+    public function test_nomor_global_soal_berlanjut_antar_section(): void
+    {
+        $pengguna = $this->masukSebagaiPeserta();
+        $data = $this->buatUjianUji();
+        $bankSoal = BankSoal::findOrFail($data['part1']->bank_soal_id);
+        $sectionListening = Section::findOrFail($data['part1']->section_id);
+        $soalTambahan = $this->buatSoal($bankSoal, $sectionListening, 'Soal Listening Tambahan', 2);
+
+        $data['part1']->soalPartUjian()->create([
+            'soal_id' => $soalTambahan->id,
+            'urutan' => 2,
+        ]);
+        $data['part1']->update(['jumlah_soal' => 2]);
+
+        $this->post('/ujian/tryout/'.$data['ujian']->id.'/mulai')->assertRedirect();
+
+        $sesi = SesiUjian::where('ujian_id', $data['ujian']->id)
+            ->where('pengguna_id', $pengguna->id)
+            ->latest('created_at')
+            ->firstOrFail();
+
+        $halamanPertama = $this->get('/ujian/sesi/'.$sesi->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(
+            [1, 2],
+            collect($halamanPertama['props']['soalBank'])
+                ->pluck('nomor_global')
+                ->map(fn (mixed $nomor): int => (int) $nomor)
+                ->all(),
+        );
+
+        foreach (collect($halamanPertama['props']['soalBank'])->pluck('id') as $soalId) {
+            $this->postJson('/ujian/sesi/'.$sesi->id.'/jawaban', [
+                'soal_id' => $soalId,
+                'teks_jawaban' => 'A',
+            ])->assertOk();
+        }
+
+        $this->postJson('/ujian/sesi/'.$sesi->id.'/selesaikan-section', [
+            'part_ujian_id' => $data['part1']->id,
+        ])->assertOk();
+
+        $halamanKedua = $this->get('/ujian/sesi/'.$sesi->id)
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame(
+            [3],
+            collect($halamanKedua['props']['soalBank'])
+                ->pluck('nomor_global')
+                ->map(fn (mixed $nomor): int => (int) $nomor)
+                ->all(),
+        );
     }
 
     public function test_urutan_soal_sesi_mengikuti_urutan_soal_pada_ujian(): void
@@ -170,6 +241,13 @@ class WaktuSectionTest extends TestCase
             collect($page['props']['soalBank'])
                 ->pluck('urutan')
                 ->map(fn (mixed $urutan): int => (int) $urutan)
+                ->all(),
+        );
+        $this->assertSame(
+            [1, 2, 3],
+            collect($page['props']['soalBank'])
+                ->pluck('nomor_global')
+                ->map(fn (mixed $nomor): int => (int) $nomor)
                 ->all(),
         );
     }

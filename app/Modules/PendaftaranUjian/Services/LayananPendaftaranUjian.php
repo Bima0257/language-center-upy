@@ -226,6 +226,7 @@ class LayananPendaftaranUjian
         $this->tambahkanRingkasanPendaftaran($periodeUjian);
         $this->tambahkanStatusPeriodePendaftaran($periodeUjian);
         $this->tambahkanStatusUntukJadwal($periodeUjian, $pengguna->id);
+        $periodeUjian = $this->urutkanPeriodeUjianResmi($periodeUjian);
         $riwayatPendaftaran = $this->pendaftaranRepo->riwayatUntukPengguna(
             $pengguna->id,
             (int) ($filters['per_page'] ?? 15),
@@ -260,12 +261,149 @@ class LayananPendaftaranUjian
         $this->tambahkanStatusPeriodePendaftaran($periodeUjian);
         $this->tambahkanStatusUntukJadwal($periodeUjian, $pengguna->id);
 
+        $periodeTampil = $periodeUjian
+            ->filter(fn (PeriodeUjian $periode): bool => $this->periodeTampilDiUjianResmi($periode))
+            ->values();
+
         return [
-            'periodeUjian' => $periodeUjian
-                ->filter(fn (PeriodeUjian $periode): bool => $this->periodeTampilDiUjianResmi($periode))
-                ->values(),
+            'periodeUjian' => $this->urutkanPeriodeUjianResmi($periodeTampil),
             'ujianDenganPendaftaranAktif' => $this->ujianDenganPendaftaranAktif($periodeUjian),
         ];
+    }
+
+    /**
+     * @param  Collection<int, PeriodeUjian>  $periodeUjian
+     * @return Collection<int, PeriodeUjian>
+     */
+    private function urutkanPeriodeUjianResmi(Collection $periodeUjian): Collection
+    {
+        $sekarang = now();
+        $metrik = [];
+
+        foreach ($periodeUjian as $periode) {
+            $metrik[$periode->id] = [
+                'prioritas' => $this->prioritasPeriodeUjianResmi($periode, $sekarang),
+                'jadwal_terdekat' => $this->jadwalTerdekatPeriodeUjianResmi($periode, $sekarang),
+            ];
+        }
+
+        return $periodeUjian
+            ->sort(function (PeriodeUjian $kiri, PeriodeUjian $kanan) use ($metrik): int {
+                $metrikKiri = $metrik[$kiri->id];
+                $metrikKanan = $metrik[$kanan->id];
+
+                $prioritas = $metrikKiri['prioritas'] <=> $metrikKanan['prioritas'];
+
+                if ($prioritas !== 0) {
+                    return $prioritas;
+                }
+
+                $jadwal = $metrikKiri['jadwal_terdekat'] <=> $metrikKanan['jadwal_terdekat'];
+
+                if ($jadwal !== 0) {
+                    return $jadwal;
+                }
+
+                $tanggalMulai = $kiri->tanggal_mulai->getTimestamp() <=> $kanan->tanggal_mulai->getTimestamp();
+
+                if ($tanggalMulai !== 0) {
+                    return $tanggalMulai;
+                }
+
+                $judul = strcmp((string) $kiri->judul, (string) $kanan->judul);
+
+                if ($judul !== 0) {
+                    return $judul;
+                }
+
+                return strcmp($kiri->id, $kanan->id);
+            })
+            ->values();
+    }
+
+    private function prioritasPeriodeUjianResmi(PeriodeUjian $periode, Carbon $sekarang): int
+    {
+        $pendaftaranBuka = $periode->periodePendaftaran?->status() === 'open';
+        $adaJadwalBelumSelesai = false;
+        $bisaDikerjakan = false;
+        $offline = $periode->ujian->adalahOffline();
+
+        foreach ($periode->slotUjian as $slot) {
+            $mulai = $this->waktuSlotUjian($slot);
+            $selesai = $this->waktuSlotUjian($slot, true);
+
+            if ($selesai->lessThan($sekarang)) {
+                continue;
+            }
+
+            $adaJadwalBelumSelesai = true;
+
+            if (filled($slot->getAttribute('sesi_aktif_id'))) {
+                $bisaDikerjakan = true;
+
+                continue;
+            }
+
+            if ($offline) {
+                continue;
+            }
+
+            $batasMasuk = $mulai->copy()->addMinutes((int) ($slot->toleransi_keterlambatan_menit ?? 15));
+
+            if ($sekarang->greaterThanOrEqualTo($mulai)
+                && $sekarang->lessThanOrEqualTo($selesai)
+                && $sekarang->lessThanOrEqualTo($batasMasuk)
+                && $slot->getAttribute('pendaftaran_status') === StatusPendaftaranUjian::APPROVED->value
+                && blank($slot->getAttribute('sesi_terakhir_id'))
+                && blank($slot->getAttribute('sesi_periode_id'))) {
+                $bisaDikerjakan = true;
+            }
+        }
+
+        if ($bisaDikerjakan) {
+            return 0;
+        }
+
+        if ($pendaftaranBuka && $adaJadwalBelumSelesai) {
+            return 1;
+        }
+
+        if ($pendaftaranBuka) {
+            return 2;
+        }
+
+        if ($adaJadwalBelumSelesai) {
+            return 3;
+        }
+
+        return 4;
+    }
+
+    private function jadwalTerdekatPeriodeUjianResmi(PeriodeUjian $periode, Carbon $sekarang): int
+    {
+        $terdekat = null;
+
+        foreach ($periode->slotUjian as $slot) {
+            if ($this->waktuSlotUjian($slot, true)->lessThan($sekarang)) {
+                continue;
+            }
+
+            $timestamp = $this->waktuSlotUjian($slot)->getTimestamp();
+
+            if ($terdekat === null || $timestamp < $terdekat) {
+                $terdekat = $timestamp;
+            }
+        }
+
+        return $terdekat ?? $periode->tanggal_mulai->getTimestamp();
+    }
+
+    private function waktuSlotUjian(SlotUjian $slot, bool $selesai = false): Carbon
+    {
+        $tanggal = $slot->tanggal->toDateString();
+        $waktu = substr((string) ($selesai ? $slot->waktu_selesai : $slot->waktu_mulai), 0, 8);
+
+        return Carbon::parse($tanggal.' '.$waktu);
     }
 
     private function periodeTampilDiUjianResmi(PeriodeUjian $periode): bool

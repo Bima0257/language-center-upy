@@ -15,6 +15,7 @@ use App\Models\SesiUjian;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class UjianResmiTest extends TestCase
@@ -26,6 +27,13 @@ class UjianResmiTest extends TestCase
         parent::setUp();
 
         $this->seed();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
     }
 
     private function masukSebagai(string $peran): Pengguna
@@ -98,6 +106,52 @@ class UjianResmiTest extends TestCase
         return $periode;
     }
 
+    private function buatPeriodeDenganJadwal(
+        Ujian $ujian,
+        string $judul,
+        string $tanggalMulai,
+        string $tanggalSelesai,
+        string $tanggalSlot,
+        string $waktuMulai = '08:00:00',
+        string $waktuSelesai = '10:00:00',
+    ): PeriodeUjian {
+        $periode = PeriodeUjian::create([
+            'ujian_id' => $ujian->id,
+            'judul' => $judul,
+            'tanggal_mulai' => $tanggalMulai,
+            'tanggal_selesai' => $tanggalSelesai,
+            'aktif' => true,
+        ]);
+
+        SlotUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'tanggal' => $tanggalSlot,
+            'waktu_mulai' => $waktuMulai,
+            'waktu_selesai' => $waktuSelesai,
+            'toleransi_keterlambatan_menit' => 15,
+            'kapasitas_peserta' => 30,
+            'aktif' => true,
+        ]);
+
+        return $periode;
+    }
+
+    private function bukaPendaftaran(
+        PeriodeUjian $periode,
+        string $tanggalDibuka,
+        string $tanggalDitutup,
+    ): void {
+        PeriodePendaftaranUjian::create([
+            'periode_ujian_id' => $periode->id,
+            'nama' => 'Pendaftaran '.$periode->judul,
+            'tanggal_dibuka' => $tanggalDibuka,
+            'jam_dibuka' => '00:00:00',
+            'tanggal_ditutup' => $tanggalDitutup,
+            'jam_ditutup' => '23:59:59',
+            'aktif' => true,
+        ]);
+    }
+
     public function test_peserta_dapat_membuka_halaman_ujian_resmi(): void
     {
         $this->masukSebagai('peserta');
@@ -128,6 +182,105 @@ class UjianResmiTest extends TestCase
         $this->assertNotNull($periodeData);
         $this->assertSame('offline', $periodeData['ujian']['pelaksanaan']);
         $this->assertSame(60, $periodeData['ujian']['durasi_menit']);
+    }
+
+    public function test_urutan_ujian_resmi_memprioritaskan_pendaftaran_dibuka_dan_jadwal_terdekat(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-19 10:00:00'));
+
+        $peserta = $this->masukSebagai('peserta');
+
+        $ujianDekat = $this->buatUjian();
+        $periodeDekat = $this->buatPeriodeDenganJadwal(
+            $ujianDekat,
+            'Pendaftaran Dekat',
+            '2026-12-20',
+            '2026-12-31',
+            '2026-12-22',
+        );
+        $this->bukaPendaftaran($periodeDekat, '2026-12-18', '2026-12-30');
+
+        $ujianJauh = $this->buatUjian();
+        $periodeJauh = $this->buatPeriodeDenganJadwal(
+            $ujianJauh,
+            'Pendaftaran Jauh',
+            '2026-12-20',
+            '2027-01-10',
+            '2027-01-02',
+        );
+        $this->bukaPendaftaran($periodeJauh, '2026-12-18', '2026-12-30');
+
+        $ujianTutup = $this->buatUjian();
+        $periodeTutup = $this->buatPeriodeDenganJadwal(
+            $ujianTutup,
+            'Pendaftaran Tutup',
+            '2026-12-10',
+            '2027-01-10',
+            '2027-01-05',
+        );
+        $slotTutup = $periodeTutup->slotUjian()->firstOrFail();
+        PendaftaranUjian::create([
+            'slot_ujian_id' => $slotTutup->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusPendaftaranUjian::APPROVED,
+        ]);
+
+        $page = $this->get('/ujian/resmi')->assertOk()->inertiaPage();
+        $ids = collect($page['props']['periodeUjian'])->pluck('id')->values()->all();
+
+        $posisiDekat = array_search($periodeDekat->id, $ids, true);
+        $posisiJauh = array_search($periodeJauh->id, $ids, true);
+        $posisiTutup = array_search($periodeTutup->id, $ids, true);
+
+        $this->assertIsInt($posisiDekat);
+        $this->assertIsInt($posisiJauh);
+        $this->assertIsInt($posisiTutup);
+        $this->assertLessThan($posisiJauh, $posisiDekat);
+        $this->assertLessThan($posisiTutup, $posisiJauh);
+    }
+
+    public function test_ujian_yang_bisa_dimulai_diprioritaskan_di_atas_pendaftaran_terbuka(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-19 09:10:00'));
+
+        $peserta = $this->masukSebagai('peserta');
+
+        $ujianAktif = $this->buatUjian();
+        $periodeAktif = $this->buatPeriodeDenganJadwal(
+            $ujianAktif,
+            'Ujian Aktif Sekarang',
+            '2026-12-19',
+            '2026-12-19',
+            '2026-12-19',
+            '09:00:00',
+            '11:00:00',
+        );
+        $slotAktif = $periodeAktif->slotUjian()->firstOrFail();
+        PendaftaranUjian::create([
+            'slot_ujian_id' => $slotAktif->id,
+            'pengguna_id' => $peserta->id,
+            'status' => StatusPendaftaranUjian::APPROVED,
+        ]);
+
+        $ujianTerbuka = $this->buatUjian();
+        $periodeTerbuka = $this->buatPeriodeDenganJadwal(
+            $ujianTerbuka,
+            'Pendaftaran Terbuka',
+            '2026-12-22',
+            '2026-12-31',
+            '2026-12-25',
+        );
+        $this->bukaPendaftaran($periodeTerbuka, '2026-12-18', '2026-12-31');
+
+        $page = $this->get('/ujian/resmi')->assertOk()->inertiaPage();
+        $ids = collect($page['props']['periodeUjian'])->pluck('id')->values()->all();
+
+        $posisiAktif = array_search($periodeAktif->id, $ids, true);
+        $posisiTerbuka = array_search($periodeTerbuka->id, $ids, true);
+
+        $this->assertIsInt($posisiAktif);
+        $this->assertIsInt($posisiTerbuka);
+        $this->assertLessThan($posisiTerbuka, $posisiAktif);
     }
 
     public function test_halaman_ujian_resmi_tidak_menampilkan_tryout(): void

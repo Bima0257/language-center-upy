@@ -32,7 +32,7 @@ function tanganiToken(token) {
                         </p>
                     </div>
                 </div>
-                <BaseBackButton href="/" prefer-history label="Kembali" />
+                <BaseBackButton href="/" label="Kembali" />
             </div>
 
             <div
