@@ -7,6 +7,7 @@ defineProps({
     strike: { type: Number, default: 0 },
     batas: { type: Number, default: 3 },
     sesiResmi: { type: Boolean, default: true },
+    locked: { type: Boolean, default: false },
 });
 
 defineEmits(['close', 'back']);
@@ -19,6 +20,7 @@ defineEmits(['close', 'back']);
         fit-content
         :closeable="false"
         aria-labelledby="violation-modal-title"
+        @keydown.esc.prevent.stop
     >
         <template #header>
             <BaseModalHeader>
@@ -52,7 +54,12 @@ defineEmits(['close', 'back']);
                                 </template>
                             </p>
                         </div>
-                        <BaseIconButton :size="36" aria-label="Close warning" @click="$emit('close')">
+                        <BaseIconButton
+                            v-if="!locked"
+                            :size="36"
+                            aria-label="Close warning"
+                            @click="$emit('close')"
+                        >
                             <IconX :size="20" />
                         </BaseIconButton>
                     </div>
@@ -68,7 +75,7 @@ defineEmits(['close', 'back']);
                         @click="$emit('back')"
                         class="px-5 py-2.5 rounded-full text-label-md font-semibold bg-accent text-on-accent hover:bg-accent/90 transition-all shadow-md active:scale-95 duration-150"
                     >
-                        Return to Examination
+                        {{ locked ? 'Return to Fullscreen' : 'Return to Examination' }}
                     </button>
                 </div>
             </BaseModalFooter>

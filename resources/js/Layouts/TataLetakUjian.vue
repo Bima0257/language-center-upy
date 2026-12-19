@@ -40,9 +40,9 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
 </script>
 
 <template>
-    <div class="min-h-screen bg-canvas">
+    <div class="min-h-dvh w-full max-w-full overflow-x-hidden bg-canvas">
         <header
-            class="fixed inset-x-0 top-0 z-50 flex items-center"
+            class="fixed inset-x-0 top-0 z-50 flex w-full max-w-full min-w-0 items-center"
             :class="[
                 compactHeader
                     ? 'h-14 px-4 sm:px-5'
@@ -61,7 +61,7 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
             ]"
         >
             <div
-                class="mx-auto flex w-full max-w-[1480px] items-center"
+                class="mx-auto flex w-full max-w-[1480px] min-w-0 items-center"
                 :class="compactHeader ? 'gap-3' : 'gap-5'"
             >
                 <slot name="header">
@@ -95,7 +95,7 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
                             </div>
                         </div>
                     </div>
-                    <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                    <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
                         <RingkasanWaktuUjian
                             v-if="showTimer"
                             :section-remaining-seconds="remainingSeconds"
@@ -110,13 +110,13 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
                             :theme="softHeader || surfaceHeader ? 'light' : 'dark'"
                         />
                         <div
-                            class="flex items-center gap-2 text-label-md"
+                            class="flex min-w-0 items-center gap-2 text-label-md"
                             :class="softHeader || surfaceHeader ? 'text-text-muted' : 'text-on-primary-container/80'"
                         >
                             <span
-                                class="w-2 h-2 rounded-full bg-success inline-block animate-pulse"
+                                class="w-2 h-2 shrink-0 rounded-full bg-success inline-block animate-pulse"
                             ></span>
-                            <span class="hidden sm:inline">{{ sesiUjian.pengguna?.name || 'Participant' }}</span>
+                            <span class="hidden truncate lg:inline">{{ sesiUjian.pengguna?.name || 'Participant' }}</span>
                         </div>
                         <slot name="header-actions" />
                         <button
@@ -149,16 +149,16 @@ defineEmits(['toggle-theme', 'toggle-fullscreen']);
             </div>
         </header>
         <main
-            class="h-screen overflow-hidden flex flex-col"
+            class="flex h-dvh w-full max-w-full min-w-0 flex-col overflow-hidden"
             :class="compactHeader ? 'pt-14' : largeHeader ? 'pt-20' : 'pt-16'"
         >
-            <div class="flex-1 overflow-hidden flex">
-                <div class="flex-1 overflow-hidden">
+            <div class="flex min-h-0 w-full max-w-full min-w-0 flex-1 overflow-hidden">
+                <div class="min-h-0 min-w-0 max-w-full flex-1 overflow-hidden">
                     <slot />
                 </div>
                 <aside
                     v-if="$slots.sidebar"
-                    class="w-32 bg-surface-white border-l border-outline-variant flex flex-col items-center py-5 px-3 gap-3"
+                    class="w-32 shrink-0 bg-surface-white border-l border-outline-variant flex flex-col items-center py-5 px-3 gap-3"
                 >
                     <slot name="sidebar" />
                 </aside>

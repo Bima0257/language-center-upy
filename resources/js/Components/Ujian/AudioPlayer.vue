@@ -13,11 +13,14 @@ const props = defineProps({
     sekaliPutar: { type: Boolean, default: false },
     sesiUjianId: { type: String, default: null },
     materiSoalId: { type: String, default: null },
+    playbackKey: { type: String, default: '' },
     sudahDiputar: { type: Boolean, default: false },
     terkunciAudioLain: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
+    'audio-requested',
+    'audio-request-failed',
     'audio-started',
     'audio-ended',
     'audio-sudah-diputar',
@@ -101,12 +104,19 @@ async function mulaiSekaliPutar() {
 
     const materiId = props.materiSoalId;
     const sesiId = props.sesiUjianId;
+    const playbackKey = props.playbackKey;
     sedangMemulai.value = true;
+    emit('audio-requested', materiId);
 
     try {
         await axios.post(route('ujian.putar-audio', [sesiId, materiId]));
 
-        if (dibongkar || props.materiSoalId !== materiId) {
+        if (
+            dibongkar
+            || props.materiSoalId !== materiId
+            || props.playbackKey !== playbackKey
+        ) {
+            emit('audio-request-failed', materiId);
             emit('audio-sudah-diputar', materiId);
             return;
         }
@@ -122,6 +132,8 @@ async function mulaiSekaliPutar() {
             emit('audio-error', 'Gagal memutar audio.');
         }
     } catch (error) {
+        emit('audio-request-failed', materiId);
+
         if (error?.response?.status === 409) {
             ditolakServer.value = true;
             emit('audio-sudah-diputar', materiId);
@@ -213,9 +225,15 @@ function resetPemutaranLokal(materiId = props.materiSoalId) {
 }
 
 watch(
-    () => [props.materiSoalId, props.src],
-    ([materiBaru, srcBaru], [materiLama, srcLama]) => {
-        if (materiBaru === materiLama && srcBaru === srcLama) return;
+    () => [props.materiSoalId, props.src, props.playbackKey],
+    ([materiBaru, srcBaru, playbackKeyBaru], [materiLama, srcLama, playbackKeyLama]) => {
+        if (
+            materiBaru === materiLama
+            && srcBaru === srcLama
+            && playbackKeyBaru === playbackKeyLama
+        ) {
+            return;
+        }
 
         resetPemutaranLokal(materiLama);
     },

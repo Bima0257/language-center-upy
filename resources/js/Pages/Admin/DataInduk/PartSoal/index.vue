@@ -225,7 +225,7 @@ function submit() {
 }
 
 function startEdit(partSoal) {
-    if (!canUpdatePart.value || partSoal.dipakai_ujian_aktif || bankNonaktif.value) return;
+    if (!canUpdatePart.value || bankNonaktif.value) return;
 
     creating.value = false;
     partSoalYangDiedit.value = partSoal;

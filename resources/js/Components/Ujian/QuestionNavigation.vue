@@ -212,11 +212,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
 </script>
 
 <template>
-    <div class="exam-question-navigation shrink-0 border-t px-2 py-1.5 sm:px-4 sm:py-2">
+    <div class="exam-question-navigation w-full max-w-full min-w-0 shrink-0 border-t px-2 py-1.5 sm:px-4 sm:py-2">
         <div
-            class="mx-auto flex w-full max-w-[1480px] flex-col gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-2"
+            class="mx-auto flex w-full max-w-[1480px] min-w-0 flex-col gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] sm:items-center sm:gap-2"
         >
-            <div class="order-1 flex min-w-0 items-center justify-center gap-1 sm:order-none sm:col-start-2 sm:gap-1">
+            <div class="order-1 flex w-full min-w-0 max-w-full items-center justify-center gap-1 sm:order-none sm:col-start-2 sm:gap-1">
                 <button
                     type="button"
                     aria-label="Previous Question"
@@ -233,7 +233,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
                 <TransitionGroup
                     :name="stripAnim"
                     tag="div"
-                    class="exam-number-strip relative flex min-w-0 max-w-[60vw] flex-none items-center justify-center gap-1 overflow-x-auto py-1 sm:max-w-[420px] sm:gap-2"
+                    class="exam-number-strip relative flex min-w-0 max-w-[60vw] flex-1 items-center justify-center gap-1 overflow-x-auto py-1 sm:max-w-[420px] sm:gap-2"
                     @before-leave="onBeforeLeaveStrip"
                 >
                     <template v-for="item in navigationItems" :key="itemKey(item)">
@@ -271,20 +271,20 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
                     aria-keyshortcuts="ArrowRight"
                     :title="nextLabel === 'Finish' ? 'Finish examination preview' : 'Next Question (→)'"
                     @click="next"
-                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none sm:h-9 sm:w-auto sm:min-w-[80px] sm:px-1.5 sm:text-xs"
+                    class="exam-footer-next flex h-10 w-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-0 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 active:scale-95 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-auto sm:min-w-[80px] sm:px-1.5 sm:text-xs"
                 >
                     <span class="hidden sm:inline">{{ nextLabel }}</span>
                     <IconArrowRight :size="13" />
                 </button>
             </div>
 
-            <div class="order-2 flex shrink-0 items-center justify-end gap-1 sm:order-none sm:col-start-3 sm:row-start-1 sm:justify-self-end sm:gap-2">
+            <div class="order-2 flex max-w-full min-w-0 shrink-0 flex-wrap items-center justify-end gap-1 sm:order-none sm:col-start-3 sm:row-start-1 sm:justify-self-end sm:gap-2">
                 <button
                     type="button"
                     aria-label="Open Question Map"
                     title="Question Map"
                     @click="emit('show-grid')"
-                    class="exam-map-button flex h-10 w-10 shrink-0 items-center gap-2 rounded-full border border-primary bg-primary text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 md:w-auto md:min-w-[108px] md:px-3 font-semibold"
+                    class="exam-map-button flex h-10 w-10 shrink-0 items-center gap-2 rounded-full border border-primary bg-primary text-on-primary transition-all hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary/50 disabled:cursor-not-allowed disabled:opacity-40 md:w-auto md:min-w-[108px] md:px-3 font-semibold"
                 >
                     <IconMap :size="16" />
                     <span class="hidden md:inline">Question Map</span>

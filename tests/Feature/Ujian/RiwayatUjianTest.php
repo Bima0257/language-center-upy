@@ -140,7 +140,10 @@ class RiwayatUjianTest extends TestCase
         $ujianTryout = $this->buatUjian('Tryout Riwayat', ModeUjian::TRYOUT);
 
         $this->buatSesiResmi($peserta, $ujianResmi, StatusSesi::SUBMITTED);
-        $sesiTryout = $this->buatSesiTryout($peserta, $ujianTryout, StatusSesi::TERMINATED);
+        $sesiTryoutSelesai = $this->buatSesiTryout($peserta, $ujianTryout, StatusSesi::SUBMITTED);
+        $sesiTryoutSelesaiWaktu = $this->buatSesiTryout($peserta, $ujianTryout, StatusSesi::SUBMITTED);
+        $sesiTryoutKeluar = $this->buatSesiTryout($peserta, $ujianTryout, StatusSesi::TERMINATED);
+        $sesiTryoutKeluar->update(['alasan_penghentian' => 'Peserta keluar dari tryout.']);
         $this->buatSesiTryout($peserta, $ujianTryout, StatusSesi::IN_PROGRESS);
 
         $this->actingAs($peserta);
@@ -148,8 +151,38 @@ class RiwayatUjianTest extends TestCase
         $page = $this->get(route('ujian.riwayat', ['tab' => 'tryout']))->assertOk()->inertiaPage();
         $ids = collect($page['props']['sesiUjian']['data'])->pluck('id')->all();
 
-        $this->assertSame([$sesiTryout->id], $ids);
+        $this->assertEqualsCanonicalizing(
+            [$sesiTryoutSelesai->id, $sesiTryoutSelesaiWaktu->id],
+            $ids,
+        );
+        $this->assertNotContains($sesiTryoutKeluar->id, $ids);
         $this->assertSame('tryout', $page['props']['filters']['tab']);
+    }
+
+    public function test_tryout_yang_keluar_tidak_tampil_di_riwayat_tryout(): void
+    {
+        $peserta = $this->peserta();
+        $ujianTryout = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
+
+        $this->actingAs($peserta);
+
+        $this->post('/ujian/tryout/'.$ujianTryout->id.'/mulai')->assertRedirect();
+
+        $sesi = SesiUjian::where('ujian_id', $ujianTryout->id)
+            ->where('pengguna_id', $peserta->id)
+            ->where('status', StatusSesi::IN_PROGRESS)
+            ->firstOrFail();
+
+        $this->post('/ujian/sesi/'.$sesi->id.'/keluar')
+            ->assertRedirect(route('ujian.tersedia'));
+
+        $this->assertSame(StatusSesi::TERMINATED, $sesi->fresh()->status);
+        $this->assertSame('Peserta keluar dari tryout.', $sesi->fresh()->alasan_penghentian);
+
+        $page = $this->get(route('ujian.riwayat', ['tab' => 'tryout']))->assertOk()->inertiaPage();
+        $ids = collect($page['props']['sesiUjian']['data'])->pluck('id')->all();
+
+        $this->assertNotContains($sesi->id, $ids);
     }
 
     public function test_riwayat_hanya_menampilkan_sesi_milik_pengguna_yang_login(): void

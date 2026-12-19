@@ -111,9 +111,8 @@ const columns = [
                         {
                             variant: 'secondary',
                             iconOnly: true,
-                            disabled: terkunci,
-                            title: terkunci ? 'Tidak bisa diubah karena dipakai ujian aktif' : 'Ubah',
-                            'aria-label': terkunci ? 'Tidak bisa diubah karena dipakai ujian aktif' : 'Ubah',
+                            title: 'Ubah',
+                            'aria-label': 'Ubah',
                             onClick: () => emit('edit', element),
                         },
                         () => h(IconEdit, { size: 16 }),

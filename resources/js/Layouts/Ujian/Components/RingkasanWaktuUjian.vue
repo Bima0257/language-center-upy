@@ -58,7 +58,7 @@ const totalLabel = computed(
 
 <template>
     <div
-        class="flex shrink-0 items-center gap-2 whitespace-nowrap"
+        class="flex min-w-0 items-center gap-2 whitespace-nowrap"
         role="group"
         aria-label="Examination time summary"
     >
@@ -69,7 +69,7 @@ const totalLabel = computed(
             :title="sectionLabel"
         >
             <IconClock :size="14" :class="sectionTimeClass" />
-            <span class="text-[10px] font-semibold uppercase tracking-wider" :class="labelClass">
+            <span class="hidden text-[10px] font-semibold uppercase tracking-wider md:inline" :class="labelClass">
                 Section
             </span>
             <span class="font-mono text-[13px] font-bold tabular-nums sm:text-label-md" :class="sectionTimeClass">
@@ -87,7 +87,7 @@ const totalLabel = computed(
                 :title="totalLabel"
             >
                 <IconHourglass :size="14" :class="totalTimeClass" />
-                <span class="text-[10px] font-semibold uppercase tracking-wider" :class="labelClass">
+                <span class="hidden text-[10px] font-semibold uppercase tracking-wider md:inline" :class="labelClass">
                     Total
                 </span>
                 <span class="font-mono text-[13px] font-bold tabular-nums sm:text-label-md" :class="totalTimeClass">

@@ -127,7 +127,6 @@ class LayananDataInduk
             $bankSoalKonteksId = $data['bank_soal_konteks_id'] ?? null;
             unset($data['bank_soal_konteks_id']);
             $this->pastikanBankSoalKonteks($bankSoalKonteksId, null, $section->program_tes_id);
-            $this->pastikanSectionTidakDipakaiUjianAktif($section);
 
             if ($section->aktif
                 && array_key_exists('aktif', $data)
@@ -415,11 +414,10 @@ class LayananDataInduk
 
             $partSoalDipakaiUjianAktif = $this->layananUjian
                 ->idPartSoalDalamUjianAktif([$partSoalSaatIni->id]) !== [];
-            $kolomDilindungi = ['bank_soal_id', 'section_id', 'nama', 'petunjuk', 'aktif'];
 
-            if ($partSoalDipakaiUjianAktif && array_intersect($kolomBerubah, $kolomDilindungi) !== []) {
+            if ($pindahGrup && $partSoalDipakaiUjianAktif) {
                 throw ValidationException::withMessages([
-                    'part_soal' => 'Part soal tidak dapat mengubah metadata karena sedang dipakai ujian aktif.',
+                    'part_soal' => 'Part soal tidak dapat dipindahkan bank atau sectionnya karena sedang dipakai ujian aktif.',
                 ]);
             }
 
@@ -920,8 +918,43 @@ class LayananDataInduk
      */
     public function dataDaftarSertifikat(array $filter = [], int $perPage = 10): array
     {
+        $programTesId = $filter['f_program_tes_id'] ?? $filter['program_tes_id'] ?? null;
+        $programTesTerpilih = is_string($programTesId) && $programTesId !== ''
+            ? $this->programTesRepo->find($programTesId)
+            : null;
+
+        $jumlahPerProgramTes = $this->sertifikatRepo->jumlahPerProgramTes();
+        $ringkasanProgramTes = $this->programTesRepo->semuaBerurutan()
+            ->map(fn (ProgramTes $programTes): array => [
+                'id' => $programTes->id,
+                'kode' => $programTes->kode,
+                'nama' => $programTes->nama,
+                'jumlahSertifikat' => (int) ($jumlahPerProgramTes[$programTes->id] ?? 0),
+            ])
+            ->values()
+            ->all();
+
+        if ($programTesTerpilih === null) {
+            return [
+                'sertifikat' => [
+                    'data' => [],
+                    'links' => [],
+                    'total' => 0,
+                    'per_page' => $perPage,
+                ],
+                'ringkasanProgramTes' => $ringkasanProgramTes,
+                'programTesTerpilih' => null,
+                'programTesTerpilihId' => null,
+            ];
+        }
+
+        $filter['f_program_tes_id'] = $programTesTerpilih->id;
+
         return [
             'sertifikat' => $this->sertifikatRepo->paginateDenganFilter($filter, $perPage),
+            'ringkasanProgramTes' => $ringkasanProgramTes,
+            'programTesTerpilih' => $programTesTerpilih,
+            'programTesTerpilihId' => $programTesTerpilih->id,
         ];
     }
 
@@ -967,15 +1000,6 @@ class LayananDataInduk
     public function programTesAktif(): Collection
     {
         return $this->programTesRepo->semuaAktifBerurutan();
-    }
-
-    private function pastikanSectionTidakDipakaiUjianAktif(Section $section): void
-    {
-        if ($this->layananUjian->adaUjianAktifUntukSection($section->id)) {
-            throw ValidationException::withMessages([
-                'nama' => 'Section tidak dapat diubah karena dipakai ujian aktif.',
-            ]);
-        }
     }
 
     private function sectionMemilikiAturanPenilaian(Section $section): bool

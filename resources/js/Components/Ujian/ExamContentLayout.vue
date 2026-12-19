@@ -22,6 +22,7 @@ const props = defineProps({
     isOffline: { type: Boolean, default: false },
     saveError: { type: Boolean, default: false },
     audioSekaliPutar: { type: Boolean, default: false },
+    audioPlaybackKey: { type: String, default: "" },
     sesiUjianId: { type: String, default: null },
     audioTerputar: { type: Array, default: () => [] },
     audioAktifId: { type: String, default: null },
@@ -30,6 +31,8 @@ const props = defineProps({
 const emit = defineEmits([
     "select-answer",
     "retry-save",
+    "audio-requested",
+    "audio-request-failed",
     "audio-started",
     "audio-ended",
     "audio-sudah-diputar",
@@ -77,9 +80,12 @@ const questionPanelProps = computed(() => ({
                     :image-src="imageSrc"
                     :audio-src="audioSrc"
                     :audio-sekali-putar="audioSekaliPutar"
+                    :audio-playback-key="audioPlaybackKey"
                     :sesi-ujian-id="sesiUjianId"
                     :audio-terputar="audioTerputar"
                     :audio-aktif-id="audioAktifId"
+                    @audio-requested="emit('audio-requested', $event)"
+                    @audio-request-failed="emit('audio-request-failed', $event)"
                     @audio-started="emit('audio-started', $event)"
                     @audio-ended="emit('audio-ended', $event)"
                     @audio-sudah-diputar="emit('audio-sudah-diputar', $event)"
@@ -101,10 +107,13 @@ const questionPanelProps = computed(() => ({
                         :image-src="imageSrc"
                         :audio-src="audioSrc"
                         :audio-sekali-putar="audioSekaliPutar"
+                        :audio-playback-key="audioPlaybackKey"
                         :sesi-ujian-id="sesiUjianId"
                         :audio-terputar="audioTerputar"
                         :audio-aktif-id="audioAktifId"
                         embedded
+                        @audio-requested="emit('audio-requested', $event)"
+                        @audio-request-failed="emit('audio-request-failed', $event)"
                         @audio-started="emit('audio-started', $event)"
                         @audio-ended="emit('audio-ended', $event)"
                         @audio-sudah-diputar="emit('audio-sudah-diputar', $event)"

@@ -11,6 +11,7 @@ export function useKeamananUjian({
 }) {
     const violations = ref([]);
     const isFullscreen = ref(false);
+    const fullscreenExitAktif = ref(false);
     const batasAwal = Number(batasPelanggaranInput);
     const batasPelanggaran = batasPelanggaranInput !== null
         && batasPelanggaranInput !== undefined
@@ -21,62 +22,104 @@ export function useKeamananUjian({
     let heartbeatTimer = null;
     let blurTimer = null;
     let abaikanPelanggaranFullscreen = false;
+    let permintaanFullscreen = null;
+    const kunciPenandaSesi = `ujian:sesi:${sesiUjianId}:sudah-dimulai`;
+
+    function bacaPenandaSesi() {
+        if (typeof window === 'undefined') return null;
+
+        try {
+            return window.sessionStorage.getItem(kunciPenandaSesi);
+        } catch {
+            return null;
+        }
+    }
+
+    function tulisPenandaSesi() {
+        if (typeof window === 'undefined') return;
+
+        try {
+            window.sessionStorage.setItem(kunciPenandaSesi, '1');
+        } catch {
+            // sessionStorage tidak tersedia; lewati deteksi reload.
+        }
+    }
+
+    function hapusPenandaSesi() {
+        if (typeof window === 'undefined') return;
+
+        try {
+            window.sessionStorage.removeItem(kunciPenandaSesi);
+        } catch {
+            // Abaikan jika sessionStorage diblokir.
+        }
+    }
 
     function activate() {
         isFullscreen.value = Boolean(document.fullscreenElement);
+        fullscreenExitAktif.value = false;
         enterFullscreen();
         addListeners();
         startHeartbeat();
 
-        if (adalahReloadHalaman()) {
+        if (bacaPenandaSesi() === '1') {
             catatPelanggaran('refresh', 'Memuat ulang halaman saat ujian.');
+        } else {
+            tulisPenandaSesi();
         }
     }
 
     function deactivate() {
         removeListeners();
         stopHeartbeat();
+        fullscreenExitAktif.value = false;
 
         if (blurTimer) {
             clearTimeout(blurTimer);
             blurTimer = null;
         }
-    }
 
-    function adalahReloadHalaman() {
-        if (typeof performance === 'undefined') return false;
-
-        const entries = typeof performance.getEntriesByType === 'function'
-            ? performance.getEntriesByType('navigation')
-            : [];
-        const tipeNavigasi = entries?.[0]?.type;
-
-        if (tipeNavigasi === 'reload') return true;
-
-        return performance.navigation?.type === 1;
+        hapusPenandaSesi();
     }
 
     function enterFullscreen() {
         if (document.fullscreenElement) {
             isFullscreen.value = true;
-            return;
+            fullscreenExitAktif.value = false;
+
+            return Promise.resolve(true);
         }
 
         if (typeof document.documentElement.requestFullscreen !== 'function') {
-            return;
+            return Promise.resolve(false);
         }
 
-        document.documentElement.requestFullscreen()
+        if (permintaanFullscreen !== null) {
+            return permintaanFullscreen;
+        }
+
+        permintaanFullscreen = document.documentElement.requestFullscreen()
             .then(() => {
                 isFullscreen.value = true;
+                fullscreenExitAktif.value = false;
+
+                return true;
             })
             .catch(() => {
                 isFullscreen.value = false;
+
+                return false;
+            })
+            .finally(() => {
+                permintaanFullscreen = null;
             });
+
+        return permintaanFullscreen;
     }
 
     function exitFullscreen() {
         abaikanPelanggaranFullscreen = true;
+        fullscreenExitAktif.value = false;
 
         if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
             document.exitFullscreen().catch(() => {});
@@ -141,14 +184,20 @@ export function useKeamananUjian({
     }
 
     function handleFullscreenChange() {
-        isFullscreen.value = Boolean(document.fullscreenElement);
+        const masuk = Boolean(document.fullscreenElement);
+        isFullscreen.value = masuk;
 
-        if (document.fullscreenElement || abaikanPelanggaranFullscreen) {
+        if (masuk) {
+            fullscreenExitAktif.value = false;
             return;
         }
 
+        if (abaikanPelanggaranFullscreen) {
+            return;
+        }
+
+        fullscreenExitAktif.value = true;
         catatPelanggaran('fullscreen_exit');
-        enterFullscreen();
     }
 
     function targetInput(event) {
@@ -321,6 +370,7 @@ export function useKeamananUjian({
     return {
         violations,
         isFullscreen,
+        fullscreenExitAktif,
         strikeCount,
         batasPelanggaran,
         activate,

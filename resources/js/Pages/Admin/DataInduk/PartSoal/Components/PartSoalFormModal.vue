@@ -91,7 +91,7 @@ const emit = defineEmits(['close', 'submit']);
                 </div>
                 <BaseToggle v-model="form.aktif" label="Part soal aktif" />
                 <p class="mt-1 text-xs leading-snug text-text-muted">
-                    Part yang dipakai ujian aktif tidak dapat diubah. Perubahan part disinkronkan ke ujian nonaktif tanpa menimpa urutan khusus ujian.
+                    Part yang dipakai ujian aktif tidak dapat dihapus. Perubahan part disinkronkan ke ujian nonaktif tanpa menimpa urutan khusus ujian.
                 </p>
                 <p v-if="form.errors.aktif" class="text-error-red text-xs mt-1">{{ form.errors.aktif }}</p>
             </form>

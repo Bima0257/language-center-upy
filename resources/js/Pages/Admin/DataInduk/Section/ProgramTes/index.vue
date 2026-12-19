@@ -133,7 +133,7 @@ function closeDetail() {
 }
 
 function startEdit(section) {
-    if (!canEditSection.value || section.dipakai_ujian_aktif) return;
+    if (!canEditSection.value) return;
 
     creating.value = false;
     editingSection.value = section;

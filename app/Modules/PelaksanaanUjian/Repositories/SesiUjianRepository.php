@@ -488,7 +488,8 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
                 $mode === ModeUjian::TRYOUT,
                 fn (Builder $query) => $query
                     ->whereNull('slot_ujian_id')
-                    ->whereNotNull('ujian_id'),
+                    ->whereNotNull('ujian_id')
+                    ->where('status', StatusSesi::SUBMITTED),
             )
             ->when(filled($pencarian), function (Builder $query) use ($pencarian): void {
                 $query->where(function (Builder $query) use ($pencarian): void {

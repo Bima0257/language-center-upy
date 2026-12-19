@@ -5,7 +5,6 @@ namespace Tests\Feature\Ujian;
 use App\Models\Pengguna;
 use App\Models\ProgramTes;
 use App\Models\Section;
-use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -85,28 +84,20 @@ class KunciUjianAktifTest extends TestCase
         ]);
     }
 
-    public function test_section_dipakai_ujian_aktif_ditolak_dan_diizinkan_setelah_nonaktif(): void
+    public function test_section_dipakai_ujian_aktif_tetap_dapat_diperbarui(): void
     {
         $this->masukSebagaiAdmin();
         $section = Section::where('nama', 'Reading')->firstOrFail();
 
         $this->put("/admin/data-induk/section/{$section->id}", [
-            'nama' => 'Reading Ditolak',
-            'durasi_menit' => 30,
-            'aktif' => true,
-        ])->assertSessionHasErrors('nama');
-
-        Ujian::query()->update(['aktif' => false]);
-
-        $this->put("/admin/data-induk/section/{$section->id}", [
-            'nama' => 'Reading Diizinkan',
+            'nama' => 'Reading Diperbarui',
             'durasi_menit' => 30,
             'aktif' => true,
         ])->assertRedirect()->assertSessionDoesntHaveErrors();
 
         $this->assertDatabaseHas('section', [
             'id' => $section->id,
-            'nama' => 'Reading Diizinkan',
+            'nama' => 'Reading Diperbarui',
         ]);
     }
 }

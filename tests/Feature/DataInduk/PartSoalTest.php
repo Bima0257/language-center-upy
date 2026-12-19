@@ -204,7 +204,7 @@ class PartSoalTest extends TestCase
         ]);
     }
 
-    public function test_metadata_part_ditolak_jika_dipakai_ujian_aktif(): void
+    public function test_metadata_part_dapat_diperbarui_jika_dipakai_ujian_aktif(): void
     {
         $this->masukSebagai('admin');
 
@@ -222,14 +222,53 @@ class PartSoalTest extends TestCase
         $this->put(route('admin.data-induk.part-soal.perbarui', $partSoal), [
             'bank_soal_id' => $partSoal->bank_soal_id,
             'section_id' => $partSoal->section_id,
-            'nama' => 'Nama Terlindungi',
+            'nama' => 'Nama Baru',
             'petunjuk' => 'Petunjuk baru.',
+            'aktif' => $partSoal->aktif,
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
+
+        $this->assertDatabaseHas('part_soal', [
+            'id' => $partSoal->id,
+            'nama' => 'Nama Baru',
+            'petunjuk' => '<p>Petunjuk baru.</p>',
+        ]);
+        $this->assertDatabaseHas('part_soal_ujian', [
+            'part_ujian_id' => $partUjian->id,
+            'part_soal_id' => $partSoal->id,
+        ]);
+    }
+
+    public function test_part_dipakai_ujian_aktif_tidak_dapat_dipindahkan_bank_atau_section(): void
+    {
+        $this->masukSebagai('admin');
+
+        $partSoal = PartSoal::where('nama', 'Part 1')
+            ->whereHas('section', fn ($query) => $query->where('nama', 'Listening'))
+            ->where('bank_soal_id', BankSoal::where('nama', 'Bank Soal Latihan')->value('id'))
+            ->firstOrFail();
+        $partUjian = $this->buatUjianDenganPart($partSoal->bankSoal, $partSoal->section, true);
+        PartSoalUjian::create([
+            'part_ujian_id' => $partUjian->id,
+            'part_soal_id' => $partSoal->id,
+            'urutan' => 1,
+        ]);
+        $bankLain = BankSoal::create([
+            'nama' => 'Bank Tujuan Pindah',
+            'program_tes_id' => $partSoal->bankSoal->program_tes_id,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('admin.data-induk.part-soal.perbarui', $partSoal), [
+            'bank_soal_id' => $bankLain->id,
+            'section_id' => $partSoal->section_id,
+            'nama' => $partSoal->nama,
+            'petunjuk' => $partSoal->petunjuk,
             'aktif' => $partSoal->aktif,
         ])->assertSessionHasErrors('part_soal');
 
         $this->assertDatabaseHas('part_soal', [
             'id' => $partSoal->id,
-            'nama' => $partSoal->nama,
+            'bank_soal_id' => $partSoal->bank_soal_id,
         ]);
     }
 

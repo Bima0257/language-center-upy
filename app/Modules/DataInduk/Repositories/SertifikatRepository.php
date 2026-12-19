@@ -88,6 +88,28 @@ class SertifikatRepository implements SertifikatRepositoryInterface
             ->count();
     }
 
+    /**
+     * @return array<string, int>
+     */
+    public function jumlahPerProgramTes(): array
+    {
+        $programTesId = 'COALESCE(ujian_sesi.program_tes_id, ujian_slot.program_tes_id)';
+
+        return Sertifikat::query()
+            ->join('sesi_ujian', 'sesi_ujian.id', '=', 'sertifikat.sesi_ujian_id')
+            ->leftJoin('ujian as ujian_sesi', 'ujian_sesi.id', '=', 'sesi_ujian.ujian_id')
+            ->leftJoin('slot_ujian', 'slot_ujian.id', '=', 'sesi_ujian.slot_ujian_id')
+            ->leftJoin('periode_ujian', 'periode_ujian.id', '=', 'slot_ujian.periode_ujian_id')
+            ->leftJoin('ujian as ujian_slot', 'ujian_slot.id', '=', 'periode_ujian.ujian_id')
+            ->selectRaw("{$programTesId} as program_tes_id, COUNT(*) as jumlah")
+            ->groupByRaw($programTesId)
+            ->pluck('jumlah', 'program_tes_id')
+            ->mapWithKeys(fn ($jumlah, $id): array => [
+                (string) $id => (int) $jumlah,
+            ])
+            ->all();
+    }
+
     public function create(array $data): Sertifikat
     {
         return Sertifikat::create($data);

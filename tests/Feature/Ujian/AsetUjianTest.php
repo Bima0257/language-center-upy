@@ -6,6 +6,8 @@ use App\Enums\StatusPendaftaranUjian;
 use App\Models\PendaftaranUjian;
 use App\Models\Pengguna;
 use App\Models\PeriodeUjian;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\SlotUjian;
 use App\Models\Ujian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -136,6 +138,18 @@ class AsetUjianTest extends TestCase
         $this->assertTrue(collect($aset)->every(
             fn (string $url): bool => str_starts_with($url, '/media/'),
         ));
+    }
+
+    public function test_role_peserta_memiliki_permission_aset_tryout(): void
+    {
+        $permission = Permission::where('route_name', 'ujian.tryout.aset')
+            ->where('guard_name', 'web')
+            ->firstOrFail();
+        $peserta = Role::where('name', 'peserta')
+            ->where('guard_name', 'web')
+            ->firstOrFail();
+
+        $this->assertTrue($peserta->hasPermissionTo($permission));
     }
 
     public function test_endpoint_aset_tryout_menolak_ujian_resmi(): void

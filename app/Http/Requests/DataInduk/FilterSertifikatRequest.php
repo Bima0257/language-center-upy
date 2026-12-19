@@ -20,6 +20,7 @@ class FilterSertifikatRequest extends FormRequest
         return [
             'q' => ['nullable', 'string', 'max:100'],
             'f_status' => ['nullable', Rule::in(['aktif', 'kadaluarsa', 'dicabut'])],
+            'program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'f_program_tes_id' => ['nullable', 'uuid', 'exists:program_tes,id'],
             'f_ujian_id' => ['nullable', 'uuid', 'exists:ujian,id'],
             'page' => ['nullable', 'integer', 'min:1'],

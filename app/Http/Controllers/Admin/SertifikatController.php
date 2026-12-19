@@ -9,13 +9,11 @@ use App\Http\Requests\DataInduk\CekSertifikatRequest;
 use App\Http\Requests\DataInduk\FilterSertifikatRequest;
 use App\Http\Requests\DataInduk\SimpanSertifikatRequest;
 use App\Models\Pengguna;
-use App\Models\ProgramTes;
 use App\Models\Sertifikat;
 use App\Models\SesiUjian;
 use App\Models\Ujian;
 use App\Modules\DataInduk\Actions\CabutSertifikat;
 use App\Modules\DataInduk\Actions\TerbitkanSertifikat;
-use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\SertifikatRepositoryInterface;
 use App\Modules\DataInduk\Services\LayananDataInduk;
 use App\Modules\DataInduk\Services\LayananSertifikat;
@@ -32,7 +30,6 @@ class SertifikatController extends Controller
         private LayananDataInduk $layananDataInduk,
         private LayananSertifikat $layananSertifikat,
         private SertifikatRepositoryInterface $sertifikatRepo,
-        private ProgramTesRepositoryInterface $programTesRepo,
         private UjianRepositoryInterface $ujianRepo,
         private SesiUjianRepositoryInterface $sesiRepo,
         private TerbitkanSertifikat $terbitkanSertifikat,
@@ -44,13 +41,14 @@ class SertifikatController extends Controller
     {
         $filter = $this->filterData($request->validated());
         $perPage = (int) ($request->validated()['per_page'] ?? 10);
+        $data = $this->layananDataInduk->dataDaftarSertifikat($filter, $perPage);
+        $programTesTerpilih = $data['programTesTerpilih'] ?? null;
 
         return Inertia::render(
             'Admin/DataInduk/Sertifikat/index',
-            $this->layananDataInduk->dataDaftarSertifikat($filter, $perPage) + [
+            $data + [
                 'filters' => $filter,
-                'programTes' => $this->opsiProgramTes(),
-                'ujian' => $this->opsiUjian(),
+                'ujian' => $this->opsiUjian($programTesTerpilih?->id),
                 'statuses' => [
                     ['value' => 'aktif', 'label' => 'Aktif'],
                     ['value' => 'kadaluarsa', 'label' => 'Kadaluarsa'],
@@ -160,7 +158,7 @@ class SertifikatController extends Controller
         return [
             'q' => $validated['q'] ?? null,
             'f_status' => $validated['f_status'] ?? null,
-            'f_program_tes_id' => $validated['f_program_tes_id'] ?? null,
+            'f_program_tes_id' => $validated['program_tes_id'] ?? $validated['f_program_tes_id'] ?? null,
             'f_ujian_id' => $validated['f_ujian_id'] ?? null,
             'sort' => $validated['sort'] ?? 'diterbitkan_pada',
             'dir' => $validated['dir'] ?? 'desc',
@@ -170,23 +168,14 @@ class SertifikatController extends Controller
     /**
      * @return array<int, array{value: string, label: string}>
      */
-    private function opsiProgramTes(): array
+    private function opsiUjian(?string $programTesId): array
     {
-        return $this->programTesRepo->semuaBerurutan()
-            ->map(fn (ProgramTes $programTes): array => [
-                'value' => $programTes->id,
-                'label' => $programTes->nama,
-            ])
-            ->values()
-            ->all();
-    }
+        if ($programTesId === null) {
+            return [];
+        }
 
-    /**
-     * @return array<int, array{value: string, label: string}>
-     */
-    private function opsiUjian(): array
-    {
         return $this->ujianRepo->semuaDenganProgramTes()
+            ->filter(fn (Ujian $ujian): bool => $ujian->program_tes_id === $programTesId)
             ->map(fn (Ujian $ujian): array => [
                 'value' => $ujian->id,
                 'label' => $ujian->judul.' — '.$ujian->programTes->nama,

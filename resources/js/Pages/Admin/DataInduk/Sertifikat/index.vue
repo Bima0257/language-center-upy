@@ -8,12 +8,15 @@ import BaseButton from '@/Components/Base/BaseButton.vue';
 import { IconBan, IconEye, IconPlus, IconPrinter } from '@tabler/icons-vue';
 import CabutSertifikatModal from './Components/CabutSertifikatModal.vue';
 import PratinjauLayoutSertifikatModal from './Components/PratinjauLayoutSertifikatModal.vue';
+import ProgramTesSummaryTable from './Components/ProgramTesSummaryTable.vue';
 import TerbitkanSertifikatModal from './Components/TerbitkanSertifikatModal.vue';
 
 const props = defineProps({
     sertifikat: { type: Object, default: () => ({ data: [], total: 0, per_page: 10 }) },
     filters: { type: Object, default: () => ({}) },
-    programTes: { type: Array, default: () => [] },
+    ringkasanProgramTes: { type: Array, default: () => [] },
+    programTesTerpilih: { type: Object, default: null },
+    programTesTerpilihId: { type: [String, null], default: null },
     ujian: { type: Array, default: () => [] },
     statuses: { type: Array, default: () => [] },
     sesiLulus: { type: Array, default: () => [] },
@@ -26,6 +29,14 @@ const canIssue = computed(() => userPermissions.value.includes('admin.sertifikat
 const canPrint = computed(() => userPermissions.value.includes('admin.sertifikat.cetak'));
 const canRevoke = computed(() => userPermissions.value.includes('admin.sertifikat.cabut'));
 const today = computed(() => props.today || todayDateOnly());
+const programTesFilter = computed(() => props.programTesTerpilihId || '');
+const backHref = computed(() => (
+    programTesFilter.value ? route('admin.sertifikat.daftar') : null
+));
+
+function programTesUrl(programTesId) {
+    return `${route('admin.sertifikat.daftar')}?program_tes_id=${encodeURIComponent(programTesId)}`;
+}
 
 const showCabutModal = ref(false);
 const showPratinjauLayout = ref(false);
@@ -39,11 +50,6 @@ const tableFilters = [
         options: props.statuses,
     },
     {
-        key: 'program_tes_id',
-        label: 'Program Tes',
-        options: props.programTes,
-    },
-    {
         key: 'ujian_id',
         label: 'Ujian',
         options: props.ujian,
@@ -52,7 +58,6 @@ const tableFilters = [
 
 const initialFilters = {
     status: props.filters.f_status || undefined,
-    program_tes_id: props.filters.f_program_tes_id || undefined,
     ujian_id: props.filters.f_ujian_id || undefined,
 };
 
@@ -198,10 +203,25 @@ const columns = computed(() => [
 </script>
 
 <template>
-    <Head title="Sertifikat" />
-    <TataLetakDasbor title="Daftar Sertifikat" subtitle="Kelola sertifikat yang telah diterbitkan">
+    <Head :title="programTesTerpilih ? `Sertifikat - ${programTesTerpilih.nama}` : 'Sertifikat'" />
+    <TataLetakDasbor
+        :title="programTesTerpilih ? `Sertifikat - ${programTesTerpilih.nama}` : 'Daftar Sertifikat'"
+        :subtitle="programTesTerpilih
+            ? 'Kelola sertifikat yang telah diterbitkan'
+            : 'Pilih program tes untuk melihat sertifikat'"
+        :back-href="backHref"
+    >
+        <ProgramTesSummaryTable
+            v-if="!programTesFilter"
+            table-key="admin-sertifikat-program-tes"
+            :ringkasan-program-tes="ringkasanProgramTes"
+            :detail-url="programTesUrl"
+        />
+
+        <template v-else>
         <AppDataTable
-            table-key="admin-sertifikat"
+            :key="`admin-sertifikat-${programTesFilter}`"
+            :table-key="`admin-sertifikat-${programTesFilter}`"
             :data="sertifikat.data"
             :columns="columns"
             title="Daftar Sertifikat"
@@ -256,5 +276,6 @@ const columns = computed(() => [
             :can-revoke="canRevoke"
             @close="showCabutModal = false"
         />
+        </template>
     </TataLetakDasbor>
 </template>

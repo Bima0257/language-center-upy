@@ -109,6 +109,11 @@ class SertifikatTest extends TestCase
         $this->assertArrayHasKey('sertifikat', $page['props']);
         $this->assertArrayHasKey('data', $page['props']['sertifikat']);
         $this->assertArrayHasKey('total', $page['props']['sertifikat']);
+        $this->assertSame(0, $page['props']['sertifikat']['total']);
+        $this->assertNull($page['props']['programTesTerpilih']);
+        $this->assertArrayHasKey('ringkasanProgramTes', $page['props']);
+        $this->assertNotEmpty($page['props']['ringkasanProgramTes']);
+        $this->assertArrayHasKey('jumlahSertifikat', $page['props']['ringkasanProgramTes'][0]);
     }
 
     public function test_pencarian_sertifikat_berdasarkan_nomor(): void
@@ -116,9 +121,13 @@ class SertifikatTest extends TestCase
         $this->masukSebagai('admin');
 
         $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
         $sertifikat = $this->buatSertifikat($peserta, 'CARI-001/UJI/2026');
 
-        $page = $this->get(route('admin.sertifikat.daftar', ['q' => 'CARI-001']))
+        $page = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $ujian->program_tes_id,
+            'q' => 'CARI-001',
+        ]))
             ->assertOk()
             ->inertiaPage();
 
@@ -131,17 +140,24 @@ class SertifikatTest extends TestCase
         $this->masukSebagai('admin');
 
         $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
         $this->buatSertifikat($peserta, 'AKTIF-001/UJI/2026', now()->addYear());
         $this->buatSertifikat($peserta, 'KADALUARSA-001/UJI/2026', now()->subYear());
 
-        $aktif = $this->get(route('admin.sertifikat.daftar', ['f_status' => 'aktif']))
+        $aktif = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $ujian->program_tes_id,
+            'f_status' => 'aktif',
+        ]))
             ->assertOk()
             ->inertiaPage();
 
         $this->assertSame(1, $aktif['props']['sertifikat']['total']);
         $this->assertSame('AKTIF-001/UJI/2026', $aktif['props']['sertifikat']['data'][0]['nomor_sertifikat']);
 
-        $kadaluarsa = $this->get(route('admin.sertifikat.daftar', ['f_status' => 'kadaluarsa']))
+        $kadaluarsa = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $ujian->program_tes_id,
+            'f_status' => 'kadaluarsa',
+        ]))
             ->assertOk()
             ->inertiaPage();
 
@@ -160,7 +176,10 @@ class SertifikatTest extends TestCase
         $this->buatSertifikat($peserta, 'TRYOUT-001/UJI/2026', now()->addYear(), $ujianTryout);
         $this->buatSertifikat($peserta, 'RESMI-001/UJI/2026', now()->addYear(), $ujianResmi);
 
-        $page = $this->get(route('admin.sertifikat.daftar', ['f_ujian_id' => $ujianTryout->id]))
+        $page = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $ujianTryout->program_tes_id,
+            'f_ujian_id' => $ujianTryout->id,
+        ]))
             ->assertOk()
             ->inertiaPage();
 
@@ -189,12 +208,54 @@ class SertifikatTest extends TestCase
 
         $this->buatSertifikat($peserta, 'PROGRAM-001/UJI/2026', now()->addYear(), $ujianLain);
 
-        $page = $this->get(route('admin.sertifikat.daftar', ['f_program_tes_id' => $programTesLain->id]))
+        $page = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $programTesLain->id,
+        ]))
             ->assertOk()
             ->inertiaPage();
 
+        $this->assertSame($programTesLain->id, $page['props']['programTesTerpilih']['id']);
         $this->assertSame(1, $page['props']['sertifikat']['total']);
         $this->assertSame('PROGRAM-001/UJI/2026', $page['props']['sertifikat']['data'][0]['nomor_sertifikat']);
+
+        $fallback = $this->get(route('admin.sertifikat.daftar', [
+            'f_program_tes_id' => $programTesLain->id,
+        ]))
+            ->assertOk()
+            ->inertiaPage();
+
+        $this->assertSame($programTesLain->id, $fallback['props']['programTesTerpilih']['id']);
+        $this->assertSame(1, $fallback['props']['sertifikat']['total']);
+    }
+
+    public function test_grouping_program_tes_menampilkan_jumlah_sertifikat(): void
+    {
+        $this->masukSebagai('admin');
+
+        $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $programTes = ProgramTes::create([
+            'kode' => 'GRO',
+            'nama' => 'Program Tes Grouping Sertifikat',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+        $ujian = Ujian::create([
+            'program_tes_id' => $programTes->id,
+            'judul' => 'Ujian Grouping Sertifikat',
+            'mode' => 'tryout',
+            'durasi_menit' => 60,
+            'aktif' => true,
+        ]);
+        $this->buatSertifikat($peserta, 'GROUPING-001/UJI/2026', now()->addYear(), $ujian);
+
+        $page = $this->get(route('admin.sertifikat.daftar'))
+            ->assertOk()
+            ->inertiaPage();
+
+        $ringkasan = collect($page['props']['ringkasanProgramTes'])->firstWhere('id', $programTes->id);
+
+        $this->assertNotNull($ringkasan);
+        $this->assertSame(1, $ringkasan['jumlahSertifikat']);
     }
 
     public function test_statistik_sertifikat_peserta_tidak_menghitung_sertifikat_kedaluwarsa(): void
@@ -214,6 +275,7 @@ class SertifikatTest extends TestCase
         $this->masukSebagai('admin');
 
         $peserta = Pengguna::where('email', 'peserta@ept.test')->firstOrFail();
+        $ujian = Ujian::where('judul', 'Ujian Tryout EPT')->firstOrFail();
 
         for ($nomor = 1; $nomor <= 12; $nomor++) {
             $this->buatSertifikat(
@@ -223,7 +285,10 @@ class SertifikatTest extends TestCase
             );
         }
 
-        $page = $this->get(route('admin.sertifikat.daftar', ['per_page' => 10]))
+        $page = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $ujian->program_tes_id,
+            'per_page' => 10,
+        ]))
             ->assertOk()
             ->inertiaPage();
 
@@ -778,7 +843,11 @@ class SertifikatTest extends TestCase
             'nomor_telepon' => '08123456789',
         ]);
 
-        $page = $this->get(route('admin.sertifikat.daftar'))
+        $programTesId = $sertifikat->sesiUjian->fresh()->ujian->program_tes_id;
+
+        $page = $this->get(route('admin.sertifikat.daftar', [
+            'program_tes_id' => $programTesId,
+        ]))
             ->assertOk()
             ->inertiaPage();
         $row = $page['props']['sertifikat']['data'][0];

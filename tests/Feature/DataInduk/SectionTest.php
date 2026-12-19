@@ -408,7 +408,7 @@ class SectionTest extends TestCase
         ]);
     }
 
-    public function test_section_dipakai_ujian_aktif_tidak_dapat_diperbarui(): void
+    public function test_section_dipakai_ujian_aktif_dapat_diperbarui(): void
     {
         $this->masukSebagai('admin');
         $section = Section::where('nama', 'Reading')->firstOrFail();
@@ -417,11 +417,11 @@ class SectionTest extends TestCase
             'nama' => 'Reading Baru',
             'durasi_menit' => 30,
             'aktif' => true,
-        ])->assertSessionHasErrors('nama');
+        ])->assertRedirect()->assertSessionDoesntHaveErrors();
 
         $this->assertDatabaseHas('section', [
             'id' => $section->id,
-            'nama' => 'Reading',
+            'nama' => 'Reading Baru',
         ]);
     }
 

@@ -312,6 +312,7 @@ const {
     strikeCount,
     batasPelanggaran,
     isFullscreen,
+    fullscreenExitAktif,
     activate: activateSecurity,
     deactivate: deactivateSecurity,
     enterFullscreen,
@@ -328,9 +329,10 @@ const {
 
 const {
     audioTerputar,
-    audioAktifId,
-    adaAudioAktif,
+    idAudioTerkunci,
     tandaiSudahDiputar,
+    mulaiMemintaAudio,
+    batalkanMulaiAudio,
     mulaiPutarAudio,
     selesaikanAudio,
     lepasKunciAudio,
@@ -343,6 +345,14 @@ watch(
     () => props.audioTerputar,
     (daftar) => sinkronkanDaftarAudio(daftar),
 );
+
+function tanganiAudioDiminta(materiId) {
+    mulaiMemintaAudio(materiId);
+}
+
+function tanganiAudioBatalDimulai(materiId) {
+    batalkanMulaiAudio(materiId);
+}
 
 function tanganiAudioMulai(materiId) {
     mulaiPutarAudio(materiId);
@@ -360,15 +370,19 @@ function tanganiAudioError(pesan) {
     if (pesan) toast.error(pesan);
 }
 
-function pastikanTidakAdaAudioAktif() {
-    if (!adaAudioAktif.value) return true;
+const audioResetToken = ref(0);
 
-    toast.warning("Finish the currently playing audio first.");
-    return false;
+function hentikanAudioUntukPindah() {
+    lepasKunciAudio();
+    audioResetToken.value += 1;
 }
 
 const currentQuestion = computed(
     () => currentQuestions.value[currentQuestionIndex.value] || null,
+);
+
+const audioPlaybackKey = computed(
+    () => `${currentQuestion.value?.id || "none"}:${audioResetToken.value}`,
 );
 
 watch(
@@ -520,7 +534,7 @@ watch(
 function tanganiSesiDihentikan(data = {}) {
     if (showSesiDihentikan.value) return;
 
-    lepasKunciAudio();
+    hentikanAudioUntukPindah();
     showSesiDihentikan.value = true;
     alasanPenghentian.value = String(data?.alasan_penghentian ?? "").trim();
     showViolationModal.value = false;
@@ -545,12 +559,10 @@ const imageSrc = computed(() => {
 
 function goToQuestion(index) {
     if (index === currentQuestionIndex.value) return;
+    if (index < 0 || index >= jumlahSoal.value) return;
 
-    if (!pastikanTidakAdaAudioAktif()) return;
-
-    if (index >= 0 && index < jumlahSoal.value) {
-        currentQuestionIndex.value = index;
-    }
+    hentikanAudioUntukPindah();
+    currentQuestionIndex.value = index;
 }
 
 function goToGlobalNumber(number) {
@@ -596,14 +608,14 @@ function tanganiHasilWaktu(data) {
     }
 
     if (data.diserahkan) {
-        lepasKunciAudio();
+        hentikanAudioUntukPindah();
         exitFullscreen();
         window.location.href = data.redirect || route('ujian.hasil', props.sesiUjian.id);
         return;
     }
 
     if (!data.sesi_aktif) {
-        lepasKunciAudio();
+        hentikanAudioUntukPindah();
         exitFullscreen();
         window.location.href = "/dasbor";
         return;
@@ -618,7 +630,7 @@ function tanganiHasilWaktu(data) {
         if (sedangPindahSection.value) return;
 
         sedangPindahSection.value = true;
-        lepasKunciAudio();
+        hentikanAudioUntukPindah();
         sinkronTimer(data);
         setAbaikanPelanggaranFullscreen(true);
 
@@ -644,7 +656,7 @@ function tanganiHasilWaktu(data) {
 watch(
     () => props.sesiUjian.part_ujian_aktif_id,
     () => {
-        lepasKunciAudio();
+        hentikanAudioUntukPindah();
         currentQuestionIndex.value = 0;
         syncSectionTimer(Math.max(0, Number(props.waktu?.section?.sisa_detik ?? 0)));
         startSectionTimer();
@@ -655,6 +667,7 @@ watch(
 
 async function selesaikanKarenaWaktuSection() {
     if (sedangProsesWaktu.value) return;
+    hentikanAudioUntukPindah();
     sedangProsesWaktu.value = true;
 
     try {
@@ -676,8 +689,6 @@ async function selesaikanKarenaWaktuSection() {
 }
 
 async function selesaikanSectionManual() {
-    if (!pastikanTidakAdaAudioAktif()) return;
-
     if (!semuaTerjawab.value || sectionTerakhir.value || sedangProsesWaktu.value) {
         return;
     }
@@ -685,6 +696,7 @@ async function selesaikanSectionManual() {
     const partId = partUjianAktif.value?.id;
     if (!partId) return;
 
+    hentikanAudioUntukPindah();
     sedangProsesWaktu.value = true;
 
     try {
@@ -709,8 +721,6 @@ async function selesaikanSectionManual() {
 }
 
 function bukaKonfirmasiSubmit() {
-    if (!pastikanTidakAdaAudioAktif()) return;
-
     showSubmitConfirm.value = true;
 }
 
@@ -732,6 +742,7 @@ async function keluarTryout() {
     if (sedangKeluar.value) return;
 
     sedangKeluar.value = true;
+    hentikanAudioUntukPindah();
     setAbaikanPelanggaranFullscreen(true);
 
     try {
@@ -762,8 +773,6 @@ async function keluarTryout() {
 }
 
 async function submitExam() {
-    if (!pastikanTidakAdaAudioAktif()) return;
-
     if (!semuaTerjawab.value || sedangSubmit.value) return;
     sedangSubmit.value = true;
 
@@ -779,6 +788,7 @@ async function submitExam() {
         return;
     }
 
+    hentikanAudioUntukPindah();
     setAbaikanPelanggaranFullscreen(true);
 
     router.post(route('ujian.serahkan', props.sesiUjian.id), {}, {
@@ -815,9 +825,17 @@ watch(strikeCount, (val) => {
     }
 });
 
-function backToExam() {
+async function backToExam() {
+    if (fullscreenExitAktif.value) {
+        const berhasil = await enterFullscreen();
+
+        if (!berhasil) {
+            toast.warning('Return to fullscreen to continue the examination.');
+            return;
+        }
+    }
+
     showViolationModal.value = false;
-    enterFullscreen();
 }
 
 onMounted(() => {
@@ -871,7 +889,7 @@ onUnmounted(() => {
             </button>
         </template>
         <div
-            class="flex h-full min-h-0 select-none flex-col bg-canvas"
+            class="flex h-full w-full max-w-full min-w-0 select-none flex-col bg-canvas"
             @copy.prevent
             @cut.prevent
             @paste.prevent
@@ -901,7 +919,7 @@ onUnmounted(() => {
                 :sesi-resmi="Boolean(sesiUjian.slot_ujian_id)"
             />
 
-            <div ref="contentAreaRef" class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-canvas p-3 pb-20 sm:p-4 sm:pb-20 lg:p-5 lg:pb-20">
+            <div ref="contentAreaRef" class="min-h-0 min-w-0 max-w-full flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain bg-canvas p-3 pb-20 sm:p-4 sm:pb-20 lg:p-5 lg:pb-20">
                 <ExamContentLayout
                     :materi-soal="materiSoal"
                     :is-material-audio="isMaterialAudio"
@@ -918,11 +936,14 @@ onUnmounted(() => {
                     :is-offline="isOffline"
                     :save-error="Boolean(saveError)"
                     audio-sekali-putar
+                    :audio-playback-key="audioPlaybackKey"
                     :sesi-ujian-id="sesiUjian.id"
                     :audio-terputar="audioTerputar"
-                    :audio-aktif-id="audioAktifId"
+                    :audio-aktif-id="idAudioTerkunci"
                     @select-answer="selectAnswer"
                     @retry-save="retrySimpan"
+                    @audio-requested="tanganiAudioDiminta"
+                    @audio-request-failed="tanganiAudioBatalDimulai"
                     @audio-started="tanganiAudioMulai"
                     @audio-ended="tanganiAudioSelesai"
                     @audio-sudah-diputar="tanganiAudioSudahDiputar"
@@ -1000,11 +1021,12 @@ onUnmounted(() => {
     />
 
     <ModalPelanggaran
-        :show="showViolationModal"
+        :show="showViolationModal || fullscreenExitAktif"
         :message="currentViolation?.type?.replace(/_/g, ' ') || ''"
         :strike="strikeCount"
         :batas="batasPelanggaran"
         :sesi-resmi="Boolean(sesiUjian.slot_ujian_id)"
+        :locked="fullscreenExitAktif"
         @back="backToExam"
         @close="backToExam"
     />

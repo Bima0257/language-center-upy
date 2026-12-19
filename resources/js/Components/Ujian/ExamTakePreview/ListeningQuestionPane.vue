@@ -9,12 +9,15 @@ const props = defineProps({
     audioSrc: { type: String, default: null },
     embedded: { type: Boolean, default: false },
     audioSekaliPutar: { type: Boolean, default: false },
+    audioPlaybackKey: { type: String, default: "" },
     sesiUjianId: { type: String, default: null },
     audioTerputar: { type: Array, default: () => [] },
     audioAktifId: { type: String, default: null },
 });
 
 const emit = defineEmits([
+    "audio-requested",
+    "audio-request-failed",
     "audio-started",
     "audio-ended",
     "audio-sudah-diputar",
@@ -43,7 +46,7 @@ const teksAudio = computed(() => {
         return "Audio has been played and cannot be replayed.";
     }
 
-    return "Play the audio before answering the questions.";
+    return "Play the audio if needed before answering the questions.";
 });
 
 function stripHtml(html) {
@@ -74,8 +77,11 @@ function stripHtml(html) {
                     :sekali-putar="audioSekaliPutar"
                     :sesi-ujian-id="sesiUjianId"
                     :materi-soal-id="materiAudioId"
+                    :playback-key="audioPlaybackKey"
                     :sudah-diputar="sudahDiputar"
                     :terkunci-audio-lain="terkunciAudioLain"
+                    @audio-requested="emit('audio-requested', $event)"
+                    @audio-request-failed="emit('audio-request-failed', $event)"
                     @audio-started="emit('audio-started', $event)"
                     @audio-ended="emit('audio-ended', $event)"
                     @audio-sudah-diputar="emit('audio-sudah-diputar', $event)"
@@ -87,6 +93,17 @@ function stripHtml(html) {
                     </p>
                 </div>
             </div>
+
+            <p
+                v-if="audioSekaliPutar && audioSrc"
+                class="mt-2.5 rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs leading-relaxed text-text-muted"
+            >
+                <span class="font-semibold text-text-body">Audio rules:</span>
+                Each audio can be played only once. You may still answer the
+                questions without playing the audio. Moving to another question
+                while the audio is playing stops it automatically, and it cannot
+                be replayed.
+            </p>
 
             <div
                 v-if="imageSrc"

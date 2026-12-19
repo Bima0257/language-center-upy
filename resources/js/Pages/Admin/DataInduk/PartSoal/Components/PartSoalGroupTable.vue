@@ -103,13 +103,8 @@ const hasLockedPart = computed(() =>
                                             v-if="canUpdate"
                                             variant="secondary"
                                             icon-only
-                                            :disabled="element.dipakai_ujian_aktif"
-                                            :title="element.dipakai_ujian_aktif
-                                                ? 'Tidak bisa diubah karena part dipakai ujian aktif'
-                                                : 'Ubah'"
-                                            :aria-label="element.dipakai_ujian_aktif
-                                                ? 'Tidak bisa diubah karena part dipakai ujian aktif'
-                                                : 'Ubah'"
+                                            title="Ubah"
+                                            aria-label="Ubah"
                                             @click="emit('edit', element)"
                                         >
                                             <IconEdit :size="16" />

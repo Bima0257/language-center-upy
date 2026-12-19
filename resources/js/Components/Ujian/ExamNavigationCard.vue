@@ -40,7 +40,7 @@ const totalComplete = computed(
 
 <template>
     <nav
-        class="exam-section-nav shrink-0 px-3 pt-3 sm:px-4 sm:pt-4 lg:px-5 lg:pt-4"
+        class="exam-section-nav w-full max-w-full min-w-0 shrink-0 px-3 pt-3 sm:px-4 sm:pt-4 lg:px-5 lg:pt-4"
         aria-label="Examination section and part navigation"
     >
         <div

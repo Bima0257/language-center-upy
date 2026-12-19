@@ -13,7 +13,15 @@ function normalisasiDaftar(daftar) {
 export function usePemutaranAudioUjian({ daftarAwal = [] } = {}) {
     const audioTerputar = ref(normalisasiDaftar(daftarAwal));
     const audioAktifId = ref(null);
+    const audioMemulaiId = ref(null);
     const adaAudioAktif = computed(() => audioAktifId.value !== null);
+    const adaAudioTerkunci = computed(
+        () => audioMemulaiId.value !== null || audioAktifId.value !== null,
+    );
+    const idAudioTerkunci = computed(
+        () => audioMemulaiId.value ?? audioAktifId.value,
+    );
+    const sedangMemulaiAudio = computed(() => audioMemulaiId.value !== null);
 
     function tandaiSudahDiputar(materiId) {
         if (!materiId || audioTerputar.value.includes(materiId)) return;
@@ -21,22 +29,50 @@ export function usePemutaranAudioUjian({ daftarAwal = [] } = {}) {
         audioTerputar.value = [...audioTerputar.value, materiId];
     }
 
+    function mulaiMemintaAudio(materiId) {
+        if (!materiId) return;
+        if (audioAktifId.value !== null && audioAktifId.value !== materiId) return;
+
+        audioMemulaiId.value = materiId;
+    }
+
+    function batalkanMulaiAudio(materiId) {
+        if (!materiId || audioMemulaiId.value !== materiId) return;
+
+        audioMemulaiId.value = null;
+    }
+
     function mulaiPutarAudio(materiId) {
         if (!materiId) return;
 
         tandaiSudahDiputar(materiId);
+
+        if (audioMemulaiId.value === materiId) {
+            audioMemulaiId.value = null;
+        }
+
         audioAktifId.value = materiId;
     }
 
     function selesaikanAudio(materiId) {
-        if (!materiId || audioAktifId.value !== materiId) return;
+        if (!materiId) return;
 
-        audioAktifId.value = null;
+        if (audioAktifId.value === materiId) {
+            audioAktifId.value = null;
+        }
+
+        if (audioMemulaiId.value === materiId) {
+            audioMemulaiId.value = null;
+        }
     }
 
     function lepasKunciAudio(materiId = null) {
         if (materiId === null || audioAktifId.value === materiId) {
             audioAktifId.value = null;
+        }
+
+        if (materiId === null || audioMemulaiId.value === materiId) {
+            audioMemulaiId.value = null;
         }
     }
 
@@ -51,8 +87,14 @@ export function usePemutaranAudioUjian({ daftarAwal = [] } = {}) {
     return {
         audioTerputar,
         audioAktifId,
+        audioMemulaiId,
         adaAudioAktif,
+        adaAudioTerkunci,
+        idAudioTerkunci,
+        sedangMemulaiAudio,
         tandaiSudahDiputar,
+        mulaiMemintaAudio,
+        batalkanMulaiAudio,
         mulaiPutarAudio,
         selesaikanAudio,
         lepasKunciAudio,

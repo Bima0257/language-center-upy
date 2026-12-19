@@ -26,6 +26,11 @@ interface SertifikatRepositoryInterface
 
     public function hitungDiterbitkanBulanIni(): int;
 
+    /**
+     * @return array<string, int>
+     */
+    public function jumlahPerProgramTes(): array;
+
     public function create(array $data): Sertifikat;
 
     public function update(Sertifikat $sertifikat, array $data): Sertifikat;
