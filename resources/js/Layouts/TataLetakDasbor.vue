@@ -152,8 +152,11 @@ const kelasKonten = computed(() => {
                     <BaseBackButton
                         v-else-if="backHref"
                         :href="backHref"
-                        :label="backLabel"
-                        class="mb-6"
+                        label=""
+                        variant="primary"
+                        :aria-label="backLabel"
+                        :title="backLabel"
+                        class="mb-6 size-10! p-0! shrink-0"
                     />
                     <slot />
                     <div

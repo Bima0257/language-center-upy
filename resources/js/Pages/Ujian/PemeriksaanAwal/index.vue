@@ -233,7 +233,7 @@ detectDevice();
         subtitle="Periksa perangkat dan identitas sebelum mulai"
         hide-header
         :back-href="route('ujian.resmi')"
-        back-label="Ujian Resmi"
+        back-label="Kembali ke Ujian Resmi"
     >
         <div class="mx-auto max-w-4xl">
             <BaseCard padding="p-5 sm:p-6">

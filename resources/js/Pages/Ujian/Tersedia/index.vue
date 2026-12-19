@@ -1,7 +1,6 @@
 <script setup>
 import { Head, router } from '@inertiajs/vue3';
 import { onUnmounted, ref } from 'vue';
-import axios from 'axios';
 import TataLetakDasbor from '@/Layouts/TataLetakDasbor.vue';
 import { IconClipboardCheck, IconClock, IconPlayerPlay } from '@tabler/icons-vue';
 import { useGlobalLoading } from '@/Composables/useGlobalLoading';
@@ -40,17 +39,13 @@ async function mulaiTryout(dataUjian) {
     });
 
     try {
-        const { data } = await axios.get(route('ujian.tryout.aset', dataUjian.id), {
-            headers: { Accept: 'application/json' },
-        });
-
-        await preload(data?.aset);
+        await preload(dataUjian.aset);
     } catch (error) {
         selesaikanLoadingMulai();
 
         if (error?.name === 'AbortError') return;
 
-        toast.error(error?.response?.data?.message || error?.message || PREPARING_EXAM_ERROR);
+        toast.error(error?.message || PREPARING_EXAM_ERROR);
 
         return;
     }

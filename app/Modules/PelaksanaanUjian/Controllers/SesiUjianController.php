@@ -70,7 +70,7 @@ class SesiUjianController extends Controller
         $programStudiId = $pengguna->loadMissing('profilPeserta')->profilPeserta?->program_studi_id;
 
         return Inertia::render('Ujian/Tersedia/index', [
-            'ujian' => $this->layananPelaksanaan->daftarTryoutTersedia($programStudiId),
+            'ujian' => $this->layananPelaksanaan->daftarTryoutTersediaDenganAset($programStudiId),
         ]);
     }
 

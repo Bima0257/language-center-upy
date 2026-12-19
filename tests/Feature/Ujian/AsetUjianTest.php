@@ -122,6 +122,22 @@ class AsetUjianTest extends TestCase
         ));
     }
 
+    public function test_halaman_tryout_tersedia_mengirim_aset_per_tryout(): void
+    {
+        $this->masukSebagai('peserta');
+
+        $page = $this->get('/ujian/tersedia')
+            ->assertOk()
+            ->inertiaPage();
+
+        $tryout = collect($page['props']['ujian'])
+            ->firstWhere('judul', 'Ujian Tryout EPT');
+
+        $this->assertNotNull($tryout);
+        $this->assertContains('/media/assets/audio/demo.mp3', $tryout['aset']);
+        $this->assertSame(array_values(array_unique($tryout['aset'])), $tryout['aset']);
+    }
+
     public function test_endpoint_aset_tryout_mengirim_url_media_unik(): void
     {
         $this->masukSebagai('peserta');

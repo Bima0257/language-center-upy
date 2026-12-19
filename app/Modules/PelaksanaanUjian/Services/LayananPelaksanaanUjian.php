@@ -190,6 +190,17 @@ class LayananPelaksanaanUjian
     }
 
     /**
+     * @return Collection<int, Ujian>
+     */
+    public function daftarTryoutTersediaDenganAset(?string $programStudiId = null): Collection
+    {
+        return $this->daftarTryoutTersedia($programStudiId)
+            ->each(function (Ujian $ujian): void {
+                $ujian->setAttribute('aset', $this->daftarAsetUjian($ujian));
+            });
+    }
+
+    /**
      * @return Collection<int, Soal>
      */
     public function soalUntukUjian(Ujian $ujian): Collection
