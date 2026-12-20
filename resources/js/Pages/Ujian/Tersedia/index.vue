@@ -10,6 +10,10 @@ import {
     PREPARING_EXAM_MESSAGE,
     usePreloadAsetUjian,
 } from '@/Modules/UjianModule/Composables/usePreloadAsetUjian';
+import {
+    keluarLayarPenuh,
+    masukLayarPenuh,
+} from '@/Modules/UjianModule/Composables/useLayarPenuhUjian';
 
 defineProps({
     ujian: { type: Array, default: () => [] },
@@ -32,6 +36,7 @@ function selesaikanLoadingMulai() {
 async function mulaiTryout(dataUjian) {
     if (memproses.value !== null) return;
 
+    const permintaanLayarPenuh = masukLayarPenuh();
     memproses.value = dataUjian.id;
     tokenLoadingMulai = beginGlobalLoading({
         message: PREPARING_EXAM_MESSAGE,
@@ -42,6 +47,7 @@ async function mulaiTryout(dataUjian) {
         await preload(dataUjian.aset);
     } catch (error) {
         selesaikanLoadingMulai();
+        keluarLayarPenuh();
 
         if (error?.name === 'AbortError') return;
 
@@ -50,9 +56,18 @@ async function mulaiTryout(dataUjian) {
         return;
     }
 
+    await permintaanLayarPenuh;
+
     router.post(route('ujian.tryout.mulai', dataUjian.id), {}, {
         onFinish: () => selesaikanLoadingMulai(),
-        onError: () => selesaikanLoadingMulai(),
+        onError: () => {
+            selesaikanLoadingMulai();
+            keluarLayarPenuh();
+        },
+        onException: () => {
+            selesaikanLoadingMulai();
+            keluarLayarPenuh();
+        },
     });
 }
 

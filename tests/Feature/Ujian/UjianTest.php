@@ -738,22 +738,42 @@ class UjianTest extends TestCase
         $this->assertStringNotContainsString('<script', $deskripsi);
     }
 
-    public function test_bank_soal_yang_dipakai_ujian_tidak_dapat_diubah(): void
+    public function test_bank_soal_yang_dipakai_ujian_tetap_dapat_diubah_tetapi_tidak_dapat_dipindah_program_tes(): void
     {
         $this->masukSebagai('admin');
 
         $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+        $namaBaru = 'Nama Bank Baru';
 
         $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
             'program_tes_id' => $bankSoal->program_tes_id,
-            'nama' => 'Nama Bank Baru',
+            'nama' => $namaBaru,
             'deskripsi' => $bankSoal->deskripsi,
             'aktif' => $bankSoal->aktif,
-        ])->assertSessionHasErrors('bank_soal_id');
+        ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('bank_soal', [
             'id' => $bankSoal->id,
-            'nama' => 'Bank Soal Ujian Resmi',
+            'nama' => $namaBaru,
+        ]);
+
+        $programTesLain = ProgramTes::create([
+            'kode' => '779',
+            'nama' => 'Program Tes Tujuan Bank Ujian Aktif',
+            'batas_pelanggaran' => 3,
+            'aktif' => true,
+        ]);
+
+        $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
+            'program_tes_id' => $programTesLain->id,
+            'nama' => $namaBaru,
+            'deskripsi' => $bankSoal->deskripsi,
+            'aktif' => $bankSoal->aktif,
+        ])->assertSessionHasErrors('program_tes_id');
+
+        $this->assertDatabaseHas('bank_soal', [
+            'id' => $bankSoal->id,
+            'program_tes_id' => $bankSoal->program_tes_id,
         ]);
     }
 

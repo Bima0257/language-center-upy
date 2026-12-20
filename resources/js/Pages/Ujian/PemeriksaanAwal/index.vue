@@ -13,6 +13,10 @@ import {
     PREPARING_EXAM_MESSAGE,
     usePreloadAsetUjian,
 } from '@/Modules/UjianModule/Composables/usePreloadAsetUjian';
+import {
+    keluarLayarPenuh,
+    masukLayarPenuh,
+} from '@/Modules/UjianModule/Composables/useLayarPenuhUjian';
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
 const props = defineProps({
@@ -178,6 +182,7 @@ function selesaikanLoadingMulai() {
 async function startExam() {
     if (sedangMenyiapkan.value || form.processing) return;
 
+    const permintaanLayarPenuh = masukLayarPenuh();
     form.jenis_perangkat = deviceType.value;
     form.agen_pengguna_perangkat = navigator.userAgent || '';
     form.platform_perangkat = navigator.platform || navigator.userAgentData?.platform || '';
@@ -193,6 +198,7 @@ async function startExam() {
         await preload(props.asetUjian);
     } catch (error) {
         selesaikanLoadingMulai();
+        keluarLayarPenuh();
 
         if (error?.name === 'AbortError') return;
 
@@ -201,8 +207,18 @@ async function startExam() {
         return;
     }
 
+    await permintaanLayarPenuh;
+
     form.post(route('ujian.mulai', props.slotUjian.id), {
         onFinish: () => selesaikanLoadingMulai(),
+        onError: () => {
+            selesaikanLoadingMulai();
+            keluarLayarPenuh();
+        },
+        onException: () => {
+            selesaikanLoadingMulai();
+            keluarLayarPenuh();
+        },
     });
 }
 

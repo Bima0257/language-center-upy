@@ -161,16 +161,18 @@ class BankSoalTest extends TestCase
 
         $ujian->update(['aktif' => true]);
 
+        $namaSetelahAktif = 'Nama Bank Setelah Ujian Aktif';
+
         $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal), [
             'program_tes_id' => $bankSoal->program_tes_id,
-            'nama' => 'Nama Tidak Boleh Berubah',
+            'nama' => $namaSetelahAktif,
             'deskripsi' => '',
             'aktif' => true,
-        ])->assertSessionHasErrors('bank_soal_id');
+        ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('bank_soal', [
             'id' => $bankSoal->id,
-            'nama' => $namaBaru,
+            'nama' => $namaSetelahAktif,
         ]);
     }
 

@@ -211,7 +211,7 @@ function submit() {
 }
 
 function startEdit(bank) {
-    if (!canUpdateBank.value || Number(bank.part_ujian_aktif_count || 0) > 0) return;
+    if (!canUpdateBank.value) return;
 
     creating.value = false;
     editingBank.value = bank;

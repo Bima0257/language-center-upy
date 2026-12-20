@@ -65,7 +65,7 @@ const emit = defineEmits(['close', 'submit']);
                     <div class="sm:col-span-2">
                         <BaseToggle v-model="form.aktif" label="Bank soal aktif" />
                         <p class="mt-1 text-xs leading-snug text-text-muted">
-                            Bank soal nonaktif tidak dapat dipilih saat membuat ujian atau soal, dan bank yang dipakai ujian aktif tidak dapat diubah.
+                            Bank soal nonaktif tidak dapat dipilih saat membuat ujian atau soal. Bank soal yang dipakai ujian tetap dapat diubah, tetapi tidak dapat dihapus.
                         </p>
                         <p v-if="form.errors.aktif" class="text-error-red text-xs mt-1">{{ form.errors.aktif }}</p>
                     </div>

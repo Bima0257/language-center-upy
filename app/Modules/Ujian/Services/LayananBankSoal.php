@@ -42,12 +42,6 @@ class LayananBankSoal
 
     public function perbarui(BankSoal $bankSoal, array $validated): void
     {
-        if ($this->bankSoalRepo->digunakanDalamUjianAktif($bankSoal->id)) {
-            throw ValidationException::withMessages([
-                'bank_soal_id' => 'Bank soal tidak bisa diubah karena sudah digunakan di ujian aktif.',
-            ]);
-        }
-
         $programTesId = $validated['program_tes_id'];
 
         if ($programTesId !== $bankSoal->program_tes_id) {
