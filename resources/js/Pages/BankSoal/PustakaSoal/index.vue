@@ -95,6 +95,8 @@ const bankSoalTerpilih = computed(() => props.bankSoalTerpilih || props.bankSoal
 const bankIsLocked = computed(() =>
     props.bankTerkunci || Number(bankSoalTerpilih.value?.part_ujian_count || 0) > 0,
 );
+const isSuperadmin = computed(() => (page.props.auth?.roles || []).includes('superadmin'));
+const bolehUbahKontenTerkunci = computed(() => !bankIsLocked.value || isSuperadmin.value);
 
 function programTesUrl(programTesId) {
     return `${route('pustaka-soal.daftar')}?program_tes_id=${encodeURIComponent(programTesId)}`;
@@ -297,7 +299,7 @@ function togglePassage(id) {
 }
 
 function startEditPassage(materiSoal) {
-    if (bankIsLocked.value || !canEditMateri.value) return;
+    if (!bolehUbahKontenTerkunci.value || !canEditMateri.value) return;
 
     editingPassageId.value = materiSoal.id;
     materiSoalForm.clearErrors();
@@ -312,7 +314,7 @@ function cancelEditPassage() {
 }
 
 function savePassage() {
-    if (!editingMateriSoal.value || bankIsLocked.value || !canEditMateri.value) return;
+    if (!editingMateriSoal.value || !bolehUbahKontenTerkunci.value || !canEditMateri.value) return;
 
     materiSoalForm.put(route("pustaka-soal.materi-soal.perbarui", editingMateriSoal.value.id), {
         preserveScroll: true,
@@ -329,7 +331,7 @@ function savePassage() {
 }
 
 function startEditSoal(question) {
-    if (bankIsLocked.value || !canUpdateSoal.value) return;
+    if (!bolehUbahKontenTerkunci.value || !canUpdateSoal.value) return;
 
     editingSoalId.value = question.id;
     editSoalForm.clearErrors();
@@ -352,7 +354,7 @@ function cancelEditSoal() {
 }
 
 function saveEditSoal() {
-    if (!editingSoal.value || bankIsLocked.value || !canUpdateSoal.value) return;
+    if (!editingSoal.value || !bolehUbahKontenTerkunci.value || !canUpdateSoal.value) return;
 
     editSoalForm.put(route("pustaka-soal.perbarui", editingSoal.value.id), {
         preserveScroll: true,
@@ -369,7 +371,7 @@ function saveEditSoal() {
 }
 
 async function removePassageMedia(materiSoal, jenisMedia) {
-    if (bankIsLocked.value || !canDeleteMedia.value) return;
+    if (!bolehUbahKontenTerkunci.value || !canDeleteMedia.value) return;
 
     const label = jenisMedia === 'audio' ? 'audio' : 'gambar';
     if (!(await confirm.confirm(`Hapus ${label} dari materi soal "${stripHtml(materiSoal.judul)}"?`))) return;
@@ -765,7 +767,7 @@ watch(search, bersihkanPilihanSoal);
                                 v-if="canEditMateri"
                                 variant="secondary"
                                 size="sm"
-                                :disabled="bankIsLocked"
+                                :disabled="bankIsLocked && !isSuperadmin"
                                 @click="startEditPassage(materi)"
                             >
                                 Ubah
@@ -903,6 +905,7 @@ watch(search, bersihkanPilihanSoal);
                         :materi-soal-type-label-fn="materiSoalTypeLabel"
                         :is-materi-soal-expanded-fn="isPassageExpanded"
                         :bank-locked="bankIsLocked"
+                        :boleh-edit-terkunci="isSuperadmin"
                         :selected-soal-ids="soalTerpilih"
                         :can-add-soal="canQuickAddSoal"
                         :can-edit-soal="canUpdateSoal"
@@ -938,8 +941,8 @@ watch(search, bersihkanPilihanSoal);
             />
 
             <EditMateriSoalModal
-                v-if="editingMateriSoal && !bankIsLocked && canEditMateri"
-                :show="Boolean(editingMateriSoal) && !bankIsLocked && canEditMateri"
+                v-if="editingMateriSoal && bolehUbahKontenTerkunci && canEditMateri"
+                :show="Boolean(editingMateriSoal) && bolehUbahKontenTerkunci && canEditMateri"
                 :materi-soal="editingMateriSoal"
                 :form="materiSoalForm"
                 :policy="editingMateriPolicy"
@@ -950,8 +953,8 @@ watch(search, bersihkanPilihanSoal);
             />
 
             <EditSoalModal
-                v-if="editingSoal && !bankIsLocked && canUpdateSoal"
-                :show="Boolean(editingSoal) && !bankIsLocked && canUpdateSoal"
+                v-if="editingSoal && bolehUbahKontenTerkunci && canUpdateSoal"
+                :show="Boolean(editingSoal) && bolehUbahKontenTerkunci && canUpdateSoal"
                 :soal="editingSoal"
                 :form="editSoalForm"
                 :kebijakan-materi-soal="kebijakanMateriSoal"

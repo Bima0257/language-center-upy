@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read int $soal_count
  * @property-read int $part_ujian_count
  * @property-read int $part_ujian_aktif_count
+ * @property-read int $part_ujian_berskor_count
  * @property-read int $part_soal_count
  * @property-read int $materi_soal_count
  * @property-read ProgramTes $programTes

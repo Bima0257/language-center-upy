@@ -4,7 +4,9 @@ namespace App\Modules\Ujian\Services;
 
 use App\Exceptions\PesanPenggunaException;
 use App\Models\BankSoal;
+use App\Models\Pengguna;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
 use Illuminate\Validation\ValidationException;
 use Mews\Purifier\Facades\Purifier;
@@ -14,6 +16,7 @@ class LayananBankSoal
     public function __construct(
         private BankSoalRepositoryInterface $bankSoalRepo,
         private ProgramTesRepositoryInterface $programTesRepo,
+        private IdentityContract $identity,
     ) {}
 
     public function dataDaftar(?string $programTesId = null): array
@@ -42,6 +45,12 @@ class LayananBankSoal
 
     public function perbarui(BankSoal $bankSoal, array $validated): void
     {
+        if (! $this->adalahSuperadmin() && $this->bankSoalRepo->digunakanDalamUjianBerskor($bankSoal->id)) {
+            throw ValidationException::withMessages([
+                'bank_soal_id' => 'Bank soal tidak bisa diubah karena ujian yang menggunakan bank soal ini sudah memiliki skor peserta.',
+            ]);
+        }
+
         $programTesId = $validated['program_tes_id'];
 
         if ($programTesId !== $bankSoal->program_tes_id) {
@@ -109,5 +118,12 @@ class LayananBankSoal
                 'program_tes_id' => 'Program tes tidak aktif atau tidak ditemukan.',
             ]);
         }
+    }
+
+    private function adalahSuperadmin(): bool
+    {
+        $pengguna = auth()->user();
+
+        return $pengguna instanceof Pengguna && $this->identity->userHasRole($pengguna, 'superadmin');
     }
 }

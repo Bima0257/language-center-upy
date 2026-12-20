@@ -6,11 +6,14 @@ use App\Exceptions\PesanPenggunaException;
 use App\Models\BankSoal;
 use App\Models\MateriSoal;
 use App\Models\PartSoal;
+use App\Models\Pengguna;
 use App\Models\Section;
 use App\Models\Soal;
 use App\Modules\DataInduk\Repositories\Contracts\PartSoalRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\ProgramTesRepositoryInterface;
 use App\Modules\DataInduk\Repositories\Contracts\SectionRepositoryInterface;
+use App\Modules\Identity\Contracts\IdentityContract;
+use App\Modules\PelaksanaanUjian\Actions\HitungUlangHasilKarenaKoreksiKunci;
 use App\Modules\Ujian\DTOs\KonfigurasiKebijakanMateriSoal;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\MateriSoalRepositoryInterface;
@@ -37,6 +40,8 @@ class LayananSoal
         private SectionRepositoryInterface $sectionRepo,
         private PartSoalRepositoryInterface $partSoalRepo,
         private ProgramTesRepositoryInterface $programTesRepo,
+        private IdentityContract $identity,
+        private HitungUlangHasilKarenaKoreksiKunci $hitungUlangHasil,
     ) {}
 
     private function opsiSection(?string $programTesId = null): array
@@ -638,7 +643,10 @@ class LayananSoal
 
     public function perbaruiPustaka(Soal $soal, array $validated): void
     {
-        $this->pastikanSoalBelumDikunci($soal, $validated['bank_soal_id']);
+        if (! $this->adalahSuperadmin()) {
+            $this->pastikanSoalBelumDikunci($soal, $validated['bank_soal_id']);
+        }
+
         $this->pastikanKonteksTidakBerubah($soal, $validated);
         $this->pastikanKonteksSoal(
             $validated['bank_soal_id'],
@@ -666,13 +674,7 @@ class LayananSoal
 
         $data = $validated;
         $data['pengubah_id'] = auth()->id();
-        $this->soalRepo->update($soal, $data);
-
-        activity()
-            ->performedOn($soal)
-            ->event('updated')
-            ->withProperties(['changed_fields' => array_keys($validated)])
-            ->log('Soal diperbarui');
+        $this->perbaruiSoalDenganKoreksiKunci($soal, $data, array_keys($validated));
     }
 
     public function hapus(Soal $soal): void
@@ -759,7 +761,10 @@ class LayananSoal
 
     public function perbarui(Soal $soal, array $validated): void
     {
-        $this->pastikanSoalBelumDikunci($soal, $validated['bank_soal_id']);
+        if (! $this->adalahSuperadmin()) {
+            $this->pastikanSoalBelumDikunci($soal, $validated['bank_soal_id']);
+        }
+
         $this->pastikanKonteksTidakBerubah($soal, $validated);
         $this->pastikanKonteksSoal(
             $validated['bank_soal_id'],
@@ -770,16 +775,50 @@ class LayananSoal
         $this->pastikanKebijakanMateriSoal($validated);
         $this->pastikanMateriSatuGrup([$validated], $soal->id);
 
-        $this->soalRepo->update($soal, array_merge(
-            $validated,
-            ['pengubah_id' => auth()->id()]
-        ));
+        $this->perbaruiSoalDenganKoreksiKunci(
+            $soal,
+            array_merge($validated, ['pengubah_id' => auth()->id()]),
+            array_keys($validated),
+        );
+    }
 
-        activity()
-            ->performedOn($soal)
-            ->event('updated')
-            ->withProperties(['changed_fields' => array_keys($validated)])
-            ->log('Soal diperbarui');
+    /**
+     * @param  array<int, string>  $changedFields
+     */
+    private function perbaruiSoalDenganKoreksiKunci(Soal $soal, array $data, array $changedFields): void
+    {
+        $kunciLama = (string) $soal->kunci_jawaban;
+
+        DB::transaction(function () use ($soal, $data, $changedFields, $kunciLama): void {
+            $this->soalRepo->update($soal, $data);
+
+            activity()
+                ->performedOn($soal)
+                ->event('updated')
+                ->withProperties(['changed_fields' => $changedFields])
+                ->log('Soal diperbarui');
+
+            $kunciBaru = (string) ($data['kunci_jawaban'] ?? $kunciLama);
+
+            if ($kunciLama !== $kunciBaru) {
+                $penggunaId = auth()->id();
+
+                $this->hitungUlangHasil->execute(
+                    bankSoalId: (string) $soal->bank_soal_id,
+                    soalId: (string) $soal->id,
+                    kunciLama: $kunciLama,
+                    kunciBaru: $kunciBaru,
+                    penggunaId: $penggunaId !== null ? (string) $penggunaId : null,
+                );
+            }
+        });
+    }
+
+    private function adalahSuperadmin(): bool
+    {
+        $pengguna = auth()->user();
+
+        return $pengguna instanceof Pengguna && $this->identity->userHasRole($pengguna, 'superadmin');
     }
 
     public function memilikiDuplikatDalam(array $items, callable $ambilKunci): bool

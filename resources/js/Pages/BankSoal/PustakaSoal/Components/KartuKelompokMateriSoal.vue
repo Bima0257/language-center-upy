@@ -19,6 +19,7 @@ const props = defineProps({
     isMateriSoalExpandedFn: { type: Function, default: () => false },
     attached: { type: Boolean, default: false },
     bankLocked: { type: Boolean, default: false },
+    bolehEditTerkunci: { type: Boolean, default: false },
     selectedSoalIds: { type: Array, default: () => [] },
     canAddSoal: { type: Boolean, default: false },
     canEditSoal: { type: Boolean, default: false },
@@ -103,8 +104,8 @@ function stripHtml(html) {
                     <BaseIconButton
                         v-if="canEditMateri"
                         :size="28"
-                        :disabled="bankLocked"
-                        :title="bankLocked ? 'Tidak bisa diubah karena bank soal sudah digunakan di ujian.' : 'Ubah materi soal'"
+                        :disabled="bankLocked && !bolehEditTerkunci"
+                        :title="bankLocked && !bolehEditTerkunci ? 'Tidak bisa diubah karena bank soal sudah digunakan di ujian.' : 'Ubah materi soal'"
                         @click="$emit('start-edit', group.materiSoal)"
                     >
                         <IconEdit :size="16" />
@@ -138,6 +139,7 @@ function stripHtml(html) {
             <TabelSoal
                 :soal="group.soal"
                 :bank-locked="bankLocked"
+                :boleh-edit-terkunci="bolehEditTerkunci"
                 :selected-ids="selectedSoalIds"
                 :can-edit="canEditSoal"
                 :can-delete="canDeleteSoal"

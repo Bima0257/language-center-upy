@@ -21,6 +21,7 @@ const page = usePage();
 
 const izinAkses = computed(() => page.props.auth?.permissions || []);
 const punyaIzin = (nama) => izinAkses.value.includes(nama);
+const isSuperadmin = computed(() => (page.props.auth?.roles || []).includes('superadmin'));
 const canCreateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.simpan'));
 const canUpdateBank = computed(() => punyaIzin('pustaka-soal.bank-soal.perbarui'));
 const canDeleteBank = computed(() => punyaIzin('pustaka-soal.bank-soal.hapus'));
@@ -212,6 +213,7 @@ function submit() {
 
 function startEdit(bank) {
     if (!canUpdateBank.value) return;
+    if (!isSuperadmin.value && Number(bank.part_ujian_berskor_count || 0) > 0) return;
 
     creating.value = false;
     editingBank.value = bank;
@@ -271,6 +273,7 @@ async function destroy(bank) {
                 :can-delete="canDeleteBank"
                 :can-manage-soal="canManageSoal"
                 :can-manage-part-soal="canManagePartSoal"
+                :is-superadmin="isSuperadmin"
                 @create="openCreate"
                 @detail="openDetail"
                 @kelola-soal="kelolaSoal"

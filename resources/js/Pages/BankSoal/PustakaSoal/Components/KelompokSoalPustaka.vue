@@ -10,6 +10,7 @@ defineProps({
     isMateriSoalExpandedFn: { type: Function, default: () => false },
     attached: { type: Boolean, default: false },
     bankLocked: { type: Boolean, default: false },
+    bolehEditTerkunci: { type: Boolean, default: false },
     selectedSoalIds: { type: Array, default: () => [] },
     canAddSoal: { type: Boolean, default: false },
     canEditSoal: { type: Boolean, default: false },
@@ -54,6 +55,7 @@ defineEmits([
                                 :is-materi-soal-expanded-fn="isMateriSoalExpandedFn"
                                 :attached="attached"
                                 :bank-locked="bankLocked"
+                                :boleh-edit-terkunci="bolehEditTerkunci"
                                 :selected-soal-ids="selectedSoalIds"
                                 :can-add-soal="canAddSoal"
                                 :can-edit-soal="canEditSoal"
@@ -84,6 +86,7 @@ defineEmits([
                                     <TabelSoal
                                         :soal="group.soal"
                                         :bank-locked="bankLocked"
+                                        :boleh-edit-terkunci="bolehEditTerkunci"
                                         :selected-ids="selectedSoalIds"
                                         :can-edit="canEditSoal"
                                         :can-delete="canDeleteSoal"

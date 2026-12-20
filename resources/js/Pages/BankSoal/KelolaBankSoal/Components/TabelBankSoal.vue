@@ -14,6 +14,7 @@ const props = defineProps({
     canDelete: { type: Boolean, default: false },
     canManageSoal: { type: Boolean, default: false },
     canManagePartSoal: { type: Boolean, default: false },
+    isSuperadmin: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['create', 'detail', 'edit', 'delete', 'kelola-soal', 'part-soal']);
@@ -26,7 +27,8 @@ const tableColumns = computed(() => [
         meta: { align: 'center' },
         cell: info => {
             const row = info.row.original;
-            const editDisabled = !props.canUpdate;
+            const editDisabled = !props.canUpdate
+                || (!props.isSuperadmin && Number(row.part_ujian_berskor_count || 0) > 0);
             const deleteDisabled = !props.canDelete
                 || row.soal_count > 0
                 || row.part_soal_count > 0
@@ -63,8 +65,10 @@ const tableColumns = computed(() => [
                         label: 'Ubah',
                         icon: IconEdit,
                         disabled: editDisabled,
-                        title: !props.canUpdate
-                            ? 'Tidak memiliki izin mengubah bank soal'
+                        title: editDisabled
+                            ? (!props.canUpdate
+                                ? 'Tidak memiliki izin mengubah bank soal'
+                                : 'Tidak bisa diubah karena ujian sudah memiliki skor peserta')
                             : 'Ubah bank soal',
                     },
                     {

@@ -1453,7 +1453,8 @@ class PustakaSoalTest extends TestCase
 
     public function test_media_materi_tidak_dapat_dihapus_jika_bank_sudah_dipakai_ujian(): void
     {
-        $this->masukSebagai('superadmin');
+        $pengguna = $this->masukSebagai('admin');
+        $pengguna->givePermissionTo('pustaka-soal.materi-soal.media.hapus');
 
         $materiSoal = $this->buatMateriAudio($this->bankSoalTerkunci());
 
@@ -1464,6 +1465,46 @@ class PustakaSoalTest extends TestCase
         $this->assertDatabaseHas('media_materi_soal', [
             'materi_soal_id' => $materiSoal->id,
             'jenis_media' => 'audio',
+        ]);
+    }
+
+    public function test_superadmin_dapat_menghapus_media_materi_jika_materi_tetap_valid_pada_bank_terkunci(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $materiSoal = $this->buatMateriTeks($this->bankSoalTerkunci());
+        $materiSoal->mediaMateriSoal()->create([
+            'jenis_media' => 'audio',
+            'lokasi_berkas' => 'passages/audio/audio-superadmin.mp3',
+            'urutan' => 0,
+        ]);
+
+        $this->delete("/pustaka-soal/materi-soal/{$materiSoal->id}/media/audio")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('media_materi_soal', [
+            'materi_soal_id' => $materiSoal->id,
+            'jenis_media' => 'audio',
+        ]);
+    }
+
+    public function test_superadmin_dapat_memperbarui_materi_soal_pada_bank_terkunci(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $materiSoal = $this->buatMateriTeks($this->bankSoalTerkunci());
+
+        $this->put("/pustaka-soal/materi-soal/{$materiSoal->id}", [
+            'judul' => 'Judul Materi Diperbaiki Superadmin',
+            'isi_teks' => '<p>Perubahan materi berhasil.</p>',
+        ])->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('materi_soal', [
+            'id' => $materiSoal->id,
+            'judul' => '<p>Judul Materi Diperbaiki Superadmin</p>',
+            'isi_teks' => '<p>Perubahan materi berhasil.</p>',
         ]);
     }
 

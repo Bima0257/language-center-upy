@@ -176,6 +176,55 @@ class BankSoalTest extends TestCase
         ]);
     }
 
+    public function test_admin_tidak_dapat_mengubah_bank_soal_yang_ujiannya_sudah_menghasilkan_skor(): void
+    {
+        $this->masukSebagai('admin');
+
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+
+        $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
+            'program_tes_id' => $bankSoal->program_tes_id,
+            'nama' => 'Nama Tidak Boleh Berubah',
+            'deskripsi' => $bankSoal->deskripsi,
+            'aktif' => $bankSoal->aktif,
+        ])->assertSessionHasErrors([
+            'bank_soal_id' => 'Bank soal tidak bisa diubah karena ujian yang menggunakan bank soal ini sudah memiliki skor peserta.',
+        ]);
+
+        $this->assertDatabaseHas('bank_soal', [
+            'id' => $bankSoal->id,
+            'nama' => 'Bank Soal Ujian Resmi',
+        ]);
+    }
+
+    public function test_superadmin_tetap_dapat_mengubah_bank_soal_yang_ujiannya_sudah_menghasilkan_skor(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+        $namaBaru = 'Bank Soal Ujian Resmi Diperbaiki';
+
+        $page = $this->get(route('pustaka-soal.bank-soal.program-tes', $bankSoal->program_tes_id))
+            ->assertOk()
+            ->inertiaPage();
+
+        $bankPayload = collect($page['props']['bankSoal'])->firstWhere('id', $bankSoal->id);
+
+        $this->assertGreaterThan(0, (int) $bankPayload['part_ujian_berskor_count']);
+
+        $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
+            'program_tes_id' => $bankSoal->program_tes_id,
+            'nama' => $namaBaru,
+            'deskripsi' => $bankSoal->deskripsi,
+            'aktif' => $bankSoal->aktif,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('bank_soal', [
+            'id' => $bankSoal->id,
+            'nama' => $namaBaru,
+        ]);
+    }
+
     public function test_ujian_tidak_dapat_diaktifkan_jika_bank_soalnya_nonaktif(): void
     {
         $this->masukSebagai('admin');

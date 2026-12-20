@@ -24,6 +24,8 @@ interface BankSoalRepositoryInterface
 
     public function digunakanDalamUjianAktif(string $id): bool;
 
+    public function digunakanDalamUjianBerskor(string $id): bool;
+
     public function adaAktif(string $id): bool;
 
     public function create(array $data): BankSoal;

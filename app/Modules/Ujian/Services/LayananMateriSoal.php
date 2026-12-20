@@ -6,6 +6,8 @@ use App\Enums\JenisMedia;
 use App\Exceptions\PesanPenggunaException;
 use App\Models\MateriSoal;
 use App\Models\MediaMateriSoal;
+use App\Models\Pengguna;
+use App\Modules\Identity\Contracts\IdentityContract;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\MateriSoalRepositoryInterface;
 use App\Modules\Ujian\Repositories\Contracts\MediaMateriSoalRepositoryInterface;
@@ -28,6 +30,7 @@ class LayananMateriSoal
         private LayananKebijakanMateriSoal $kebijakanMateri,
         private AudioCompressionService $audioCompression,
         private ImageCompressionService $imageCompression,
+        private IdentityContract $identity,
     ) {}
 
     public function simpan(array $validated, ?Request $request): void
@@ -70,7 +73,7 @@ class LayananMateriSoal
 
         try {
             DB::transaction(function () use ($materi, $validated, $request, &$storedFiles, &$staleFiles) {
-                $this->pastikanBankBelumDikunci($materi->bank_soal_id, 'diubah');
+                $this->pastikanBankBelumDikunci($materi->bank_soal_id, 'diubah', true);
 
                 $this->materiSoalRepo->update($materi, [
                     'judul' => $this->bersihkanJudul($validated['judul']),
@@ -121,7 +124,7 @@ class LayananMateriSoal
 
     public function hapusMedia(MateriSoal $materi, string $jenisMedia): void
     {
-        $this->pastikanBankBelumDikunci($materi->bank_soal_id, 'diubah');
+        $this->pastikanBankBelumDikunci($materi->bank_soal_id, 'diubah', true);
 
         $jenis = JenisMedia::tryFrom($jenisMedia);
 
@@ -237,11 +240,22 @@ class LayananMateriSoal
         return $compressedPath ?? $path;
     }
 
-    private function pastikanBankBelumDikunci(string $bankSoalId, string $aksi): void
+    private function pastikanBankBelumDikunci(string $bankSoalId, string $aksi, bool $izinkanSuperadmin = false): void
     {
+        if ($izinkanSuperadmin && $this->adalahSuperadmin()) {
+            return;
+        }
+
         if ($this->bankSoalRepo->digunakanDalamUjian($bankSoalId)) {
             throw new PesanPenggunaException("Materi soal tidak bisa {$aksi} karena bank soal sudah digunakan di ujian.");
         }
+    }
+
+    private function adalahSuperadmin(): bool
+    {
+        $pengguna = auth()->user();
+
+        return $pengguna instanceof Pengguna && $this->identity->userHasRole($pengguna, 'superadmin');
     }
 
     /**

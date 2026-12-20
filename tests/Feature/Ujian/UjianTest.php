@@ -742,7 +742,7 @@ class UjianTest extends TestCase
     {
         $this->masukSebagai('admin');
 
-        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Resmi')->firstOrFail();
+        $bankSoal = BankSoal::where('nama', 'Bank Soal Ujian Tryout')->firstOrFail();
         $namaBaru = 'Nama Bank Baru';
 
         $this->put(route('pustaka-soal.bank-soal.perbarui', $bankSoal->id), [
@@ -797,9 +797,10 @@ class UjianTest extends TestCase
         ])->assertSessionHasErrors('bank_soal_id');
     }
 
-    public function test_soal_yang_dipakai_ujian_tidak_dapat_diubah_atau_dihapus(): void
+    public function test_soal_yang_dipakai_ujian_tidak_dapat_diubah_atau_dihapus_admin(): void
     {
-        $this->masukSebagai('superadmin');
+        $pengguna = $this->masukSebagai('admin');
+        $pengguna->givePermissionTo('pustaka-soal.hapus');
 
         $soal = Soal::whereHas('partUjian')->firstOrFail();
 
@@ -815,6 +816,37 @@ class UjianTest extends TestCase
             'pilihan_d' => $soal->pilihan_d,
             'kunci_jawaban' => $soal->kunci_jawaban,
         ])->assertSessionHasErrors('bank_soal_id');
+
+        $this->delete(route('pustaka-soal.hapus', $soal->id))
+            ->assertSessionHasErrors('bank_soal_id');
+
+        $this->assertDatabaseHas('soal', ['id' => $soal->id]);
+    }
+
+    public function test_superadmin_dapat_mengubah_soal_yang_dipakai_ujian_tetapi_tidak_dapat_menghapus(): void
+    {
+        $this->masukSebagai('superadmin');
+
+        $soal = Soal::whereHas('partUjian')->firstOrFail();
+        $teksBaru = 'Teks soal diperbarui superadmin.';
+
+        $this->put(route('pustaka-soal.perbarui', $soal->id), [
+            'bank_soal_id' => $soal->bank_soal_id,
+            'section_id' => $soal->section_id,
+            'part_soal_id' => $soal->part_soal_id,
+            'materi_soal_id' => $soal->materi_soal_id,
+            'teks_soal' => $teksBaru,
+            'pilihan_a' => $soal->pilihan_a,
+            'pilihan_b' => $soal->pilihan_b,
+            'pilihan_c' => $soal->pilihan_c,
+            'pilihan_d' => $soal->pilihan_d,
+            'kunci_jawaban' => $soal->kunci_jawaban,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('soal', [
+            'id' => $soal->id,
+            'teks_soal' => $teksBaru,
+        ]);
 
         $this->delete(route('pustaka-soal.hapus', $soal->id))
             ->assertSessionHasErrors('bank_soal_id');

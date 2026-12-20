@@ -3,6 +3,7 @@
 namespace App\Modules\PelaksanaanUjian\Repositories;
 
 use App\Enums\ModeUjian;
+use App\Enums\PelaksanaanUjian;
 use App\Enums\StatusPendaftaranUjian;
 use App\Enums\StatusSesi;
 use App\Models\SesiUjian;
@@ -10,6 +11,7 @@ use App\Modules\PelaksanaanUjian\Repositories\Contracts\SesiUjianRepositoryInter
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 class SesiUjianRepository implements SesiUjianRepositoryInterface
 {
@@ -70,6 +72,42 @@ class SesiUjianRepository implements SesiUjianRepositoryInterface
             'ujian.partUjian',
             'slotUjian.periodeUjian.ujian.partUjian',
         ])->lockForUpdate()->find($id);
+    }
+
+    /**
+     * @return LazyCollection<int, SesiUjian>
+     */
+    public function sesiTersubmitUntukBankSoal(string $bankSoalId): LazyCollection
+    {
+        return SesiUjian::query()
+            ->with([
+                'jawaban',
+                'ujian.programTes',
+                'ujian.partUjian',
+                'slotUjian.periodeUjian.ujian.programTes',
+                'slotUjian.periodeUjian.ujian.partUjian',
+            ])
+            ->where('status', StatusSesi::SUBMITTED)
+            ->whereNotNull('skor_total')
+            ->where(function (Builder $query) use ($bankSoalId): void {
+                $query->whereHas(
+                    'ujian',
+                    fn (Builder $ujianQuery) => $this->batasiUjianDenganBank($ujianQuery, $bankSoalId),
+                )->orWhereHas(
+                    'slotUjian.periodeUjian.ujian',
+                    fn (Builder $ujianQuery) => $this->batasiUjianDenganBank($ujianQuery, $bankSoalId),
+                );
+            })
+            ->lazyById(50);
+    }
+
+    private function batasiUjianDenganBank(Builder $query, string $bankSoalId): void
+    {
+        $query->where('pelaksanaan', PelaksanaanUjian::ONLINE->value)
+            ->whereHas(
+                'partUjian',
+                fn (Builder $partUjianQuery) => $partUjianQuery->where('bank_soal_id', $bankSoalId),
+            );
     }
 
     public function create(array $data): SesiUjian

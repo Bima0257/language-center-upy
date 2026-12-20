@@ -6,6 +6,7 @@ import BaseButton from '@/Components/Base/BaseButton.vue';
 const props = defineProps({
     soal: { type: Array, default: () => [] },
     bankLocked: { type: Boolean, default: false },
+    bolehEditTerkunci: { type: Boolean, default: false },
     selectedIds: { type: Array, default: () => [] },
     canEdit: { type: Boolean, default: false },
     canDelete: { type: Boolean, default: false },
@@ -16,6 +17,10 @@ const emit = defineEmits(['delete', 'edit', 'toggle-select']);
 
 function isLocked(question) {
     return props.bankLocked || Number(question.part_ujian_count || 0) > 0;
+}
+
+function isEditLocked(question) {
+    return !props.bolehEditTerkunci && isLocked(question);
 }
 
 function previewUrl(question) {
@@ -102,7 +107,7 @@ function nomorSoal(question, index) {
                                 <IconEye :size="16" />
                             </BaseButton>
                             <BaseButton
-                                v-if="canEdit && !isLocked(question)"
+                                v-if="canEdit && !isEditLocked(question)"
                                 variant="secondary"
                                 icon-only
                                 title="Ubah"

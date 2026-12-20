@@ -6,6 +6,7 @@ use App\Enums\ModeUjian;
 use App\Models\SesiUjian;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 interface SesiUjianRepositoryInterface
 {
@@ -18,6 +19,11 @@ interface SesiUjianRepositoryInterface
     public function temukanDenganJawaban(string $id): ?SesiUjian;
 
     public function temukanDenganJawabanUntukUpdate(string $id): ?SesiUjian;
+
+    /**
+     * @return LazyCollection<int, SesiUjian>
+     */
+    public function sesiTersubmitUntukBankSoal(string $bankSoalId): LazyCollection;
 
     public function create(array $data): SesiUjian;
 

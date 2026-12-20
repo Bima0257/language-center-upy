@@ -2,8 +2,10 @@
 
 namespace App\Modules\Ujian\Repositories;
 
+use App\Enums\StatusSesi;
 use App\Models\BankSoal;
 use App\Modules\Ujian\Repositories\Contracts\BankSoalRepositoryInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class BankSoalRepository implements BankSoalRepositoryInterface
@@ -21,6 +23,12 @@ class BankSoalRepository implements BankSoalRepositoryInterface
                 'partUjian as part_ujian_aktif_count' => fn ($query) => $query->whereHas(
                     'ujian',
                     fn ($ujianQuery) => $ujianQuery->where('aktif', true),
+                ),
+                'partUjian as part_ujian_berskor_count' => fn ($query) => $query->whereHas(
+                    'ujian.sesiUjian',
+                    fn ($sesiQuery) => $sesiQuery
+                        ->where('status', StatusSesi::SUBMITTED)
+                        ->whereNotNull('skor_total'),
                 ),
             ])
             ->when($programTesId !== null, fn ($query) => $query->where('program_tes_id', $programTesId))
@@ -69,6 +77,15 @@ class BankSoalRepository implements BankSoalRepositoryInterface
     {
         return BankSoal::whereKey($id)
             ->whereHas('partUjian.ujian', fn ($query) => $query->where('aktif', true))
+            ->exists();
+    }
+
+    public function digunakanDalamUjianBerskor(string $id): bool
+    {
+        return BankSoal::whereKey($id)
+            ->whereHas('partUjian.ujian.sesiUjian', fn (Builder $query) => $query
+                ->where('status', StatusSesi::SUBMITTED)
+                ->whereNotNull('skor_total'))
             ->exists();
     }
 
