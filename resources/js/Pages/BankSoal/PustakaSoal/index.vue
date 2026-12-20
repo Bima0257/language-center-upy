@@ -316,18 +316,21 @@ function cancelEditPassage() {
 function savePassage() {
     if (!editingMateriSoal.value || !bolehUbahKontenTerkunci.value || !canEditMateri.value) return;
 
-    materiSoalForm.put(route("pustaka-soal.materi-soal.perbarui", editingMateriSoal.value.id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            editingPassageId.value = null;
-            materiSoalForm.reset();
-            router.reload({
-                only: ["soal", "materiYatim"],
-                preserveState: true,
-                preserveScroll: true,
-            });
-        },
-    });
+    materiSoalForm
+        .transform((data) => ({ ...data, _method: "put" }))
+        .post(route("pustaka-soal.materi-soal.perbarui", editingMateriSoal.value.id), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                editingPassageId.value = null;
+                materiSoalForm.reset();
+                router.reload({
+                    only: ["soal", "materiYatim"],
+                    preserveState: true,
+                    preserveScroll: true,
+                });
+            },
+        });
 }
 
 function startEditSoal(question) {

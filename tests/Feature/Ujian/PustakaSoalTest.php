@@ -1508,6 +1508,34 @@ class PustakaSoalTest extends TestCase
         ]);
     }
 
+    public function test_perbarui_materi_dengan_ganti_gambar_memakai_method_spoofing_menyimpan_judul_dan_media(): void
+    {
+        Storage::fake('public');
+
+        $this->masukSebagai('admin');
+
+        $materiSoal = $this->buatMateriTeks($this->bankSoal());
+
+        $this->post("/pustaka-soal/materi-soal/{$materiSoal->id}", [
+            '_method' => 'put',
+            'judul' => 'Judul Tetap Saat Ganti Gambar',
+            'isi_teks' => '<p>Isi tetap.</p>',
+            'berkas_gambar' => UploadedFile::fake()->image('gambar-baru.png', 1200, 800),
+        ])->assertRedirect()
+            ->assertSessionHas('success')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('materi_soal', [
+            'id' => $materiSoal->id,
+            'judul' => '<p>Judul Tetap Saat Ganti Gambar</p>',
+            'isi_teks' => '<p>Isi tetap.</p>',
+        ]);
+        $this->assertDatabaseHas('media_materi_soal', [
+            'materi_soal_id' => $materiSoal->id,
+            'jenis_media' => 'image',
+        ]);
+    }
+
     public function test_materi_soal_tidak_dapat_dihapus_jika_bank_sudah_dipakai_ujian(): void
     {
         $this->masukSebagai('superadmin');
